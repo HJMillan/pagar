@@ -1,0 +1,190 @@
+# 05 — Arquitectura e Infraestructura
+
+* **Proyecto:** **pag.ar** (`https://pag.ar`)
+* **Estrategia:** Arrancar en **\$0/mes** sin *vendor lock-in*, portable a **VPS con Docker**
+* **Última actualización:** 28 de diciembre de 2026
+
+---
+
+## 1. Arquitectura lógica y despliegue progresivo
+
+```mermaid
+flowchart LR
+    U["Navegador / Futuro móvil"] --> R["pag.ar (mismo dominio)"]
+    R -->|"/"| FE["React + Vite + TS (SPA)"]
+    R -->|"/api/v1/*"| BE["FastAPI (Python + uv)"]
+    BE --> DB[("PostgreSQL 16 (Neon / Docker)")]
+    BE --> S["Sentry (errores)"]
+    CRON["GitHub Actions / Host cron"] -->|"POST /internal/sync-rates"| BE
+    BE -.->|"solo en job sync_rates"| BNA["Scraper BNA + fallback API pública"]
+    BAK["GitHub Actions semanal / cron"] -->|"pg_dump"| BK[("Backup privado")]
+```
+
+### Equivalencia Etapa 1 (\$0/mes transitoria) ↔ Etapa 2 (VPS Docker definitiva)
+
+> [!IMPORTANT]
+> **Docker es el ciudadano de primera clase desde el día 1.** El despliegue en Vercel + Neon es estrictamente **temporal** hasta pasar a producción 100% dockerizada en VPS. Está **prohibido** usar SDKs o servicios propietarios de Vercel o Neon (`@vercel/functions`, Vercel Blob/Queues/Schedules/KV, etc.).
+
+| Componente | Etapa 1: Gratis (\$0/mes) | Etapa 2: Producción VPS (Docker) |
+| --- | --- | --- |
+| **Frontend + Backend** | **Vercel (Hobby)** bajo `pag.ar` (evita problemas de CORS y cookies `SameSite`). | **Nginx** (archivos estáticos React) + **FastAPI (`uv`)** detrás de proxy inverso HTTPS. |
+| **Base de datos** | **Neon (Free)**: PostgreSQL estándar con pooler, escala a cero sin vencimiento a 30 días. | Contenedor **`postgres:16-alpine`** (migración vía `pg_dump` / `pg_restore`). |
+| **Cron cotizaciones BNA** | **GitHub Actions** (`schedule`) llamando a `POST /api/v1/internal/sync-rates` con `X-Cron-Secret`. | `cron` del host o contenedor dedicado ejecutando `python -m app.jobs.sync_rates`. |
+| **Migraciones Alembic** | Paso explícito en CI/CD (GitHub Actions). **Nunca** al iniciar un request serverless. | Ejecutadas en `entrypoint.sh` del contenedor backend antes de levantar el servidor. |
+| **Backups** | **GitHub Action semanal** ejecutando `pg_dump` hacia almacenamiento privado. | Backup programado del contenedor PostgreSQL. |
+| **Adjuntos (v1.5)** | **Cloudflare R2** (10 GB/mes gratis, API S3). | Interfaz `StorageProvider` (`local` en disco o mantener Cloudflare R2). |
+| **Monitoreo** | **Sentry** (Free tier). | Sentry o stack self-hosted. |
+
+> [!WARNING]
+> **Límite de Vercel Hobby a considerar:** los bundles serverless tienen un límite aproximado de ~250 MB descomprimidos. Para la v1.0 (MVP) es más que suficiente; cuando en v1.5 (generación de PDF/Excel pesados) o v2.0 (OCR) las dependencias crezcan, ese será el punto natural para migrar el backend a VPS Docker (o Render/Railway).
+
+---
+
+## 2. Stack tecnológico
+
+| Capa | Tecnología |
+| --- | --- |
+| **Frontend** | React, Vite, TypeScript, Tailwind CSS, shadcn/ui |
+| **Estado, formularios y gráficos** | React Router, TanStack Query, React Hook Form, Zod, Recharts |
+| **Animaciones (híbrido)** | **CSS/Tailwind + `motion`** (`motion/react`) en la app interna; **`GSAP + ScrollTrigger`** con *lazy-load* exclusivo en el Home público `/` |
+| **Backend** | Python, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic |
+| **Autenticación y seguridad** | JWT en cookies `HttpOnly` + Argon2 + CSRF Double Submit + `refresh_tokens` y `login_attempts` en PostgreSQL |
+| **Base de datos** | PostgreSQL (`NUMERIC` / `TIMESTAMPTZ` / índices parciales) |
+| **Contrato compartido** | Cliente TypeScript autogenerado desde `/openapi.json` de FastAPI |
+| **Gestión de entorno y local** | `uv` (Python), Docker Compose |
+| **Calidad y testing** | Ruff, ESLint, Pytest, Vitest, Playwright (flujo login + carga de gasto) |
+| **CI/CD y operación** | GitHub Actions, Sentry, `pg_dump` + pruebas de restauración |
+
+---
+
+## 3. Estructura del monorepo
+
+```text
+pag-ar/
+├── .github/
+│   └── workflows/
+│       ├── ci.yml                  # Lint, tests (Pytest/Vitest/Playwright) y build en PRs
+│       ├── sync-rates.yml          # Cron diario BNA -> POST /api/v1/internal/sync-rates
+│       └── backup-db.yml           # pg_dump semanal cifrado hacia almacenamiento privado
+├── api/
+│   └── index.py                    # Adaptador temporal de Vercel (descartable al pasar a VPS Docker)
+├── docs/
+│   ├── 01-analisis-funcional.md
+│   ├── 02-reglas-de-negocio.md
+│   ├── 03-modelo-de-datos.md
+│   ├── 04-contrato-api.md
+│   ├── 05-arquitectura-infra.md
+│   └── 06-ui-flujos.md
+├── frontend/
+│   ├── Dockerfile                  # Build estático + Nginx (local/VPS)
+│   ├── package.json
+│   └── src/
+│       ├── app/                    # Rutas y providers
+│       ├── features/               # Un directorio por módulo: home/ (lazy-load con GSAP), auth, dashboard, expenses, cards, etc.
+│       ├── components/             # Componentes UI compartidos
+│       ├── services/
+│       │   └── api/                # Único cliente HTTP (autogenerado desde OpenAPI)
+│       ├── styles/                 # Tokens CSS y tema claro/oscuro
+│       ├── config/                 # Constantes, rutas y validación de env vars
+│       └── utils/                  # Formateo es-AR de dinero y fechas
+├── backend/
+│   ├── Dockerfile                  # Python + uv + FastAPI (local/VPS)
+│   ├── entrypoint.sh               # Corre alembic upgrade head y arranca uvicorn (solo Docker/VPS)
+│   ├── pyproject.toml
+│   ├── app/
+│   │   ├── api/v1/routes/          # Endpoints REST + internal/sync-rates
+│   │   ├── core/                   # Config, seguridad, CSRF, errores, DB/pooling, timezone
+│   │   ├── models/                 # SQLAlchemy 2
+│   │   ├── schemas/                # Pydantic v2
+│   │   ├── services/               # Reglas de negocio (cálculo USD, cuotas, CSV, auth)
+│   │   ├── repositories/           # Acceso a datos (filtro obligatorio por user_id)
+│   │   ├── integrations/           # ProveedorCotizacion (BNA scraper + fallback), futuro OCR/IPC
+│   │   ├── jobs/
+│   │   │   ├── sync_rates.py       # Sincronización CLI de cotizaciones BNA
+│   │   │   └── create_admin.py     # Seed CLI del primer usuario administrador
+│   │   └── main.py
+│   ├── migrations/                 # Alembic
+│   └── tests/                      # Unitarios, integración y aislamiento multiusuario
+├── scripts/                        # Utilidades (ej. regeneración del cliente OpenAPI)
+├── docker-compose.yml              # Entorno local y base para VPS
+├── vercel.json                     # Adaptador temporal de Vercel (descartable al pasar a VPS Docker)
+└── README.md
+```
+
+---
+
+## 4. Reglas de centralización
+
+| Elemento | Ubicación única | Regla estricta |
+| --- | --- | --- |
+| Colores, espaciado, radios, tipografía | `frontend/src/styles/` (tokens CSS → Tailwind) | Prohibidos colores literales en componentes (bloqueado por lint). |
+| Colores de categorías y gráficos | Paleta de tokens semánticos | La base guarda `color_token`, nunca códigos hexadecimales. |
+| Impuestos y alícuotas | Tabla `charge_rules` (seed inicial en backend) | Nunca hardcodeados en el cálculo del dominio. |
+| Llamadas HTTP y tipos de API | `frontend/src/services/api/` (generado desde OpenAPI) | Sin `fetch` sueltos ni tipos duplicados a mano. |
+| Configuración y secretos | Módulo único de config por proyecto (validado al iniciar) | Cero secretos en código o repositorio. |
+| Rutas, constantes y textos | Archivos dedicados en `config/` | Sin cadenas mágicas repetidas. |
+| Errores | Catálogo de códigos en `backend/app/core/` | Mismo contrato `{ error: { code, message, details, request_id } }` en toda la API. |
+
+---
+
+## 5. Detalles clave de portabilidad serverless ↔ VPS
+
+1. **Cero dependencias propietarias:** `frontend/Dockerfile`, `backend/Dockerfile`, `backend/entrypoint.sh` y `docker-compose.yml` se mantienen listos para producción desde la Etapa 1. No se importan SDKs exclusivos de Vercel ni de Neon; al migrar a VPS Docker basta con levantar los contenedores con las variables de entorno y eliminar `vercel.json` y `api/index.py`.
+2. **Pool de conexiones configurable (`DATABASE_POOL_MODE`):**
+   * En Vercel + Neon se usa **`null_pool`** apuntando al endpoint *pooler* de Neon (evita agotar conexiones entre invocaciones efímeras).
+   * En Docker local y VPS se usa **`queue_pool`** con pool estándar de SQLAlchemy.
+3. **Estado cero en memoria:**
+   * Tanto el rate-limit de login (`login_attempts`) como la revocación de sesiones (`refresh_tokens`) residen en **PostgreSQL**, nunca en diccionarios en memoria.
+4. **Entrypoint separado:**
+   * `api/index.py` en la raíz únicamente importa y expone `app` de `backend/app/main.py` para Vercel. En VPS se ejecuta directamente FastAPI dentro del contenedor `backend/Dockerfile`.
+5. **Inversión de dependencias en integraciones:**
+   * `ProveedorCotizacion` abstrae la fuente BNA.
+   * `StorageProvider` (v1.5) abstraerá adjuntos entre disco local y Cloudflare R2.
+
+---
+
+## 6. Preparación para app móvil y PWA
+
+Aunque en la v1.0 no se construye app nativa, la arquitectura ya deja el camino listo:
+
+* API REST versionada en `/api/v1` y documentada con OpenAPI.
+* 100% de la lógica de negocio e integraciones externas en el backend.
+* Respuestas JSON puras, sin HTML ni formatos visuales acoplados a web.
+* Capa de auth preparada para sumar `Authorization: Bearer` + refresh token junto a las cookies `HttpOnly` de web.
+* Paso intermedio recomendado: **PWA instalable** en v1.5 antes de desarrollar **React Native + Expo** en v2.0 (reutilizando tipos OpenAPI y tokens de diseño).
+
+---
+
+## 7. Variables de entorno
+
+| Variable | Proyecto | Ejemplo / Default | Descripción |
+| --- | --- | --- | --- |
+| `ENV` | Backend | `development` | `development` \| `production` (activa `Secure` en cookies y ajustes prod). |
+| `APP_DOMAIN` | Backend | `pag.ar` | Dominio principal de la aplicación. |
+| `TIMEZONE` | Backend | `America/Argentina/Buenos_Aires` | Zona horaria de negocio. |
+| `DATABASE_URL` | Backend | `postgresql+psycopg://...` | Neon pooler en Vercel / Postgres contenedor en VPS. |
+| `DATABASE_POOL_MODE` | Backend | `queue_pool` | `null_pool` (serverless) \| `queue_pool` (VPS/local). |
+| `JWT_SECRET` | Backend | *(secreto)* | Firma de access y refresh tokens. |
+| `CSRF_SECRET` | Backend | *(secreto)* | Validación de tokens CSRF. |
+| `CRON_SECRET` | Backend | *(secreto)* | Protege `POST /api/v1/internal/sync-rates`. |
+| `ALLOW_PUBLIC_REGISTRATION` | Backend | `false` | Habilita o bloquea `POST /api/v1/auth/register`. |
+| `FRONTEND_ORIGIN` | Backend | `https://pag.ar` | Origen permitido para CORS/CSRF. |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Backend | `15` | Duración del access JWT. |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | Backend | `30` | Duración del refresh token. |
+| `LOGIN_MAX_ATTEMPTS` | Backend | `5` | Intentos fallidos antes de bloquear. |
+| `LOGIN_LOCK_MINUTES` | Backend | `15` | Duración del bloqueo de login. |
+| `CSV_MAX_ROWS` | Backend | `1000` | Límite configurable de filas por importación CSV. |
+| `CSV_MAX_FILE_BYTES` | Backend | `2097152` | Límite configurable de tamaño CSV (2 MB). |
+| `SENTRY_DSN` | Backend | *(opcional)* | Reporte de errores en producción. |
+| `VITE_API_URL` | Frontend | `/api/v1` | Ruta relativa para operar bajo el mismo dominio. |
+| `VITE_SENTRY_DSN` | Frontend | *(opcional)* | Reporte de errores del cliente web. |
+
+*(Las credenciales de `create_admin.py` solo se pasan por entorno o prompt interactivo al ejecutar el script CLI; no quedan persistidas en la app.)*
+
+---
+
+## 8. Operación, monitoreo y backups
+
+* **CI (GitHub Actions en cada PR):** Ruff, ESLint, verificación de prohibición de colores literales, Pytest (incluyendo aislamiento entre 2 usuarios y casos legales USD), Vitest, build de frontend y flujo Playwright (login + carga de gasto).
+* **Backups:** ejecución semanal automática de `pg_dump` en GitHub Actions hacia almacenamiento privado (y luego `cron` en VPS). Se incluye una **prueba periódica de restauración** sobre una base temporal antes de cerrar la Etapa 7.
+* **Observabilidad:** Sentry en frontend y backend para capturar excepciones no controladas y fallos consecutivos del cron de cotizaciones BNA.

@@ -1,0 +1,152 @@
+# 06 — UI, Pantallas y Flujos Críticos
+
+* **Proyecto:** **pag.ar**
+* **Idioma y formato:** Español (Argentina) — `\$ 1.234,56` y `DD/MM/YYYY`
+* **Última actualización:** 28 de diciembre de 2026
+
+---
+
+## 1. Sitemap y rutas del frontend (v1.0)
+
+| Ruta | Acceso | Propósito |
+| --- | --- | --- |
+| `/` | Pública | Home comercial visual premium de **pag.ar** (CTAs según sesión y registro público). |
+| `/login` | Pública | Inicio de sesión (con mensaje claro ante bloqueo por rate-limit). |
+| `/register` | Condicional | Solo accesible si `ALLOW_PUBLIC_REGISTRATION=true`. |
+| `/dashboard` | Autenticado | Resumen general mensual, KPIs ARS/USD, gráficos y selector **Devengado vs. Caja**. |
+| `/expenses` | Autenticado | Listado paginado, búsqueda, filtros, alta/edición, plantillas, repetir gasto e importación CSV. |
+| `/cards` | Autenticado | Tarjetas de crédito, resúmenes mensuales (`card_statements`), confirmación USD, planes de cuotas y compromiso futuro. |
+| `/exchange-rates` | Autenticado | Panel BNA billete/divisa compra/venta, historial, gráfico y corrección manual (solo `admin`). |
+| `/statistics` | Autenticado | Análisis histórico, comparaciones mensuales y filtros combinables. |
+| `/settings` | Autenticado | Perfil, preferencias BNA/moneda/provincia/tema, categorías, etiquetas y reglas fiscales (`charge_rules`). |
+
+*(Toda ruta autenticada redirige a `/login` si la sesión expira y el refresh falla.)*
+
+---
+
+## 2. Descripción funcional por pantalla
+
+### 2.0 Home público (`/`)
+* **Objetivo y propuesta de valor:** página comercial muy visual y fluida que vende **pag.ar**, destacando registro ARS/USD conforme a la ley argentina, cotización BNA histórica, tarjetas/resúmenes/cuotas y vista Devengado vs. Caja.
+* **Estética:** **fintech oscuro premium** (referencia Linear / Revolut / Mercury) construida íntegramente con tokens CSS (cero colores literales).
+* **CTAs condicionales:**
+  * Sin sesión activa: botón principal **«Iniciar sesión»** (y **«Crear cuenta»** únicamente si `GET /api/v1/auth/config` devuelve `public_registration_enabled = true`).
+  * Con sesión activa: muestra **«Ir al Dashboard»** sin redirigir automáticamente.
+* **Entrega progresiva:** en Etapa 1 se deja `/` conectado con estructura base y verificación contra `/health`; en **Etapa 7** (ya con datos y vistas reales de la app) se construye la landing visual premium completa con **GSAP (+ ScrollTrigger)** cargada con *lazy-load*.
+
+### 2.1 Dashboard (`/dashboard`)
+* **Controles globales en cabecera:** selector de mes/año y toggle **Devengado / Caja**.
+* **Tarjetas KPI:**
+  * Total equivalente en ARS + variación vs. mes anterior.
+  * Gastos puros en ARS.
+  * Gastos en USD: muestra **capital USD** e **impuestos ARS** por separado, además del equivalente total en ARS.
+  * Cantidad de gastos del período.
+* **Gráficos (Recharts con tokens de color):** distribución por categoría, evolución diaria del mes y evolución mensual comparativa.
+* **Bloque de recientes:** últimos movimientos con badge de estado (`pending_confirmation`, `scheduled`, `paid`, etc.).
+* **Estados:** skeleton de carga, estado vacío con CTA «Registrar mi primer gasto» y manejo de error con reintento.
+
+### 2.2 Gastos (`/expenses`)
+* **Barra de acciones:** «Nuevo gasto», «Desde plantilla», «Importar CSV» y buscador por concepto.
+* **Panel de filtros:** rango de fechas o mes/año, categoría, etiqueta, moneda, medio de pago, origen USD, liquidación USD, tarjeta, estado y modo Devengado/Caja.
+* **Tabla / lista responsive:** concepto, fecha, categoría (icono + badge con `color_token`), medio de pago, monto original, impuestos ARS (si aplica), total equiv. ARS, estado y menú de acciones (editar, repetir, eliminar).
+* **Formulario de gasto (modal o panel lateral):**
+  * Si se selecciona **`USD`**, despliega: `expense_origin`, `usd_settlement`, cotización BNA sugerida (con fecha y aviso si es de día hábil anterior), opción de sobrescribir cotización manualmente y **lista de impuestos sugeridos activables/desactivables**.
+  * Muestra en vivo la **vista previa calculada por el backend** (`POST /api/v1/expenses/preview`), desglosando capital USD, cada impuesto en ARS y total equivalente en ARS.
+* **Gestión de plantillas:** drawer o modal para elegir, crear, editar o borrar plantillas de carga rápida.
+* **Modal de importación CSV:** enlace para descargar la plantilla oficial, selector de archivo y tabla de errores detallados por fila/columna si falla la validación todo-o-nada.
+
+### 2.3 Tarjetas, resúmenes y cuotas (`/cards`)
+Organizada en tres pestañas claras:
+1. **Tarjetas:** CRUD de tarjetas (`name`, `closing_day`, `due_day`, `color_token`).
+2. **Resúmenes:** lista por tarjeta y mes de cierre (mostrando siempre `due_date`), estado (`open`, `closed`, `paid`), totales ARS/USD, botón **«Confirmar cotización USD»** (si hay consumos `pending_confirmation`), **«Marcar pagado»** y **«Reabrir»**.
+3. **Cuotas y compromisos:** botón «Nueva compra en cuotas» (soportando modo `total` vs. `per_installment` y **`starting_installment`** para planes ya en curso), tabla de planes activos (`5/12`, saldo pendiente, botón «Anular pendientes») y gráfico/tabla de compromiso de los próximos meses por tarjeta y consolidado.
+
+### 2.4 Cambio (`/exchange-rates`)
+* **Tarjetas actuales:** BNA **Billete** (Compra / Venta) y **Divisa** (Compra / Venta), indicando origen (`source`) y `rate_date` (con insignia de aviso si corresponde a un día hábil anterior).
+* **Histórico:** gráfico de evolución y tabla paginada filtrable por rango de fechas, tipo y fuente.
+* **Acción solo `admin`:** botón «Cargar / corregir cotización oficial» que consume `POST /api/v1/exchange-rates`.
+
+### 2.5 Estadísticas (`/statistics`)
+* Filtros equivalentes al historial (fecha, mes, año, categoría, moneda, medio de pago, origen USD, tarjeta, concepto, Devengado/Caja).
+* Comparativa mensual con variación absoluta y porcentual, desglose por categoría y por origen fiscal USD.
+
+### 2.6 Ajustes (`/settings`)
+Secciones ordenadas por pestañas:
+1. **Preferencias y perfil:** nombre, moneda por defecto, preferencia BNA (`billete`/`divisa` y `buy`/`sell`), provincia (selector de 24 jurisdicciones), tema (`light` / `dark` / `system`) y vista predeterminada del dashboard (`accrual` / `cash`).
+2. **Categorías:** CRUD con selector de `color_token` e icono (advierte que borrar solo oculta en futuros gastos).
+3. **Etiquetas:** CRUD con selector de `color_token` e icono opcional.
+4. **Reglas fiscales (`charge_rules`):** tabla editable de reglas propias (RG 5617, IVA Digital, IIBB Digital y reglas personalizadas como Sellos), con porcentaje, base de cálculo, origen/liquidación, vigencias y switch de activación.
+
+---
+
+## 3. Flujos críticos
+
+### 3.1 Alta de gasto en USD con vista previa 100% backend
+
+```mermaid
+sequenceDiagram
+    actor U as Usuario
+    participant FE as React (pag.ar)
+    participant API as FastAPI (/api/v1)
+    participant DB as PostgreSQL
+
+    U->>FE: Completa USD 100, origen y liquidacion
+    FE->>API: POST /expenses/preview
+    API->>DB: Lee exchange_rates y charge_rules del usuario
+    DB-->>API: Cotizacion base + reglas vigentes
+    API-->>FE: Capital USD, impuestos ARS y total equiv. ARS
+    FE-->>U: Muestra desglose (permite tildar/destildar cargos)
+    U->>FE: Ajusta cargo o cotizacion manual y confirma
+    FE->>API: POST /expenses (con enabled_charge_rule_ids)
+    API->>DB: Persiste expense + expense_charges (snapshot)
+    API-->>FE: 201 Created
+    FE-->>U: Actualiza lista e invalida queries de dashboard
+```
+
+### 3.2 Carga de plan de cuotas en curso y confirmación de resumen USD
+
+```mermaid
+flowchart TD
+    A["Usuario elige Nueva compra en cuotas"] --> B["Ingresa tarjeta, total o cuota, N cuotas y starting_installment"]
+    B --> C["Backend crea installment_plan"]
+    C --> D["Crea card_statements faltantes y cuotas starting..N en expenses"]
+    D --> E{"Moneda = USD?"}
+    E -->|"No (ARS)"| F["Cuotas quedan confirmed / scheduled"]
+    E -->|"Si (USD)"| G["Cuotas nacen pending_confirmation con BNA estimado"]
+    G --> H["Usuario recibe resumen real del banco"]
+    H --> I["Ejecuta Confirmar cotizacion USD en card_statement"]
+    I --> J["Backend recalcula snapshot y pasa gastos USD a confirmed"]
+    F --> K["Usuario marca resumen como paid (bloquea edicion)"]
+    J --> K
+```
+
+### 3.3 Carga rápida (Plantillas) y Repetir gasto
+
+* **Plantilla:** Usuario pulsa «Desde plantilla» → selecciona una de `expense_templates` → el formulario se precarga → si es USD dispara `POST /expenses/preview` con la cotización vigente → usuario revisa y guarda.
+* **Repetir:** Usuario pulsa «Repetir» en un gasto existente → `POST /expenses/{id}/repeat` → el backend crea una copia con fecha de hoy (`America/Argentina/Buenos_Aires`) y cotización BNA actual → la UI ofrece editar si quiere ajustar el monto.
+
+### 3.4 Importación CSV (todo-o-nada)
+
+```mermaid
+flowchart LR
+    A["Descargar plantilla CSV"] --> B["Completar gastos simples ARS/USD"]
+    B --> C["Subir archivo en /expenses"]
+    C --> D["Backend valida encabezados, tipos y referencias"]
+    D --> E{"0 errores?"}
+    E -->|"Si"| F["Inserta todas las filas en una transaccion"]
+    E -->|"No"| G["Rollback total y muestra tabla de errores por fila/columna"]
+```
+
+---
+
+## 4. Sistema de diseño y reglas de UI
+
+1. **Tokens CSS y tema claro/oscuro:** todos los colores de fondo, superficie, bordes, texto, estados y acentos viven en variables CSS consumidas por Tailwind. El Home público `/` utiliza una paleta **fintech oscura premium** y la app interna soporta tema **claro, oscuro y sistema** sobre los mismos tokens, ajustables sin tocar componentes.
+2. **Prohibición de colores literales:** ninguna clase arbitraria con hex/rgb ni estilos inline de color en componentes (incluido el Home `/`); el lint lo bloquea.
+3. **Paleta semántica para categorías y gráficos:** conjunto acotado de tokens nombrados (`category-1`, `category-2`, …, `card-neutral`). La base de datos almacena únicamente el nombre del token (`color_token`).
+4. **Estrategia híbrida de animaciones:**
+   * **Home público (`/`):** **GSAP (+ ScrollTrigger)** cargado mediante *lazy-load* (`React.lazy`) para secuencias visuales fluidas y editoriales, con `0 KB` de impacto en el bundle de la app interna.
+   * **App interna (`/dashboard`, `/expenses`, `/cards`, etc.):** **CSS/Tailwind + `motion` (`motion/react`)** con transiciones cortas y reactivas (`120–200 ms`, ej. switch Devengado/Caja, tabs, preview USD y listas).
+   * **Accesibilidad:** respeto obligatorio a `prefers-reduced-motion` en ambas capas.
+5. **Responsive mobile-first:** navegación adaptable (barra lateral en escritorio, navegación inferior/drawer en móvil) y tablas que colapsan a tarjetas legibles en pantallas pequeñas.
+6. **Accesibilidad y UX básica:** etiquetas claras en formularios, mensajes de error inline sincronizados con el catálogo del backend, contraste legible tanto en modo claro como oscuro y formatos regionales consistentes (`es-AR`).
