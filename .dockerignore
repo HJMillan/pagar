@@ -1,0 +1,53 @@
+# Version control & automation
+.git
+.github
+.agents
+skills-lock.json
+
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Docs & E2E artifacts
+docs
+e2e
+playwright-report
+test-results
+blob-report
+backups
+*.dump
+
+# Python
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+htmlcov
+*.egg-info
+
+# Node / frontend
+node_modules
+**/node_modules
+dist
+**/dist
+.vite
+coverage
+*.tsbuildinfo
+npm-debug.log*
+
+# Deploy / OS / editors
+.vercel
+.DS_Store
+Thumbs.db
+.vscode
+.idea
+*.log
+*.swp
+*.swo
