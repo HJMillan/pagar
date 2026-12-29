@@ -51,7 +51,9 @@ class ExpenseTemplate(Base):
     category_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("categories.id", ondelete="SET NULL"), nullable=True
     )
-    card_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    card_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("cards.id", ondelete="SET NULL"), nullable=True
+    )
     payment_method: Mapped[str] = mapped_column(String(20), nullable=False)
     expense_origin: Mapped[str | None] = mapped_column(String(30), nullable=True)
     usd_settlement: Mapped[str | None] = mapped_column(String(20), nullable=True)

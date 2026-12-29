@@ -16,8 +16,8 @@ from app.main import app  # noqa: E402
 
 TRUNCATE_SQL = text(
     "TRUNCATE TABLE exchange_rates, expense_charges, expense_tags, expenses, expense_templates, "
-    "tags, charge_rules, categories, login_attempts, refresh_tokens, "
-    "user_settings, users RESTART IDENTITY CASCADE"
+    "installment_plans, card_statements, cards, tags, charge_rules, categories, "
+    "login_attempts, refresh_tokens, user_settings, users RESTART IDENTITY CASCADE"
 )
 
 

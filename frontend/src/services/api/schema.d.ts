@@ -231,6 +231,196 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Cards */
+        get: operations["listCards"];
+        put?: never;
+        /** Create Card */
+        post: operations["createCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/{card_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Card */
+        put: operations["updateCard"];
+        post?: never;
+        /** Delete Card */
+        delete: operations["deleteCard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/card-statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Card Statements */
+        get: operations["listCardStatements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/card-statements/{statement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Card Statement */
+        get: operations["getCardStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/card-statements/{statement_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Card Statement */
+        post: operations["confirmCardStatement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/card-statements/{statement_id}/mark-paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Card Statement Paid */
+        post: operations["markCardStatementPaid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/card-statements/{statement_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen Card Statement */
+        post: operations["reopenCardStatement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/installment-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Installment Plans */
+        get: operations["listInstallmentPlans"];
+        put?: never;
+        /** Create Installment Plan */
+        post: operations["createInstallmentPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/installment-plans/commitments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Installment Commitments */
+        get: operations["getInstallmentCommitments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/installment-plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Installment Plan */
+        get: operations["getInstallmentPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/installment-plans/{plan_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Installment Plan */
+        post: operations["cancelInstallmentPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/expenses": {
         parameters: {
             query?: never;
@@ -452,6 +642,186 @@ export interface components {
             /** Public Registration Enabled */
             public_registration_enabled: boolean;
         };
+        /** CardCreateRequest */
+        CardCreateRequest: {
+            /** Name */
+            name: string;
+            /** Closing Day */
+            closing_day: number;
+            /** Due Day */
+            due_day: number;
+            /**
+             * Color Token
+             * @default card-neutral
+             */
+            color_token: string;
+        };
+        /** CardResponse */
+        CardResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Closing Day */
+            closing_day: number;
+            /** Due Day */
+            due_day: number;
+            /** Color Token */
+            color_token: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** CardStatementConfirmRequest */
+        CardStatementConfirmRequest: {
+            /** Official Exchange Rate */
+            official_exchange_rate?: number | string | null;
+        };
+        /** CardStatementDetailResponse */
+        CardStatementDetailResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            card: components["schemas"]["CardSummary"];
+            /** Statement Year */
+            statement_year: number;
+            /** Statement Month */
+            statement_month: number;
+            /**
+             * Closing Date
+             * Format: date
+             */
+            closing_date: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Official Exchange Rate */
+            official_exchange_rate: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed" | "paid";
+            /** Total Ars */
+            total_ars: string;
+            /** Total Usd Capital */
+            total_usd_capital: string;
+            /** Pending Usd Count */
+            pending_usd_count: number;
+            /** Expense Count */
+            expense_count: number;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /** Paid At */
+            paid_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Expenses */
+            expenses: components["schemas"]["ExpenseResponse"][];
+        };
+        /** CardStatementResponse */
+        CardStatementResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            card: components["schemas"]["CardSummary"];
+            /** Statement Year */
+            statement_year: number;
+            /** Statement Month */
+            statement_month: number;
+            /**
+             * Closing Date
+             * Format: date
+             */
+            closing_date: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Official Exchange Rate */
+            official_exchange_rate: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed" | "paid";
+            /** Total Ars */
+            total_ars: string;
+            /** Total Usd Capital */
+            total_usd_capital: string;
+            /** Pending Usd Count */
+            pending_usd_count: number;
+            /** Expense Count */
+            expense_count: number;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /** Paid At */
+            paid_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** CardSummary */
+        CardSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Closing Day */
+            closing_day: number;
+            /** Due Day */
+            due_day: number;
+            /** Color Token */
+            color_token: string;
+            /** Is Deleted */
+            is_deleted: boolean;
+        };
+        /** CardUpdateRequest */
+        CardUpdateRequest: {
+            /** Name */
+            name?: string | null;
+            /** Closing Day */
+            closing_day?: number | null;
+            /** Due Day */
+            due_day?: number | null;
+            /** Color Token */
+            color_token?: string | null;
+        };
         /** CategoryCreateRequest */
         CategoryCreateRequest: {
             /** Name */
@@ -604,6 +974,24 @@ export interface components {
             sort_order?: number | null;
             /** Active */
             active?: boolean | null;
+        };
+        /** CommitmentCardBreakdown */
+        CommitmentCardBreakdown: {
+            /**
+             * Card Id
+             * Format: uuid
+             */
+            card_id: string;
+            /** Card Name */
+            card_name: string;
+            /** Color Token */
+            color_token: string;
+            /** Total Ars */
+            total_ars: string;
+            /** Total Usd Capital */
+            total_usd_capital: string;
+            /** Installment Count */
+            installment_count: number;
         };
         /** DatabaseHealthResponse */
         DatabaseHealthResponse: {
@@ -1070,6 +1458,204 @@ export interface components {
             /** Environment */
             environment: string;
         };
+        /** InstallmentPlanCreateRequest */
+        InstallmentPlanCreateRequest: {
+            /**
+             * Card Id
+             * Format: uuid
+             */
+            card_id: string;
+            /** Category Id */
+            category_id?: string | null;
+            /** Tag Ids */
+            tag_ids?: string[];
+            /** Concept */
+            concept: string;
+            /**
+             * Purchase Date
+             * Format: date
+             */
+            purchase_date: string;
+            /**
+             * Currency
+             * @default ARS
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /**
+             * Input Mode
+             * @default total
+             * @enum {string}
+             */
+            input_mode: "total" | "per_installment";
+            /** Total Amount */
+            total_amount?: number | string | null;
+            /** Installment Amount */
+            installment_amount?: number | string | null;
+            /** Total Installments */
+            total_installments: number;
+            /**
+             * Starting Installment
+             * @default 1
+             */
+            starting_installment: number;
+            /** First Statement Year */
+            first_statement_year: number;
+            /** First Statement Month */
+            first_statement_month: number;
+            /** Expense Origin */
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            /** Usd Settlement */
+            usd_settlement?: ("own_usd" | "ars_card") | null;
+            /** Manual Exchange Rate */
+            manual_exchange_rate?: number | string | null;
+            /** Enabled Charge Rule Ids */
+            enabled_charge_rule_ids?: string[] | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** InstallmentPlanDetailResponse */
+        InstallmentPlanDetailResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            card: components["schemas"]["CardSummary"];
+            category: components["schemas"]["ExpenseCategorySummary"] | null;
+            /** Concept */
+            concept: string;
+            /**
+             * Purchase Date
+             * Format: date
+             */
+            purchase_date: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /**
+             * Input Mode
+             * @enum {string}
+             */
+            input_mode: "total" | "per_installment";
+            /** Total Amount */
+            total_amount: string;
+            /** Installment Amount */
+            installment_amount: string;
+            /** Total Installments */
+            total_installments: number;
+            /** Starting Installment */
+            starting_installment: number;
+            /** First Statement Year */
+            first_statement_year: number;
+            /** First Statement Month */
+            first_statement_month: number;
+            /** Expense Origin */
+            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            /** Usd Settlement */
+            usd_settlement: ("own_usd" | "ars_card") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "completed" | "cancelled";
+            /** Paid Count */
+            paid_count: number;
+            /** Pending Count */
+            pending_count: number;
+            /** Cancelled Count */
+            cancelled_count: number;
+            /** Remaining Amount */
+            remaining_amount: string;
+            /** Remaining Ars Equivalent */
+            remaining_ars_equivalent: string;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Installments */
+            installments: components["schemas"]["ExpenseResponse"][];
+        };
+        /** InstallmentPlanResponse */
+        InstallmentPlanResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            card: components["schemas"]["CardSummary"];
+            category: components["schemas"]["ExpenseCategorySummary"] | null;
+            /** Concept */
+            concept: string;
+            /**
+             * Purchase Date
+             * Format: date
+             */
+            purchase_date: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /**
+             * Input Mode
+             * @enum {string}
+             */
+            input_mode: "total" | "per_installment";
+            /** Total Amount */
+            total_amount: string;
+            /** Installment Amount */
+            installment_amount: string;
+            /** Total Installments */
+            total_installments: number;
+            /** Starting Installment */
+            starting_installment: number;
+            /** First Statement Year */
+            first_statement_year: number;
+            /** First Statement Month */
+            first_statement_month: number;
+            /** Expense Origin */
+            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            /** Usd Settlement */
+            usd_settlement: ("own_usd" | "ars_card") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "completed" | "cancelled";
+            /** Paid Count */
+            paid_count: number;
+            /** Pending Count */
+            pending_count: number;
+            /** Cancelled Count */
+            cancelled_count: number;
+            /** Remaining Amount */
+            remaining_amount: string;
+            /** Remaining Ars Equivalent */
+            remaining_ars_equivalent: string;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** LatestExchangeRateResponse */
         LatestExchangeRateResponse: {
             /**
@@ -1145,6 +1731,21 @@ export interface components {
         MessageResponse: {
             /** Message */
             message: string;
+        };
+        /** MonthlyCommitmentResponse */
+        MonthlyCommitmentResponse: {
+            /** Year */
+            year: number;
+            /** Month */
+            month: number;
+            /** Total Ars */
+            total_ars: string;
+            /** Total Usd Capital */
+            total_usd_capital: string;
+            /** Installment Count */
+            installment_count: number;
+            /** By Card */
+            by_card: components["schemas"]["CommitmentCardBreakdown"][];
         };
         /** PaginatedExchangeRatesResponse */
         PaginatedExchangeRatesResponse: {
@@ -1868,6 +2469,443 @@ export interface operations {
             };
         };
     };
+    listCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardResponse"][];
+                };
+            };
+        };
+    };
+    createCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listCardStatements: {
+        parameters: {
+            query?: {
+                card_id?: string | null;
+                year?: number | null;
+                month?: number | null;
+                status?: ("open" | "closed" | "paid") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardStatementResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getCardStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                statement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardStatementDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmCardStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                statement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardStatementConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardStatementDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    markCardStatementPaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                statement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardStatementDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopenCardStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                statement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardStatementDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listInstallmentPlans: {
+        parameters: {
+            query?: {
+                card_id?: string | null;
+                status?: ("active" | "completed" | "cancelled") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallmentPlanResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createInstallmentPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallmentPlanCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallmentPlanDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getInstallmentCommitments: {
+        parameters: {
+            query?: {
+                card_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyCommitmentResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getInstallmentPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallmentPlanDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancelInstallmentPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallmentPlanDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listExpenses: {
         parameters: {
             query?: {
@@ -1883,6 +2921,8 @@ export interface operations {
                 payment_method?: ("cash" | "debit" | "transfer_wallet" | "credit_card") | null;
                 expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
                 usd_settlement?: ("own_usd" | "ars_card") | null;
+                card_id?: string | null;
+                statement_id?: string | null;
                 status?: ("scheduled" | "pending_confirmation" | "confirmed" | "paid" | "cancelled") | null;
                 search?: string | null;
             };

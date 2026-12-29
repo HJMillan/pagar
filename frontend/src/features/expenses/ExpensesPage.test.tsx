@@ -92,6 +92,7 @@ describe("ExpensesPage", () => {
     server.use(
       http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
       http.get("*/api/v1/tags", () => HttpResponse.json([SAMPLE_TAG])),
+      http.get("*/api/v1/cards", () => HttpResponse.json([])),
       http.get("*/api/v1/expense-templates", () => HttpResponse.json([])),
       http.get("*/api/v1/expenses", () =>
         HttpResponse.json({
@@ -181,6 +182,7 @@ describe("ExpensesPage", () => {
     server.use(
       http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
       http.get("*/api/v1/tags", () => HttpResponse.json([])),
+      http.get("*/api/v1/cards", () => HttpResponse.json([])),
       http.get("*/api/v1/expense-templates", () => HttpResponse.json([template])),
       http.get("*/api/v1/expenses", () =>
         HttpResponse.json({ items: [], page: 1, page_size: 10, total: 0, total_pages: 0 }),
@@ -206,6 +208,7 @@ describe("ExpensesPage", () => {
     server.use(
       http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
       http.get("*/api/v1/tags", () => HttpResponse.json([])),
+      http.get("*/api/v1/cards", () => HttpResponse.json([])),
       http.get("*/api/v1/expense-templates", () => HttpResponse.json([])),
       http.get("*/api/v1/expenses", () =>
         HttpResponse.json({ items: [], page: 1, page_size: 10, total: 0, total_pages: 0 }),

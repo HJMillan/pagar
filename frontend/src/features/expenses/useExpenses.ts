@@ -21,6 +21,7 @@ export interface ExpenseFilters {
   tagId?: string;
   currency?: "ARS" | "USD" | "";
   paymentMethod?: PaymentMethod | "";
+  cardId?: string;
   year?: number;
   month?: number;
 }
@@ -86,6 +87,7 @@ export function useExpenses(filters: ExpenseFilters) {
             tag_id: filters.tagId || undefined,
             currency: filters.currency || undefined,
             payment_method: filters.paymentMethod || undefined,
+            card_id: filters.cardId || undefined,
             year: filters.year,
             month: filters.month,
           },

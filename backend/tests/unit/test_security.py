@@ -29,7 +29,7 @@ def test_argon2_hash_and_verify() -> None:
 
 
 def test_jwt_access_and_refresh_tokens_roundtrip() -> None:
-    fixed_now = datetime(2026, 12, 29, 12, 0, 0, tzinfo=UTC)
+    fixed_now = datetime.now(UTC).replace(microsecond=0)
     set_clock_provider(lambda: fixed_now)
     try:
         settings = Settings(jwt_secret="unit-test-secret-value-at-least-32-chars")

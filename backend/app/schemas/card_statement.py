@@ -1,0 +1,38 @@
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from app.schemas.card import CardSummary
+from app.schemas.expense import ExpenseResponse
+
+StatementStatus = Literal["open", "closed", "paid"]
+
+
+class CardStatementConfirmRequest(BaseModel):
+    official_exchange_rate: Decimal | None = Field(default=None, gt=Decimal("0"))
+
+
+class CardStatementResponse(BaseModel):
+    id: UUID
+    card: CardSummary
+    statement_year: int
+    statement_month: int
+    closing_date: date
+    due_date: date
+    official_exchange_rate: str | None
+    status: StatementStatus
+    total_ars: str
+    total_usd_capital: str
+    pending_usd_count: int
+    expense_count: int
+    confirmed_at: datetime | None
+    paid_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class CardStatementDetailResponse(CardStatementResponse):
+    expenses: list[ExpenseResponse]

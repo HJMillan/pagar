@@ -2,12 +2,15 @@ from fastapi import APIRouter
 
 from app.api.v1.routes import (
     auth,
+    card_statements,
+    cards,
     categories,
     charge_rules,
     exchange_rates,
     expense_templates,
     expenses,
     health,
+    installment_plans,
     internal,
     settings,
     tags,
@@ -19,6 +22,9 @@ api_router.include_router(auth.router)
 api_router.include_router(settings.router)
 api_router.include_router(categories.router)
 api_router.include_router(tags.router)
+api_router.include_router(cards.router)
+api_router.include_router(card_statements.router)
+api_router.include_router(installment_plans.router)
 api_router.include_router(expenses.router)
 api_router.include_router(expense_templates.router)
 api_router.include_router(charge_rules.router)

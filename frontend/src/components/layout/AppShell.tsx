@@ -1,6 +1,15 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, LayoutDashboard, LogOut, Moon, ReceiptText, Settings, Sun } from "lucide-react";
+import {
+  ArrowLeftRight,
+  CreditCard,
+  LayoutDashboard,
+  LogOut,
+  Moon,
+  ReceiptText,
+  Settings,
+  Sun,
+} from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
@@ -18,6 +27,7 @@ import {
 const NAV_ITEMS = [
   { to: ROUTES.dashboard, label: "Dashboard", icon: LayoutDashboard },
   { to: ROUTES.expenses, label: "Gastos", icon: ReceiptText },
+  { to: ROUTES.cards, label: "Tarjetas", icon: CreditCard },
   { to: ROUTES.exchangeRates, label: "Cambio", icon: ArrowLeftRight },
   { to: ROUTES.settings, label: "Ajustes", icon: Settings },
 ] as const;

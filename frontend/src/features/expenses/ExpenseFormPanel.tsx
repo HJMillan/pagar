@@ -26,6 +26,7 @@ import {
   RATE_SOURCE_LABELS,
   USD_SETTLEMENT_LABELS,
 } from "@/config/tokens";
+import { useCards } from "@/features/cards/useCards";
 import {
   type Category,
   type Expense,
@@ -51,7 +52,8 @@ const expenseFormSchema = z.object({
       return /^\d+(\.\d{1,2})?$/.test(normalized) && Number(normalized) > 0;
     }, "Ingresá un importe positivo con hasta 2 decimales."),
   currency: z.enum(["ARS", "USD"]),
-  payment_method: z.enum(["cash", "debit", "transfer_wallet"]),
+  payment_method: z.enum(["cash", "debit", "transfer_wallet", "credit_card"]),
+  card_id: z.string(),
   expense_origin: z.enum([
     "local_usd",
     "foreign_goods_travel",
@@ -98,6 +100,7 @@ export function ExpenseFormPanel({
   const createMutation = useCreateExpenseMutation();
   const updateMutation = useUpdateExpenseMutation();
   const previewMutation = usePreviewExpenseMutation();
+  const cardsQuery = useCards();
   const [enabledRuleIds, setEnabledRuleIds] = useState<string[] | null>(null);
 
   const {
@@ -114,6 +117,7 @@ export function ExpenseFormPanel({
       amount: "",
       currency: "ARS",
       payment_method: "debit",
+      card_id: "",
       expense_origin: "foreign_digital_service",
       usd_settlement: "own_usd",
       manual_exchange_rate: "",
@@ -131,10 +135,8 @@ export function ExpenseFormPanel({
         concept: editingExpense.concept,
         amount: editingExpense.amount,
         currency: editingExpense.currency,
-        payment_method:
-          editingExpense.payment_method === "credit_card"
-            ? "debit"
-            : editingExpense.payment_method,
+        payment_method: editingExpense.payment_method,
+        card_id: editingExpense.card_id ?? "",
         expense_origin: editingExpense.expense_origin ?? "foreign_digital_service",
         usd_settlement: editingExpense.usd_settlement ?? "own_usd",
         manual_exchange_rate:
@@ -157,10 +159,8 @@ export function ExpenseFormPanel({
         concept: selectedTemplate.concept,
         amount: selectedTemplate.amount ?? "",
         currency: selectedTemplate.currency,
-        payment_method:
-          selectedTemplate.payment_method === "credit_card"
-            ? "debit"
-            : selectedTemplate.payment_method,
+        payment_method: selectedTemplate.payment_method,
+        card_id: selectedTemplate.card_id ?? "",
         expense_origin: selectedTemplate.expense_origin ?? "foreign_digital_service",
         usd_settlement: selectedTemplate.usd_settlement ?? "own_usd",
         manual_exchange_rate: "",
@@ -177,6 +177,7 @@ export function ExpenseFormPanel({
       amount: "",
       currency: "ARS",
       payment_method: "debit",
+      card_id: "",
       expense_origin: "foreign_digital_service",
       usd_settlement: "own_usd",
       manual_exchange_rate: "",
@@ -256,6 +257,8 @@ export function ExpenseFormPanel({
       amount: values.amount.replace(",", "."),
       currency: values.currency,
       payment_method: values.payment_method,
+      card_id:
+        values.payment_method === "credit_card" ? values.card_id || null : null,
       expense_origin: values.currency === "USD" ? values.expense_origin : null,
       usd_settlement: values.currency === "USD" ? values.usd_settlement : null,
       manual_exchange_rate:
@@ -453,8 +456,27 @@ export function ExpenseFormPanel({
                 <option value="debit">{PAYMENT_METHOD_LABELS.debit}</option>
                 <option value="cash">{PAYMENT_METHOD_LABELS.cash}</option>
                 <option value="transfer_wallet">{PAYMENT_METHOD_LABELS.transfer_wallet}</option>
+                <option value="credit_card">{PAYMENT_METHOD_LABELS.credit_card}</option>
               </select>
             </div>
+
+            {currentPaymentMethod === "credit_card" ? (
+              <div className="flex flex-col gap-2 sm:col-span-2">
+                <Label htmlFor="expense-card">Tarjeta</Label>
+                <select
+                  id="expense-card"
+                  className={SELECT_CLASS_NAME}
+                  {...register("card_id")}
+                >
+                  <option value="">Seleccioná una tarjeta</option>
+                  {(cardsQuery.data ?? []).map((card) => (
+                    <option key={card.id} value={card.id}>
+                      {card.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
 
             <div className="flex flex-col gap-2 sm:col-span-2">
               <Label htmlFor="expense-category">Categoría</Label>

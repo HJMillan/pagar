@@ -33,6 +33,7 @@ import {
   getColorDotClass,
   PAYMENT_METHOD_LABELS,
 } from "@/config/tokens";
+import { useCards } from "@/features/cards/useCards";
 import { ExpenseFormPanel } from "@/features/expenses/ExpenseFormPanel";
 import { TemplatesPanel } from "@/features/expenses/TemplatesPanel";
 import {
@@ -59,6 +60,7 @@ export function ExpensesPage() {
   const [tagId, setTagId] = useState("");
   const [currencyFilter, setCurrencyFilter] = useState<"ARS" | "USD" | "">("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | "">("");
+  const [cardId, setCardId] = useState("");
   const [monthFilter, setMonthFilter] = useState("");
 
   const [showForm, setShowForm] = useState(false);
@@ -72,6 +74,7 @@ export function ExpensesPage() {
 
   const categoriesQuery = useCategories();
   const tagsQuery = useTags();
+  const cardsQuery = useCards();
   const templatesQuery = useExpenseTemplates();
   const expensesQuery = useExpenses({
     page,
@@ -81,6 +84,7 @@ export function ExpensesPage() {
     tagId: tagId || undefined,
     currency: currencyFilter,
     paymentMethod,
+    cardId: cardId || undefined,
     year,
     month,
   });
@@ -284,6 +288,25 @@ export function ExpensesPage() {
               <option value="transfer_wallet">{PAYMENT_METHOD_LABELS.transfer_wallet}</option>
               <option value="credit_card">{PAYMENT_METHOD_LABELS.credit_card}</option>
             </select>
+
+            {(cardsQuery.data ?? []).length > 0 ? (
+              <select
+                aria-label="Filtrar por tarjeta"
+                className={SELECT_CLASS_NAME}
+                value={cardId}
+                onChange={(e) => {
+                  setCardId(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">Todas las tarjetas</option>
+                {(cardsQuery.data ?? []).map((card) => (
+                  <option key={card.id} value={card.id}>
+                    {card.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
           </div>
 
           {expensesQuery.isPending ? (

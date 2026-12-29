@@ -19,6 +19,7 @@ from app.core.money import (
 )
 from app.models.charge_rule import ChargeRule
 from app.models.expense import Expense, ExpenseCharge
+from app.repositories.card_repository import CardRepository
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.charge_rule_repository import ChargeRuleRepository
 from app.repositories.exchange_rate_repository import ExchangeRateRepository
@@ -38,6 +39,7 @@ from app.schemas.expense import (
     PaginatedExpensesResponse,
     RealCashflowResponse,
 )
+from app.services.card_calculator import resolve_statement_period
 from app.services.tax_calculator import calculate_expense_taxes
 
 
@@ -140,11 +142,43 @@ class ExpenseService:
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
         self._expenses = ExpenseRepository(db)
+        self._cards = CardRepository(db)
         self._categories = CategoryRepository(db)
         self._tags = TagRepository(db)
         self._charge_rules = ChargeRuleRepository(db)
         self._exchange_rates = ExchangeRateRepository(db)
         self._users = UserRepository(db)
+
+    async def _resolve_card_statement_id(
+        self,
+        *,
+        user_id: UUID,
+        card_id: UUID,
+        expense_date: date,
+        allow_deleted_card_id: UUID | None = None,
+    ) -> tuple[UUID, UUID]:
+        from app.services.card_statement_service import CardStatementService
+
+        include_deleted = allow_deleted_card_id == card_id
+        card = await self._cards.get_by_id_for_user(
+            card_id, user_id, include_deleted=include_deleted
+        )
+        if card is None:
+            raise AppError(
+                code=ErrorCode.COMMON_NOT_FOUND,
+                message="Tarjeta no encontrada.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        stmt_year, stmt_month = resolve_statement_period(expense_date, card.closing_day)
+        statement_service = CardStatementService(self._db)
+        statement = await statement_service.get_or_create_statement(
+            user_id=user_id,
+            card=card,
+            statement_year=stmt_year,
+            statement_month=stmt_month,
+            require_mutable=True,
+        )
+        return card.id, statement.id
 
     async def _validate_category_and_tags(
         self,
@@ -401,6 +435,15 @@ class ExpenseService:
             )
         )
 
+        resolved_card_id: UUID | None = None
+        resolved_statement_id: UUID | None = None
+        if payload.payment_method == "credit_card" and payload.card_id is not None:
+            resolved_card_id, resolved_statement_id = await self._resolve_card_statement_id(
+                user_id=user_id,
+                card_id=payload.card_id,
+                expense_date=payload.expense_date,
+            )
+
         initial_status = (
             "pending_confirmation"
             if payload.currency == "USD" and payload.payment_method == "credit_card"
@@ -409,7 +452,8 @@ class ExpenseService:
         expense = Expense(
             user_id=user_id,
             category_id=payload.category_id,
-            card_id=payload.card_id if payload.payment_method == "credit_card" else None,
+            card_id=resolved_card_id,
+            statement_id=resolved_statement_id,
             concept=payload.concept.strip(),
             amount=round_money(payload.amount),
             currency=payload.currency,
@@ -464,6 +508,8 @@ class ExpenseService:
         payment_method: str | None = None,
         expense_origin: str | None = None,
         usd_settlement: str | None = None,
+        card_id: UUID | None = None,
+        statement_id: UUID | None = None,
         status: str | None = None,
         search: str | None = None,
     ) -> PaginatedExpensesResponse:
@@ -481,6 +527,8 @@ class ExpenseService:
             payment_method=payment_method,
             expense_origin=expense_origin,
             usd_settlement=usd_settlement,
+            card_id=card_id,
+            statement_id=statement_id,
             status=status,
             search=search,
         )
@@ -551,8 +599,19 @@ class ExpenseService:
             )
         )
 
+        resolved_card_id: UUID | None = None
+        resolved_statement_id: UUID | None = None
+        if payload.payment_method == "credit_card" and payload.card_id is not None:
+            resolved_card_id, resolved_statement_id = await self._resolve_card_statement_id(
+                user_id=user_id,
+                card_id=payload.card_id,
+                expense_date=payload.expense_date,
+                allow_deleted_card_id=expense.card_id,
+            )
+
         expense.category_id = payload.category_id
-        expense.card_id = payload.card_id if payload.payment_method == "credit_card" else None
+        expense.card_id = resolved_card_id
+        expense.statement_id = resolved_statement_id
         expense.concept = payload.concept.strip()
         expense.amount = round_money(payload.amount)
         expense.currency = payload.currency

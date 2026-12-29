@@ -1,0 +1,342 @@
+from decimal import Decimal
+from uuid import UUID
+
+from fastapi import status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.clock import utc_now
+from app.core.errors import AppError, ErrorCode
+from app.core.money import (
+    MONEY_QUANT,
+    RATE_QUANT,
+    format_decimal_str,
+    round_money,
+    round_rate,
+    today_ar,
+)
+from app.models.card import Card, CardStatement
+from app.models.expense import Expense, ExpenseCharge
+from app.repositories.card_statement_repository import CardStatementRepository
+from app.repositories.charge_rule_repository import ChargeRuleRepository
+from app.repositories.expense_repository import ExpenseRepository
+from app.repositories.installment_plan_repository import InstallmentPlanRepository
+from app.schemas.card import CardSummary
+from app.schemas.card_statement import (
+    CardStatementConfirmRequest,
+    CardStatementDetailResponse,
+    CardStatementResponse,
+)
+from app.services.card_calculator import compute_closing_date, compute_due_date
+from app.services.expense_service import _to_expense_response
+from app.services.tax_calculator import calculate_expense_taxes
+
+
+def _build_card_summary(card: Card) -> CardSummary:
+    return CardSummary(
+        id=card.id,
+        name=card.name,
+        closing_day=card.closing_day,
+        due_day=card.due_day,
+        color_token=card.color_token,
+        is_deleted=card.deleted_at is not None,
+    )
+
+
+def _aggregate_statement_expenses(
+    expenses: list[Expense],
+) -> tuple[Decimal, Decimal, int, int]:
+    total_ars = Decimal("0.00")
+    total_usd_capital = Decimal("0.00")
+    pending_usd_count = 0
+    active_count = 0
+
+    for exp in expenses:
+        if exp.status == "cancelled":
+            continue
+        active_count += 1
+        total_ars += exp.total_ars
+        if exp.currency == "USD":
+            total_usd_capital += exp.amount
+            if exp.status == "pending_confirmation":
+                pending_usd_count += 1
+
+    return (
+        round_money(total_ars),
+        round_money(total_usd_capital),
+        pending_usd_count,
+        active_count,
+    )
+
+
+def _to_statement_response(
+    statement: CardStatement, expenses: list[Expense]
+) -> CardStatementResponse:
+    total_ars, total_usd, pending_usd, active_count = _aggregate_statement_expenses(expenses)
+    return CardStatementResponse(
+        id=statement.id,
+        card=_build_card_summary(statement.card),
+        statement_year=statement.statement_year,
+        statement_month=statement.statement_month,
+        closing_date=statement.closing_date,
+        due_date=statement.due_date,
+        official_exchange_rate=(
+            format_decimal_str(statement.official_exchange_rate, RATE_QUANT)
+            if statement.official_exchange_rate is not None
+            else None
+        ),
+        status=statement.status,  # type: ignore[arg-type]
+        total_ars=format_decimal_str(total_ars, MONEY_QUANT),
+        total_usd_capital=format_decimal_str(total_usd, MONEY_QUANT),
+        pending_usd_count=pending_usd,
+        expense_count=active_count,
+        confirmed_at=statement.confirmed_at,
+        paid_at=statement.paid_at,
+        created_at=statement.created_at,
+        updated_at=statement.updated_at,
+    )
+
+
+class CardStatementService:
+    def __init__(self, db: AsyncSession) -> None:
+        self._db = db
+        self._statements = CardStatementRepository(db)
+        self._expenses = ExpenseRepository(db)
+        self._charge_rules = ChargeRuleRepository(db)
+        self._plans = InstallmentPlanRepository(db)
+
+    async def get_or_create_statement(
+        self,
+        *,
+        user_id: UUID,
+        card: Card,
+        statement_year: int,
+        statement_month: int,
+        require_mutable: bool = True,
+    ) -> CardStatement:
+        existing = await self._statements.get_by_card_and_period(
+            card.id, user_id, statement_year, statement_month
+        )
+        if existing is not None:
+            if require_mutable and existing.status == "paid":
+                raise AppError(
+                    code=ErrorCode.EXPENSE_STATEMENT_PAID,
+                    message=(
+                        "El resumen de este período ya está pagado. "
+                        "Reabrilo antes de agregar o modificar gastos."
+                    ),
+                    status_code=status.HTTP_409_CONFLICT,
+                    details={"statement_id": str(existing.id)},
+                )
+            return existing
+
+        closing_dt = compute_closing_date(statement_year, statement_month, card.closing_day)
+        due_dt = compute_due_date(
+            statement_year, statement_month, card.closing_day, card.due_day
+        )
+        statement = CardStatement(
+            user_id=user_id,
+            card_id=card.id,
+            statement_year=statement_year,
+            statement_month=statement_month,
+            closing_date=closing_dt,
+            due_date=due_dt,
+            status="open",
+        )
+        await self._statements.create(statement)
+        statement.card = card
+        return statement
+
+    async def _get_owned_statement(self, statement_id: UUID, user_id: UUID) -> CardStatement:
+        statement = await self._statements.get_by_id_for_user(statement_id, user_id)
+        if statement is None:
+            raise AppError(
+                code=ErrorCode.COMMON_NOT_FOUND,
+                message="Resumen no encontrado.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        return statement
+
+    async def list_statements(
+        self,
+        *,
+        user_id: UUID,
+        card_id: UUID | None = None,
+        year: int | None = None,
+        month: int | None = None,
+        status_filter: str | None = None,
+    ) -> list[CardStatementResponse]:
+        statements = await self._statements.list_for_user(
+            user_id=user_id,
+            card_id=card_id,
+            year=year,
+            month=month,
+            status=status_filter,
+        )
+        responses: list[CardStatementResponse] = []
+        for statement in statements:
+            expenses = await self._expenses.list_by_statement(statement.id, user_id)
+            responses.append(_to_statement_response(statement, expenses))
+        return responses
+
+    async def get_statement_detail(
+        self, statement_id: UUID, user_id: UUID
+    ) -> CardStatementDetailResponse:
+        statement = await self._get_owned_statement(statement_id, user_id)
+        expenses = await self._expenses.list_by_statement(statement.id, user_id)
+        base = _to_statement_response(statement, expenses)
+        return CardStatementDetailResponse(
+            **base.model_dump(),
+            expenses=[_to_expense_response(exp) for exp in expenses],
+        )
+
+    async def confirm_statement(
+        self,
+        statement_id: UUID,
+        user_id: UUID,
+        payload: CardStatementConfirmRequest,
+    ) -> CardStatementDetailResponse:
+        statement = await self._get_owned_statement(statement_id, user_id)
+        if statement.status == "paid":
+            raise AppError(
+                code=ErrorCode.STATEMENT_INVALID_TRANSITION,
+                message="No se puede confirmar un resumen ya pagado.",
+                status_code=status.HTTP_409_CONFLICT,
+            )
+
+        expenses = await self._expenses.list_by_statement(statement.id, user_id)
+        pending_usd = [
+            exp
+            for exp in expenses
+            if exp.currency == "USD" and exp.status == "pending_confirmation"
+        ]
+
+        if pending_usd and payload.official_exchange_rate is None:
+            raise AppError(
+                code=ErrorCode.STATEMENT_RATE_REQUIRED,
+                message=(
+                    "Debés ingresar la cotización oficial del resumen para confirmar "
+                    "los consumos en USD pendientes."
+                ),
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
+
+        if payload.official_exchange_rate is not None:
+            official_rate = round_rate(payload.official_exchange_rate)
+            statement.official_exchange_rate = official_rate
+            all_rules = await self._charge_rules.list_by_user(user_id)
+            calc_date = today_ar()
+
+            for exp in pending_usd:
+                enabled_ids = {
+                    charge.charge_rule_id
+                    for charge in exp.charges
+                    if charge.charge_rule_id is not None
+                }
+                calc = calculate_expense_taxes(
+                    amount=exp.amount,
+                    currency="USD",
+                    expense_date=calc_date,
+                    rules=all_rules,
+                    exchange_rate=official_rate,
+                    expense_origin=exp.expense_origin,
+                    usd_settlement=exp.usd_settlement,
+                    enabled_rule_ids=enabled_ids,
+                )
+                exp.exchange_rate = official_rate
+                exp.rate_source = "statement_official"
+                exp.rate_date = statement.closing_date
+                exp.is_manual_rate = False
+                exp.base_amount_ars = calc.base_amount_ars
+                exp.charges_ars = calc.charges_ars
+                exp.total_ars = calc.total_ars
+                exp.status = "confirmed"
+
+                new_charges = [
+                    ExpenseCharge(
+                        expense_id=exp.id,
+                        charge_rule_id=item.charge_rule_id,
+                        name=item.name,
+                        percentage=item.percentage,
+                        calculation_base=item.calculation_base,
+                        amount_ars=item.amount_ars,
+                    )
+                    for item in calc.charges
+                    if item.enabled
+                ]
+                await self._expenses.replace_charges(exp.id, new_charges)
+
+        for exp in expenses:
+            if exp.currency == "ARS" and exp.status == "scheduled":
+                exp.status = "confirmed"
+
+        statement.confirmed_at = utc_now()
+        statement.status = "closed"
+        await self._db.commit()
+        return await self.get_statement_detail(statement.id, user_id)
+
+    async def mark_paid(
+        self, statement_id: UUID, user_id: UUID
+    ) -> CardStatementDetailResponse:
+        statement = await self._get_owned_statement(statement_id, user_id)
+        if statement.status == "paid":
+            raise AppError(
+                code=ErrorCode.STATEMENT_INVALID_TRANSITION,
+                message="Este resumen ya está marcado como pagado.",
+                status_code=status.HTTP_409_CONFLICT,
+            )
+
+        expenses = await self._expenses.list_by_statement(statement.id, user_id)
+        touched_plan_ids: set[UUID] = set()
+        for exp in expenses:
+            if exp.status == "cancelled":
+                continue
+            exp.status = "paid"
+            if exp.installment_plan_id is not None:
+                touched_plan_ids.add(exp.installment_plan_id)
+
+        statement.status = "paid"
+        statement.paid_at = utc_now()
+        await self._db.flush()
+
+        for plan_id in touched_plan_ids:
+            plan = await self._plans.get_by_id_for_user(plan_id, user_id)
+            if plan is None or plan.status == "cancelled":
+                continue
+            plan_expenses = await self._plans.list_expenses_by_plan(plan_id, user_id)
+            non_cancelled = [e for e in plan_expenses if e.status != "cancelled"]
+            if non_cancelled and all(e.status == "paid" for e in non_cancelled):
+                plan.status = "completed"
+
+        await self._db.commit()
+        return await self.get_statement_detail(statement.id, user_id)
+
+    async def reopen_statement(
+        self, statement_id: UUID, user_id: UUID
+    ) -> CardStatementDetailResponse:
+        statement = await self._get_owned_statement(statement_id, user_id)
+        if statement.status != "paid":
+            raise AppError(
+                code=ErrorCode.STATEMENT_INVALID_TRANSITION,
+                message="Solo se puede reabrir un resumen en estado pagado.",
+                status_code=status.HTTP_409_CONFLICT,
+            )
+
+        expenses = await self._expenses.list_by_statement(statement.id, user_id)
+        touched_plan_ids: set[UUID] = set()
+        for exp in expenses:
+            if exp.status == "paid":
+                exp.status = "confirmed"
+                if exp.installment_plan_id is not None:
+                    touched_plan_ids.add(exp.installment_plan_id)
+
+        statement.status = "closed"
+        statement.paid_at = None
+        await self._db.flush()
+
+        for plan_id in touched_plan_ids:
+            plan = await self._plans.get_by_id_for_user(plan_id, user_id)
+            if plan is not None and plan.status == "completed":
+                plan.status = "active"
+
+        await self._db.commit()
+        return await self.get_statement_detail(statement.id, user_id)

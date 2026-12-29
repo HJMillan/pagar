@@ -40,6 +40,8 @@ async def list_expenses(
     payment_method: Annotated[PaymentMethod | None, Query()] = None,
     expense_origin: Annotated[ExpenseOrigin | None, Query()] = None,
     usd_settlement: Annotated[UsdSettlement | None, Query()] = None,
+    card_id: Annotated[UUID | None, Query()] = None,
+    statement_id: Annotated[UUID | None, Query()] = None,
     status_filter: Annotated[ExpenseStatus | None, Query(alias="status")] = None,
     search: Annotated[str | None, Query(max_length=160)] = None,
     current_user: User = Depends(get_current_user),  # noqa: B008
@@ -60,6 +62,8 @@ async def list_expenses(
         payment_method=payment_method,
         expense_origin=expense_origin,
         usd_settlement=usd_settlement,
+        card_id=card_id,
+        statement_id=statement_id,
         status=status_filter,
         search=search,
     )

@@ -42,6 +42,8 @@ class ExpenseRepository:
         payment_method: str | None = None,
         expense_origin: str | None = None,
         usd_settlement: str | None = None,
+        card_id: UUID | None = None,
+        statement_id: UUID | None = None,
         status: str | None = None,
         search: str | None = None,
     ) -> tuple[list[Expense], int]:
@@ -64,6 +66,10 @@ class ExpenseRepository:
             filters.append(Expense.expense_origin == expense_origin)
         if usd_settlement is not None:
             filters.append(Expense.usd_settlement == usd_settlement)
+        if card_id is not None:
+            filters.append(Expense.card_id == card_id)
+        if statement_id is not None:
+            filters.append(Expense.statement_id == statement_id)
         if status is not None:
             filters.append(Expense.status == status)
         if search and search.strip():
@@ -111,6 +117,19 @@ class ExpenseRepository:
         if charges:
             self._db.add_all(charges)
         await self._db.flush()
+
+    async def list_by_statement(self, statement_id: UUID, user_id: UUID) -> list[Expense]:
+        stmt = (
+            select(Expense)
+            .where(
+                Expense.statement_id == statement_id,
+                Expense.user_id == user_id,
+                Expense.deleted_at.is_(None),
+            )
+            .order_by(Expense.expense_date.asc(), Expense.created_at.asc())
+        )
+        result = await self._db.execute(stmt)
+        return list(result.scalars().unique().all())
 
     async def soft_delete(self, expense: Expense, deleted_at: datetime) -> None:
         expense.deleted_at = deleted_at

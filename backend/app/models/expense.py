@@ -107,6 +107,17 @@ class Expense(Base):
             "expense_date",
             postgresql_where=text("deleted_at IS NULL"),
         ),
+        Index(
+            "ix_expenses_user_statement_active",
+            "user_id",
+            "statement_id",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index(
+            "ix_expenses_plan_installment",
+            "installment_plan_id",
+            "installment_number",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
@@ -116,10 +127,19 @@ class Expense(Base):
     category_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("categories.id", ondelete="RESTRICT"), nullable=True
     )
-    # Foreign keys to cards, card_statements and installment_plans will be added in Stage 5.
-    card_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
-    statement_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
-    installment_plan_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    card_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("cards.id", ondelete="RESTRICT"), nullable=True
+    )
+    statement_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("card_statements.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+    installment_plan_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("installment_plans.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
     installment_number: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
 
     concept: Mapped[str] = mapped_column(String(160), nullable=False)
