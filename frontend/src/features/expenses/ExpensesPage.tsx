@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   Trash2,
+  Upload,
 } from "lucide-react";
 
 import { AnimatePresence } from "motion/react";
@@ -34,6 +35,7 @@ import {
   PAYMENT_METHOD_LABELS,
 } from "@/config/tokens";
 import { useCards } from "@/features/cards/useCards";
+import { CsvImportPanel } from "@/features/expenses/CsvImportPanel";
 import { ExpenseFormPanel } from "@/features/expenses/ExpenseFormPanel";
 import { TemplatesPanel } from "@/features/expenses/TemplatesPanel";
 import {
@@ -65,6 +67,7 @@ export function ExpensesPage() {
 
   const [showForm, setShowForm] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [showCsvImport, setShowCsvImport] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<ExpenseTemplate | null>(null);
 
@@ -145,14 +148,31 @@ export function ExpensesPage() {
           <Button
             variant="outline"
             onClick={() => {
+              setShowCsvImport((prev) => !prev);
+              setShowTemplates(false);
+              setShowForm(false);
+            }}
+          >
+            <Upload data-icon="inline-start" />
+            Importar CSV
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
               setShowTemplates((prev) => !prev);
+              setShowCsvImport(false);
               setShowForm(false);
             }}
           >
             <Bookmark data-icon="inline-start" />
             Plantillas
           </Button>
-          <Button onClick={openNewForm}>
+          <Button
+            onClick={() => {
+              setShowCsvImport(false);
+              openNewForm();
+            }}
+          >
             <Plus data-icon="inline-start" />
             Nuevo gasto
           </Button>
@@ -166,6 +186,10 @@ export function ExpensesPage() {
             <span>{actionError}</span>
           </AlertDescription>
         </Alert>
+      ) : null}
+
+      {showCsvImport ? (
+        <CsvImportPanel onClose={() => setShowCsvImport(false)} />
       ) : null}
 
       {showTemplates ? (

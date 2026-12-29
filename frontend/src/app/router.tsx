@@ -6,10 +6,11 @@ import { ROUTES } from "@/config/routes";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { CardsPage } from "@/features/cards/CardsPage";
-import { DashboardPlaceholderPage } from "@/features/dashboard/DashboardPlaceholderPage";
+import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { ExchangeRatesPage } from "@/features/exchange-rates/ExchangeRatesPage";
 import { ExpensesPage } from "@/features/expenses/ExpensesPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
+import { StatisticsPage } from "@/features/statistics/StatisticsPage";
 
 const HomePage = lazy(() =>
   import("@/features/home/HomePage").then((mod) => ({ default: mod.HomePage })),
@@ -34,7 +35,7 @@ export function AppRouter() {
           path={ROUTES.dashboard}
           element={
             <ProtectedRoute>
-              <DashboardPlaceholderPage />
+              <DashboardPage />
             </ProtectedRoute>
           }
         />
@@ -59,6 +60,14 @@ export function AppRouter() {
           element={
             <ProtectedRoute>
               <ExchangeRatesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.statistics}
+          element={
+            <ProtectedRoute>
+              <StatisticsPage />
             </ProtectedRoute>
           }
         />

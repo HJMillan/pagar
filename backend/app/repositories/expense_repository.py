@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import delete, extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.card import CardStatement
 from app.models.expense import Expense, ExpenseCharge, ExpenseTag
 from app.models.tag import Tag
 
@@ -45,17 +46,24 @@ class ExpenseRepository:
         card_id: UUID | None = None,
         statement_id: UUID | None = None,
         status: str | None = None,
+        view_mode: str = "accrual",
         search: str | None = None,
     ) -> tuple[list[Expense], int]:
+        effective_date = (
+            func.coalesce(CardStatement.due_date, Expense.expense_date)
+            if view_mode == "cash"
+            else Expense.expense_date
+        )
+
         filters = [Expense.user_id == user_id, Expense.deleted_at.is_(None)]
         if date_from is not None:
-            filters.append(Expense.expense_date >= date_from)
+            filters.append(effective_date >= date_from)
         if date_to is not None:
-            filters.append(Expense.expense_date <= date_to)
+            filters.append(effective_date <= date_to)
         if year is not None:
-            filters.append(extract("year", Expense.expense_date) == year)
+            filters.append(extract("year", effective_date) == year)
         if month is not None:
-            filters.append(extract("month", Expense.expense_date) == month)
+            filters.append(extract("month", effective_date) == month)
         if category_id is not None:
             filters.append(Expense.category_id == category_id)
         if currency is not None:
@@ -88,19 +96,80 @@ class ExpenseRepository:
             )
             filters.append(tag_exists)
 
-        count_stmt = select(func.count(Expense.id)).where(*filters)
+        count_stmt = select(func.count(Expense.id))
+        if view_mode == "cash":
+            count_stmt = count_stmt.outerjoin(
+                CardStatement, CardStatement.id == Expense.statement_id
+            )
+        count_stmt = count_stmt.where(*filters)
         total = int((await self._db.execute(count_stmt)).scalar_one())
 
         offset = (page - 1) * page_size
+        items_stmt = select(Expense)
+        if view_mode == "cash":
+            items_stmt = items_stmt.outerjoin(
+                CardStatement, CardStatement.id == Expense.statement_id
+            )
         items_stmt = (
-            select(Expense)
-            .where(*filters)
-            .order_by(Expense.expense_date.desc(), Expense.created_at.desc())
+            items_stmt.where(*filters)
+            .order_by(effective_date.desc(), Expense.created_at.desc())
             .offset(offset)
             .limit(page_size)
         )
         items = list((await self._db.execute(items_stmt)).scalars().unique().all())
         return items, total
+
+    async def list_for_analytics(
+        self,
+        *,
+        user_id: UUID,
+        view_mode: str = "accrual",
+        date_from: date | None = None,
+        date_to: date | None = None,
+        category_id: UUID | None = None,
+        currency: str | None = None,
+        payment_method: str | None = None,
+        expense_origin: str | None = None,
+        card_id: UUID | None = None,
+        search: str | None = None,
+    ) -> list[tuple[Expense, date]]:
+        effective_date = (
+            func.coalesce(CardStatement.due_date, Expense.expense_date)
+            if view_mode == "cash"
+            else Expense.expense_date
+        )
+
+        filters = [
+            Expense.user_id == user_id,
+            Expense.deleted_at.is_(None),
+            Expense.status != "cancelled",
+        ]
+        if date_from is not None:
+            filters.append(effective_date >= date_from)
+        if date_to is not None:
+            filters.append(effective_date <= date_to)
+        if category_id is not None:
+            filters.append(Expense.category_id == category_id)
+        if currency is not None:
+            filters.append(Expense.currency == currency)
+        if payment_method is not None:
+            filters.append(Expense.payment_method == payment_method)
+        if expense_origin is not None:
+            filters.append(Expense.expense_origin == expense_origin)
+        if card_id is not None:
+            filters.append(Expense.card_id == card_id)
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            filters.append(Expense.concept.ilike(term))
+
+        stmt = select(Expense, effective_date.label("effective_date"))
+        if view_mode == "cash":
+            stmt = stmt.outerjoin(CardStatement, CardStatement.id == Expense.statement_id)
+        stmt = stmt.where(*filters).order_by(effective_date.desc(), Expense.created_at.desc())
+
+        result = await self._db.execute(stmt)
+        rows = result.unique().all()
+        return [(row[0], row[1]) for row in rows]
 
     async def replace_tags(self, expense_id: UUID, tag_ids: list[UUID]) -> None:
         await self._db.execute(delete(ExpenseTag).where(ExpenseTag.expense_id == expense_id))

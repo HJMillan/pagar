@@ -511,6 +511,7 @@ class ExpenseService:
         card_id: UUID | None = None,
         statement_id: UUID | None = None,
         status: str | None = None,
+        view_mode: str = "accrual",
         search: str | None = None,
     ) -> PaginatedExpensesResponse:
         items, total = await self._expenses.list_paginated_for_user(
@@ -530,6 +531,7 @@ class ExpenseService:
             card_id=card_id,
             statement_id=statement_id,
             status=status,
+            view_mode=view_mode,
             search=search,
         )
         total_pages = ceil(total / page_size) if total > 0 else 0

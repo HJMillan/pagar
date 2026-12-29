@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
+  BarChart3,
   CreditCard,
   LayoutDashboard,
   LogOut,
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
   { to: ROUTES.expenses, label: "Gastos", icon: ReceiptText },
   { to: ROUTES.cards, label: "Tarjetas", icon: CreditCard },
   { to: ROUTES.exchangeRates, label: "Cambio", icon: ArrowLeftRight },
+  { to: ROUTES.statistics, label: "Estadísticas", icon: BarChart3 },
   { to: ROUTES.settings, label: "Ajustes", icon: Settings },
 ] as const;
 

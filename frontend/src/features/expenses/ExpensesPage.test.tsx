@@ -282,4 +282,58 @@ describe("ExpensesPage", () => {
     expect(await screen.findByText("Total $ 102.000,00")).toBeInTheDocument();
     expect(previewBodies[1]?.enabled_charge_rule_ids).toEqual([iibbId]);
   });
+
+  it("shows row-by-row error table when CSV import fails validation", async () => {
+    document.cookie = "csrf_token=csv-csrf-token; path=/";
+    server.use(
+      http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
+      http.get("*/api/v1/tags", () => HttpResponse.json([])),
+      http.get("*/api/v1/cards", () => HttpResponse.json([])),
+      http.get("*/api/v1/expense-templates", () => HttpResponse.json([])),
+      http.get("*/api/v1/expenses", () =>
+        HttpResponse.json({ items: [], page: 1, page_size: 10, total: 0, total_pages: 0 }),
+      ),
+      http.post("*/api/v1/expenses/import/csv", () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "CSV_VALIDATION_FAILED",
+              message: "El archivo contiene errores. No se importó ningún gasto.",
+              details: {
+                total_rows: 2,
+                errors: [
+                  {
+                    row: 3,
+                    column: "category_name",
+                    reason: "La categoría 'Viajes' no existe.",
+                  },
+                ],
+              },
+              request_id: "req_test",
+            },
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderExpenses();
+
+    await user.click(await screen.findByRole("button", { name: /importar csv/i }));
+    const fileInput = screen.getByLabelText("Archivo CSV");
+    const badFile = new File(
+      ["expense_date,concept,amount\n2026-12-01,Test,100"],
+      "gastos.csv",
+      { type: "text/csv" },
+    );
+    await user.upload(fileInput, badFile);
+    await user.click(screen.getByRole("button", { name: /importar archivo/i }));
+
+    expect(await screen.findByText("Fila")).toBeInTheDocument();
+    expect(screen.getByText("Columna")).toBeInTheDocument();
+    expect(screen.getByText("Motivo")).toBeInTheDocument();
+    expect(screen.getByText("category_name")).toBeInTheDocument();
+    expect(screen.getByText("La categoría 'Viajes' no existe.")).toBeInTheDocument();
+  });
 });

@@ -2,12 +2,15 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.deps import get_current_user, verify_csrf
 from app.models.user import User
+from app.schemas.analytics import ViewMode
+from app.schemas.csv_import import CsvImportResponse
 from app.schemas.expense import (
     Currency,
     ExpenseCreateRequest,
@@ -21,6 +24,7 @@ from app.schemas.expense import (
     PaymentMethod,
     UsdSettlement,
 )
+from app.services.csv_import_service import CsvImportService, build_template_csv
 from app.services.expense_service import ExpenseService
 
 router = APIRouter(prefix="/expenses", tags=["expenses"])
@@ -43,6 +47,7 @@ async def list_expenses(
     card_id: Annotated[UUID | None, Query()] = None,
     statement_id: Annotated[UUID | None, Query()] = None,
     status_filter: Annotated[ExpenseStatus | None, Query(alias="status")] = None,
+    view_mode: Annotated[ViewMode, Query()] = "accrual",
     search: Annotated[str | None, Query(max_length=160)] = None,
     current_user: User = Depends(get_current_user),  # noqa: B008
     db: AsyncSession = Depends(get_db),  # noqa: B008
@@ -65,8 +70,40 @@ async def list_expenses(
         card_id=card_id,
         statement_id=statement_id,
         status=status_filter,
+        view_mode=view_mode,
         search=search,
     )
+
+
+@router.get("/import/template", operation_id="downloadExpensesCsvTemplate")
+async def download_expenses_csv_template(
+    _current_user: User = Depends(get_current_user),  # noqa: B008
+) -> Response:
+    content = build_template_csv()
+    return Response(
+        content=content,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="pagar-plantilla-gastos.csv"'
+        },
+    )
+
+
+@router.post(
+    "/import/csv",
+    response_model=CsvImportResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(verify_csrf)],
+    operation_id="importExpensesCsv",
+)
+async def import_expenses_csv(
+    file: Annotated[UploadFile, File(...)],
+    current_user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+) -> CsvImportResponse:
+    raw_bytes = await file.read()
+    service = CsvImportService(db, get_settings())
+    return await service.import_csv(current_user.id, raw_bytes)
 
 
 @router.post(

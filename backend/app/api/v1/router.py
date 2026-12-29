@@ -6,6 +6,7 @@ from app.api.v1.routes import (
     cards,
     categories,
     charge_rules,
+    dashboard,
     exchange_rates,
     expense_templates,
     expenses,
@@ -13,6 +14,7 @@ from app.api.v1.routes import (
     installment_plans,
     internal,
     settings,
+    statistics,
     tags,
 )
 
@@ -29,4 +31,6 @@ api_router.include_router(expenses.router)
 api_router.include_router(expense_templates.router)
 api_router.include_router(charge_rules.router)
 api_router.include_router(exchange_rates.router)
+api_router.include_router(dashboard.router)
+api_router.include_router(statistics.router)
 api_router.include_router(internal.router)

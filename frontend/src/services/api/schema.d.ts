@@ -439,6 +439,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/expenses/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Expenses Csv Template */
+        get: operations["downloadExpensesCsvTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/import/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Expenses Csv */
+        post: operations["importExpensesCsv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/expenses/preview": {
         parameters: {
             query?: never;
@@ -616,6 +650,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dashboard Summary */
+        get: operations["getDashboardSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Statistics */
+        get: operations["getStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/internal/sync-rates": {
         parameters: {
             query?: never;
@@ -641,6 +709,14 @@ export interface components {
         AuthConfigResponse: {
             /** Public Registration Enabled */
             public_registration_enabled: boolean;
+        };
+        /** Body_importExpensesCsv */
+        Body_importExpensesCsv: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
         };
         /** CardCreateRequest */
         CardCreateRequest: {
@@ -822,6 +898,21 @@ export interface components {
             /** Color Token */
             color_token?: string | null;
         };
+        /** CategoryBreakdownItem */
+        CategoryBreakdownItem: {
+            /** Category Id */
+            category_id: string | null;
+            /** Category Name */
+            category_name: string;
+            /** Color Token */
+            color_token: string;
+            /** Total Ars */
+            total_ars: string;
+            /** Percentage */
+            percentage: string;
+            /** Expense Count */
+            expense_count: number;
+        };
         /** CategoryCreateRequest */
         CategoryCreateRequest: {
             /** Name */
@@ -992,6 +1083,65 @@ export interface components {
             total_usd_capital: string;
             /** Installment Count */
             installment_count: number;
+        };
+        /** CsvImportResponse */
+        CsvImportResponse: {
+            /** Imported Count */
+            imported_count: number;
+            /** Total Ars */
+            total_ars: string;
+        };
+        /** DailyEvolutionPoint */
+        DailyEvolutionPoint: {
+            /** Day */
+            day: number;
+            /** Date */
+            date: string;
+            /** Total Ars */
+            total_ars: string;
+            /** Expense Count */
+            expense_count: number;
+        };
+        /** DashboardPeriod */
+        DashboardPeriod: {
+            /** Year */
+            year: number;
+            /** Month */
+            month: number;
+            /**
+             * View Mode
+             * @enum {string}
+             */
+            view_mode: "accrual" | "cash";
+        };
+        /** DashboardSummaryResponse */
+        DashboardSummaryResponse: {
+            period: components["schemas"]["DashboardPeriod"];
+            totals: components["schemas"]["DashboardTotals"];
+            previous_period_comparison: components["schemas"]["PreviousPeriodComparison"];
+            /** By Category */
+            by_category: components["schemas"]["CategoryBreakdownItem"][];
+            /** Daily Evolution */
+            daily_evolution: components["schemas"]["DailyEvolutionPoint"][];
+            /** Monthly Evolution */
+            monthly_evolution: components["schemas"]["MonthlyEvolutionPoint"][];
+            /** Recent Expenses */
+            recent_expenses: components["schemas"]["ExpenseResponse"][];
+        };
+        /** DashboardTotals */
+        DashboardTotals: {
+            /** Total Equivalent Ars */
+            total_equivalent_ars: string;
+            /** Ars Only Expenses Ars */
+            ars_only_expenses_ars: string;
+            /** Usd Capital Usd */
+            usd_capital_usd: string;
+            /** Usd Taxes Ars */
+            usd_taxes_ars: string;
+            /** Usd Equivalent Ars */
+            usd_equivalent_ars: string;
+            /** Expense Count */
+            expense_count: number;
         };
         /** DatabaseHealthResponse */
         DatabaseHealthResponse: {
@@ -1747,6 +1897,37 @@ export interface components {
             /** By Card */
             by_card: components["schemas"]["CommitmentCardBreakdown"][];
         };
+        /** MonthlyEvolutionPoint */
+        MonthlyEvolutionPoint: {
+            /** Year */
+            year: number;
+            /** Month */
+            month: number;
+            /** Total Ars */
+            total_ars: string;
+            /** Ars Only Ars */
+            ars_only_ars: string;
+            /** Usd Equivalent Ars */
+            usd_equivalent_ars: string;
+            /** Expense Count */
+            expense_count: number;
+        };
+        /** OriginBreakdownItem */
+        OriginBreakdownItem: {
+            /**
+             * Expense Origin
+             * @enum {string}
+             */
+            expense_origin: "local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt";
+            /** Total Usd Capital */
+            total_usd_capital: string;
+            /** Total Taxes Ars */
+            total_taxes_ars: string;
+            /** Total Ars */
+            total_ars: string;
+            /** Expense Count */
+            expense_count: number;
+        };
         /** PaginatedExchangeRatesResponse */
         PaginatedExchangeRatesResponse: {
             /** Items */
@@ -1772,6 +1953,15 @@ export interface components {
             total: number;
             /** Total Pages */
             total_pages: number;
+        };
+        /** PreviousPeriodComparison */
+        PreviousPeriodComparison: {
+            /** Previous Total Equivalent Ars */
+            previous_total_equivalent_ars: string;
+            /** Delta Ars */
+            delta_ars: string;
+            /** Delta Percentage */
+            delta_percentage: string | null;
         };
         /** ProvinceReferenceResponse */
         ProvinceReferenceResponse: {
@@ -1810,6 +2000,21 @@ export interface components {
              * @default AR-C
              */
             province_code: string;
+        };
+        /** StatisticsResponse */
+        StatisticsResponse: {
+            /**
+             * View Mode
+             * @enum {string}
+             */
+            view_mode: "accrual" | "cash";
+            totals: components["schemas"]["DashboardTotals"];
+            /** By Category */
+            by_category: components["schemas"]["CategoryBreakdownItem"][];
+            /** By Origin */
+            by_origin: components["schemas"]["OriginBreakdownItem"][];
+            /** Monthly Evolution */
+            monthly_evolution: components["schemas"]["MonthlyEvolutionPoint"][];
         };
         /** SyncRatesResponse */
         SyncRatesResponse: {
@@ -2924,6 +3129,7 @@ export interface operations {
                 card_id?: string | null;
                 statement_id?: string | null;
                 status?: ("scheduled" | "pending_confirmation" | "confirmed" | "paid" | "cancelled") | null;
+                view_mode?: "accrual" | "cash";
                 search?: string | null;
             };
             header?: never;
@@ -2972,6 +3178,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    downloadExpensesCsvTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    importExpensesCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_importExpensesCsv"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CsvImportResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3487,6 +3746,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExchangeRateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getDashboardSummary: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+                view_mode?: ("accrual" | "cash") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getStatistics: {
+        parameters: {
+            query?: {
+                date_from?: string | null;
+                date_to?: string | null;
+                category_id?: string | null;
+                currency?: ("ARS" | "USD") | null;
+                payment_method?: ("cash" | "debit" | "transfer_wallet" | "credit_card") | null;
+                expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+                card_id?: string | null;
+                search?: string | null;
+                view_mode?: ("accrual" | "cash") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatisticsResponse"];
                 };
             };
             /** @description Validation Error */

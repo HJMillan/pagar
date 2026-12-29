@@ -22,6 +22,7 @@ export interface ExpenseFilters {
   currency?: "ARS" | "USD" | "";
   paymentMethod?: PaymentMethod | "";
   cardId?: string;
+  viewMode?: "accrual" | "cash";
   year?: number;
   month?: number;
 }
@@ -88,6 +89,7 @@ export function useExpenses(filters: ExpenseFilters) {
             currency: filters.currency || undefined,
             payment_method: filters.paymentMethod || undefined,
             card_id: filters.cardId || undefined,
+            view_mode: filters.viewMode || "accrual",
             year: filters.year,
             month: filters.month,
           },
