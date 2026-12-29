@@ -18,7 +18,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
-import { AUTH_QUERY_KEYS } from "@/features/auth/useAuth";
+import { AUTH_QUERY_KEYS, useProvinces } from "@/features/auth/useAuth";
 import { CategoriesTab } from "@/features/settings/CategoriesTab";
 import { ChargeRulesTab } from "@/features/settings/ChargeRulesTab";
 import { TagsTab } from "@/features/settings/TagsTab";
@@ -59,16 +59,7 @@ export function SettingsPage() {
     },
   });
 
-  const provincesQuery = useQuery({
-    queryKey: AUTH_QUERY_KEYS.provinces,
-    queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/charge-rules/provinces");
-      if (error || !data) {
-        throw new Error("No se pudieron cargar las provincias.");
-      }
-      return data;
-    },
-  });
+  const provincesQuery = useProvinces();
 
   const {
     register,

@@ -18,20 +18,30 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ROUTES } from "@/config/routes";
-import { useAuthConfig, useCurrentUser, useRegisterMutation } from "@/features/auth/useAuth";
+import {
+  useAuthConfig,
+  useCurrentUser,
+  useProvinces,
+  useRegisterMutation,
+} from "@/features/auth/useAuth";
 
 const registerSchema = z.object({
   name: z.string().min(1, "Ingresá tu nombre.").max(120),
   email: z.string().email("Ingresá un email válido."),
   password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres.").max(128),
+  province_code: z.string().min(4, "Seleccioná tu provincia."),
 });
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
+
+const SELECT_CLASS_NAME =
+  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function RegisterPage() {
   const navigate = useNavigate();
   const { data: user } = useCurrentUser();
   const authConfig = useAuthConfig();
+  const provincesQuery = useProvinces();
   const registerMutation = useRegisterMutation();
 
   const {
@@ -44,6 +54,7 @@ export function RegisterPage() {
       name: "",
       email: "",
       password: "",
+      province_code: "AR-C",
     },
   });
 
@@ -52,10 +63,11 @@ export function RegisterPage() {
   }
 
   const publicRegistrationEnabled = authConfig.data?.public_registration_enabled === true;
+  const provinces = provincesQuery.data ?? [];
 
   const onSubmit = async (values: RegisterFormValues) => {
     try {
-      await registerMutation.mutateAsync({ ...values, province_code: "AR-C" });
+      await registerMutation.mutateAsync(values);
       navigate(ROUTES.dashboard, { replace: true });
     } catch {
       // Displayed via registerMutation.error
@@ -86,13 +98,19 @@ export function RegisterPage() {
           <CardHeader>
             <CardTitle>Crear cuenta</CardTitle>
             <CardDescription>
-              {publicRegistrationEnabled
-                ? "Creá tu cuenta independiente en pag.ar."
-                : "El registro público se encuentra deshabilitado en este momento."}
+              {authConfig.isPending
+                ? "Verificando disponibilidad del registro..."
+                : publicRegistrationEnabled
+                  ? "Creá tu cuenta independiente en pag.ar."
+                  : "El registro público se encuentra deshabilitado en este momento."}
             </CardDescription>
           </CardHeader>
 
-          {!authConfig.isPending && !publicRegistrationEnabled ? (
+          {authConfig.isPending ? (
+            <CardContent>
+              <p className="text-sm text-muted-foreground">Cargando...</p>
+            </CardContent>
+          ) : !publicRegistrationEnabled ? (
             <CardFooter>
               <Link to={ROUTES.login} className="w-full">
                 <Button variant="outline" className="w-full">
@@ -151,6 +169,35 @@ export function RegisterPage() {
                   />
                   {errors.password ? (
                     <p className="text-xs text-destructive">{errors.password.message}</p>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="register-province">Provincia (referencia IIBB)</Label>
+                  <select
+                    id="register-province"
+                    className={SELECT_CLASS_NAME}
+                    aria-invalid={Boolean(errors.province_code)}
+                    {...register("province_code")}
+                  >
+                    {provinces.length > 0 ? (
+                      provinces.map((province) => (
+                        <option key={province.code} value={province.code}>
+                          {province.name} ({province.default_iibb_percentage}%)
+                        </option>
+                      ))
+                    ) : (
+                      <option value="AR-C">
+                        Ciudad Autónoma de Buenos Aires (CABA) (2.00%)
+                      </option>
+                    )}
+                  </select>
+                  <p className="text-xs text-muted-foreground">
+                    Se usa para crear tus reglas iniciales de IIBB digital; podés editarlas luego en
+                    Ajustes.
+                  </p>
+                  {errors.province_code ? (
+                    <p className="text-xs text-destructive">{errors.province_code.message}</p>
                   ) : null}
                 </div>
               </CardContent>

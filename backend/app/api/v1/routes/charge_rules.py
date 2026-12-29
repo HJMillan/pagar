@@ -23,9 +23,7 @@ router = APIRouter(prefix="/charge-rules", tags=["charge-rules"])
     response_model=list[ProvinceReferenceResponse],
     operation_id="listProvinces",
 )
-async def list_provinces(
-    _current_user: User = Depends(get_current_user),  # noqa: B008
-) -> list[ProvinceReferenceResponse]:
+async def list_provinces() -> list[ProvinceReferenceResponse]:
     return [
         ProvinceReferenceResponse(
             code=province.code,

@@ -10,7 +10,18 @@ from app.core.security import CSRF_COOKIE_NAME, CSRF_HEADER_NAME, REFRESH_COOKIE
 from app.models.auth import LoginAttempt, RefreshToken
 from app.models.category import Category
 from app.models.charge_rule import ChargeRule
+from app.models.user import UserSettings
 from app.services.auth_service import AuthService
+
+
+async def test_list_provinces_is_public_and_returns_all_24(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/charge-rules/provinces")
+    assert response.status_code == 200
+    provinces = response.json()
+    assert len(provinces) == 24
+    codes = {p["code"] for p in provinces}
+    assert "AR-C" in codes
+    assert "AR-S" in codes
 
 
 async def test_register_disabled_returns_403(client: AsyncClient, monkeypatch) -> None:
@@ -69,6 +80,8 @@ async def test_register_enabled_seeds_categories_rules_and_settings(
     assert len(rules) == 3
     iibb = next(rule for rule in rules if rule.code == "IIBB_DIGITAL")
     assert str(iibb.percentage) == "3.00"
+    user_settings = (await db_session.execute(select(UserSettings))).scalar_one()
+    assert user_settings.province_code == "AR-S"
 
 
 async def test_create_admin_and_login_flow_with_rate_limit(

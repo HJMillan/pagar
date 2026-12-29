@@ -32,6 +32,7 @@
 | [05-arquitectura-infra.md](docs/05-arquitectura-infra.md) | Diagrama de arquitectura, stack, estructura del monorepo, reglas de centralización, portabilidad serverless ↔ VPS, variables de entorno, backups y monitoreo. |
 | [06-ui-flujos.md](docs/06-ui-flujos.md) | Sitemap, detalle de pantallas v1.0, diagramas de flujos críticos, estándar de animaciones y lineamientos del sistema de diseño basado en tokens CSS. |
 | [07-estrategia-testing.md](docs/07-estrategia-testing.md) | Pirámide integral de testing (6 niveles): unitarios, integración en PostgreSQL real, contrato OpenAPI, Vitest, Playwright y calidad estática/operativa. |
+| [08-deploy-vps-oracle.md](docs/08-deploy-vps-oracle.md) | Guía paso a paso para desplegar **pag.ar** en Oracle Cloud Free Tier (Docker Compose + Caddy HTTPS automático + cron + backups). |
 
 ---
 

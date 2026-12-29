@@ -44,6 +44,20 @@ export function useAuthConfig() {
   });
 }
 
+export function useProvinces() {
+  return useQuery({
+    queryKey: AUTH_QUERY_KEYS.provinces,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/charge-rules/provinces");
+      if (error || !data) {
+        throw new Error("No se pudieron cargar las provincias.");
+      }
+      return data;
+    },
+    staleTime: 1000 * 60 * 60,
+  });
+}
+
 export function useCurrentUser() {
   return useQuery({
     queryKey: AUTH_QUERY_KEYS.me,

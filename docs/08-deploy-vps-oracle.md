@@ -1,0 +1,152 @@
+# 08 — Guía de Despliegue en Oracle Cloud VPS (Docker + Caddy)
+
+Esta guía deja **pag.ar** funcionando en una instancia **Oracle Cloud Always Free** con **PostgreSQL 16 + FastAPI + React/Nginx + Caddy (HTTPS automático)**, registro público habilitado (con selector de provincia en `/register`) y tareas programadas en el host.
+
+> [!NOTE]
+> El stack de [docker-compose.prod.yml](../docker-compose.prod.yml) funciona tanto en **ARM64 (Ampere A1)** como en **x86_64 (AMD)** porque todas las imágenes (`postgres:16-alpine`, `python:3.12-slim`, `node:22-alpine`, `nginx:1.27-alpine`, `caddy:2-alpine`) son multi-arquitectura.
+
+---
+
+## 1. Crear la instancia en Oracle Cloud (OCI)
+
+1. En Oracle Cloud Console → **Compute → Instances → Create instance**.
+2. **Imagen:** `Canonical Ubuntu 24.04` (ARM64 si elegís Ampere; x86_64 si elegís AMD).
+3. **Shape recomendado (Always Free):**
+   * **Opción ideal:** `VM.Standard.A1.Flex` (**Ampere ARM64**), `2 OCPUs` / `12 GB RAM` (o hasta `4 OCPUs` / `24 GB RAM`).
+   * **Alternativa si no hay capacidad Ampere:** `VM.Standard.E2.1.Micro` (AMD, 1 GB RAM — en ese caso conviene crear 2 GB de swap antes de compilar el frontend).
+4. **Networking:** asignar IPv4 pública.
+5. **SSH keys:** descargar la llave privada (`.key` / `.pem`) y guardarla de forma segura.
+
+---
+
+## 2. Abrir puertos 80 y 443 (en DOS lugares)
+
+En Oracle Cloud es obligatorio abrir los puertos tanto en la red virtual (VCN) como en el firewall interno de Ubuntu.
+
+### A. En la consola de OCI (VCN Security List)
+1. Ir a la instancia → **Subnet** → **Security Lists** → **Default Security List**.
+2. Agregar dos **Ingress Rules**:
+   * Source CIDR: `0.0.0.0/0`, Protocol: `TCP`, Destination Port Range: `80`.
+   * Source CIDR: `0.0.0.0/0`, Protocol: `TCP`, Destination Port Range: `443`.
+   * *(Opcional para HTTP/3 con Caddy)* Source CIDR: `0.0.0.0/0`, Protocol: `UDP`, Destination Port Range: `443`.
+
+### B. Dentro de Ubuntu (SSH)
+```bash
+sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
+sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+sudo iptables -I INPUT 6 -m state --state NEW -p udp --dport 443 -j ACCEPT
+sudo netfilter-persistent save
+```
+
+*(Si usás `ufw` en lugar de `iptables`, permitir `80/tcp`, `443/tcp` y `443/udp`.)*
+
+---
+
+## 3. Instalar Docker Engine y Compose plugin
+
+Conectate por SSH (`ssh -i tu-llave.key ubuntu@TU_IP_PUBLICA`) y ejecutá:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl git openssl postgresql-client
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker "$USER"
+newgrp docker
+docker --version && docker compose version
+```
+
+---
+
+## 4. Clonar el repositorio y configurar `.env.prod`
+
+```bash
+git clone https://github.com/HJMillan/pagar.git
+cd pagar
+cp .env.prod.example .env.prod
+```
+
+Generá secretos reales (64 caracteres hexadecimales cada uno):
+
+```bash
+openssl rand -hex 32   # usar para JWT_SECRET
+openssl rand -hex 32   # usar para CSRF_SECRET
+openssl rand -hex 32   # usar para CRON_SECRET
+openssl rand -hex 24   # usar para POSTGRES_PASSWORD (y repetir en DATABASE_URL)
+openssl rand -hex 32   # opcional para BACKUP_ENCRYPTION_KEY
+```
+
+Editá `.env.prod` (`nano .env.prod`) según cómo vayas a exponer la app:
+
+| Escenario | `ENV` | `CADDY_ADDRESS` | `APP_DOMAIN` | `FRONTEND_ORIGIN` |
+| --- | --- | --- | --- | --- |
+| **Con dominio propio (HTTPS automático)** *(recomendado)* | `production` | `pag.ar` | `pag.ar` | `https://pag.ar` |
+| **Solo IP pública (temporal, antes del DNS)** | `development` | `:80` | `TU_IP_PUBLICA` | `http://TU_IP_PUBLICA` |
+
+> [!WARNING]
+> Con `ENV=production`, FastAPI exige cookies `Secure` (solo funcionan sobre **HTTPS**) y bloquea el arranque si `JWT_SECRET`, `CSRF_SECRET` o `CRON_SECRET` tienen menos de 32 caracteres o conservan valores de ejemplo. Cuando configures tu dominio (registro DNS `A` apuntando a la IP pública de OCI), cambiá `.env.prod` a los valores HTTPS y volvé a ejecutar `up -d`.
+
+Dejá `ALLOW_PUBLIC_REGISTRATION=true` para mostrar **«Crear cuenta»** (con selector de provincia IIBB) en `/` y `/login`.
+
+---
+
+## 5. Levantar el stack y verificar
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+docker compose -f docker-compose.prod.yml --env-file .env.prod ps
+```
+
+*(Al iniciar, `backend/entrypoint.sh` ejecuta automáticamente `alembic upgrade head`. Ni `postgres`, ni `backend`, ni `frontend` exponen puertos al exterior — solo Caddy escucha en 80/443.)*
+
+Verificá la salud:
+
+```bash
+curl -fsS http://localhost/api/v1/health
+curl -fsS http://localhost/api/v1/health/database
+```
+
+*(Con dominio HTTPS ya activo: `curl -fsS https://pag.ar/api/v1/health`.)*
+
+---
+
+## 6. Seed del administrador y primera sincronización BNA
+
+```bash
+# Crear usuario admin (permite cargar/corregir cotizaciones BNA manualmente)
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T \
+  -e ADMIN_EMAIL=tu@email.com \
+  -e ADMIN_PASSWORD='tu-password-seguro' \
+  -e ADMIN_NAME='Jesús' \
+  -e ADMIN_PROVINCE=AR-C \
+  backend uv run --no-sync python -m app.jobs.create_admin
+
+# Sincronizar cotizaciones del Banco Nación
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T \
+  backend uv run --no-sync python -m app.jobs.sync_rates
+```
+
+Probá abrir `/register` en el navegador: debería aparecer el formulario con el selector de las 24 provincias argentinas y su porcentaje de referencia de IIBB.
+
+---
+
+## 7. Tareas automáticas en el host (`crontab -e`)
+
+```cron
+# Sincronización BNA: lunes a viernes 18:00 y 22:00 UTC (15:00 y 19:00 ART)
+0 18,22 * * 1-5 cd /home/ubuntu/pagar && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T backend uv run --no-sync python -m app.jobs.sync_rates >> /home/ubuntu/pagar-sync.log 2>&1
+
+# Backup semanal de PostgreSQL (domingos 04:00 UTC)
+0 4 * * 0 cd /home/ubuntu/pagar && set -a && . ./.env.prod && set +a && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T -e BACKUP_DIR=/tmp/pagar_bak -e BACKUP_ENCRYPTION_KEY="$BACKUP_ENCRYPTION_KEY" postgres sh -c 'DATABASE_URL="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@localhost:5432/$POSTGRES_DB" sh -s' < scripts/backup_db.sh >> /home/ubuntu/pagar-backup.log 2>&1
+```
+
+*(Para guardar backups fuera del contenedor, montá una carpeta del host o ejecutá `pg_dump` desde el host hacia un bucket externo como Cloudflare R2.)*
+
+---
+
+## 8. Actualizar la app o pasar de IP a dominio
+
+```bash
+cd ~/pagar
+git pull
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
