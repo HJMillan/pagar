@@ -1,0 +1,64 @@
+export const COLOR_TOKEN_OPTIONS = [
+  { value: "category-1", label: "Azul" },
+  { value: "category-2", label: "Verde" },
+  { value: "category-3", label: "Ámbar" },
+  { value: "category-4", label: "Coral" },
+  { value: "category-5", label: "Violeta" },
+  { value: "category-6", label: "Cian" },
+  { value: "category-7", label: "Lima" },
+  { value: "category-8", label: "Rosa" },
+  { value: "category-9", label: "Pizarra" },
+  { value: "category-10", label: "Neutro" },
+  { value: "card-neutral", label: "Tarjeta" },
+] as const;
+
+export const COLOR_TOKEN_BADGE_CLASSES: Record<string, string> = {
+  "category-1": "border-transparent bg-category-1/15 text-category-1",
+  "category-2": "border-transparent bg-category-2/15 text-category-2",
+  "category-3": "border-transparent bg-category-3/15 text-category-3",
+  "category-4": "border-transparent bg-category-4/15 text-category-4",
+  "category-5": "border-transparent bg-category-5/15 text-category-5",
+  "category-6": "border-transparent bg-category-6/15 text-category-6",
+  "category-7": "border-transparent bg-category-7/15 text-category-7",
+  "category-8": "border-transparent bg-category-8/15 text-category-8",
+  "category-9": "border-transparent bg-category-9/15 text-category-9",
+  "category-10": "border-transparent bg-category-10/15 text-category-10",
+  "card-neutral": "border-transparent bg-card-neutral/15 text-card-neutral",
+};
+
+export const COLOR_TOKEN_DOT_CLASSES: Record<string, string> = {
+  "category-1": "bg-category-1",
+  "category-2": "bg-category-2",
+  "category-3": "bg-category-3",
+  "category-4": "bg-category-4",
+  "category-5": "bg-category-5",
+  "category-6": "bg-category-6",
+  "category-7": "bg-category-7",
+  "category-8": "bg-category-8",
+  "category-9": "bg-category-9",
+  "category-10": "bg-category-10",
+  "card-neutral": "bg-card-neutral",
+};
+
+export function getColorBadgeClass(colorToken: string): string {
+  return COLOR_TOKEN_BADGE_CLASSES[colorToken] ?? COLOR_TOKEN_BADGE_CLASSES["category-10"]!;
+}
+
+export function getColorDotClass(colorToken: string): string {
+  return COLOR_TOKEN_DOT_CLASSES[colorToken] ?? COLOR_TOKEN_DOT_CLASSES["category-10"]!;
+}
+
+export const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  cash: "Efectivo",
+  debit: "Débito",
+  transfer_wallet: "Transferencia / Billetera",
+  credit_card: "Tarjeta de crédito",
+};
+
+export const EXPENSE_STATUS_LABELS: Record<string, string> = {
+  scheduled: "Programada",
+  pending_confirmation: "Estimado",
+  confirmed: "Confirmado",
+  paid: "Pagado",
+  cancelled: "Anulado",
+};

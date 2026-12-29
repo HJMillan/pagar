@@ -20,9 +20,9 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://pagar:pagar@postgres:5432/pagar"
     database_pool_mode: Literal["queue_pool", "null_pool"] = "queue_pool"
 
-    jwt_secret: str = "dev-only-jwt-secret-change-me"
-    csrf_secret: str = "dev-only-csrf-secret-change-me"
-    cron_secret: str = "dev-only-cron-secret-change-me"
+    jwt_secret: str = "dev-only-jwt-secret-change-me-minimum-32-bytes"
+    csrf_secret: str = "dev-only-csrf-secret-change-me-minimum-32-bytes"
+    cron_secret: str = "dev-only-cron-secret-change-me-minimum-32-bytes"
 
     allow_public_registration: bool = False
     frontend_origin: str = "http://localhost:5173"

@@ -6,6 +6,7 @@ import { ROUTES } from "@/config/routes";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { DashboardPlaceholderPage } from "@/features/dashboard/DashboardPlaceholderPage";
+import { ExpensesPage } from "@/features/expenses/ExpensesPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 
 const HomePage = lazy(() =>
@@ -32,6 +33,14 @@ export function AppRouter() {
           element={
             <ProtectedRoute>
               <DashboardPlaceholderPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.expenses}
+          element={
+            <ProtectedRoute>
+              <ExpensesPage />
             </ProtectedRoute>
           }
         />

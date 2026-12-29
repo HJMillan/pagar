@@ -212,9 +212,11 @@ async def test_refresh_token_rotation_reuse_detection_and_logout(
     assert new_refresh != old_refresh
 
     # Reusing the old rotated token fails and revokes active tokens
+    client.cookies.clear()
+    client.cookies.set(REFRESH_COOKIE_NAME, old_refresh, path="/api/v1/auth")
+    client.cookies.set(CSRF_COOKIE_NAME, new_csrf, path="/")
     reuse_resp = await client.post(
         "/api/v1/auth/refresh",
-        cookies={REFRESH_COOKIE_NAME: old_refresh, CSRF_COOKIE_NAME: new_csrf},
         headers={CSRF_HEADER_NAME: new_csrf},
     )
     assert reuse_resp.status_code == 401
@@ -226,6 +228,7 @@ async def test_refresh_token_rotation_reuse_detection_and_logout(
     assert len(active_tokens) == 0
 
     # Login again and test logout revocation
+    client.cookies.clear()
     login2 = await client.post(
         "/api/v1/auth/login",
         json={"email": "rotate@pag.ar", "password": "AdminPassword123!"},

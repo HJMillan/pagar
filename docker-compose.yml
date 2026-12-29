@@ -27,9 +27,9 @@ services:
       TIMEZONE: ${TIMEZONE:-America/Argentina/Buenos_Aires}
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://pagar:pagar@postgres:5432/pagar}
       DATABASE_POOL_MODE: ${DATABASE_POOL_MODE:-queue_pool}
-      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me}
-      CSRF_SECRET: ${CSRF_SECRET:-dev-only-csrf-secret-change-me}
-      CRON_SECRET: ${CRON_SECRET:-dev-only-cron-secret-change-me}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me-minimum-32-bytes}
+      CSRF_SECRET: ${CSRF_SECRET:-dev-only-csrf-secret-change-me-minimum-32-bytes}
+      CRON_SECRET: ${CRON_SECRET:-dev-only-cron-secret-change-me-minimum-32-bytes}
       ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:8080}
     ports:

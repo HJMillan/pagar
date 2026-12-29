@@ -1,0 +1,163 @@
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+Currency = Literal["ARS", "USD"]
+PaymentMethod = Literal["cash", "debit", "transfer_wallet", "credit_card"]
+ExpenseOrigin = Literal[
+    "local_usd",
+    "foreign_goods_travel",
+    "foreign_digital_service",
+    "exempt",
+]
+UsdSettlement = Literal["own_usd", "ars_card"]
+ExpenseStatus = Literal[
+    "scheduled",
+    "pending_confirmation",
+    "confirmed",
+    "paid",
+    "cancelled",
+]
+CalculationBase = Literal["BASE_AMOUNT", "AMOUNT_WITH_TAX"]
+
+
+class ExpenseCategorySummary(BaseModel):
+    id: UUID
+    name: str
+    color_token: str
+    icon: str
+    is_deleted: bool
+
+
+class ExpenseTagSummary(BaseModel):
+    id: UUID
+    name: str
+    color_token: str
+    icon: str | None
+
+
+class ExpenseChargePreview(BaseModel):
+    charge_rule_id: UUID | None
+    code: str
+    name: str
+    percentage: str
+    calculation_base: CalculationBase
+    amount_ars: str
+    enabled: bool
+
+
+class ExpenseChargeResponse(BaseModel):
+    id: UUID
+    charge_rule_id: UUID | None
+    name: str
+    percentage: str
+    calculation_base: CalculationBase
+    amount_ars: str
+
+
+class ExpensePreviewRequest(BaseModel):
+    amount: Decimal = Field(gt=Decimal("0"))
+    currency: Currency
+    payment_method: PaymentMethod
+    expense_origin: ExpenseOrigin | None = None
+    usd_settlement: UsdSettlement | None = None
+    expense_date: date
+    manual_exchange_rate: Decimal | None = Field(default=None, gt=Decimal("0"))
+    enabled_charge_rule_ids: list[UUID] | None = None
+
+
+class RealCashflowResponse(BaseModel):
+    capital_amount: str
+    capital_currency: Currency
+    taxes_ars: str
+
+
+class ExpensePreviewResponse(BaseModel):
+    amount: str
+    currency: Currency
+    exchange_rate: str | None
+    quote_kind: Literal["billete", "divisa"] | None
+    rate_side: Literal["buy", "sell"] | None
+    rate_source: str | None
+    rate_date: date | None
+    is_fallback_date: bool
+    is_manual_rate: bool
+    base_amount_ars: str
+    charges: list[ExpenseChargePreview]
+    charges_ars: str
+    total_ars: str
+    real_cashflow: RealCashflowResponse
+
+
+class ExpenseCreateRequest(BaseModel):
+    concept: str = Field(min_length=1, max_length=160)
+    amount: Decimal = Field(gt=Decimal("0"))
+    currency: Currency = "ARS"
+    payment_method: PaymentMethod
+    category_id: UUID | None = None
+    card_id: UUID | None = None
+    tag_ids: list[UUID] = Field(default_factory=list)
+    expense_origin: ExpenseOrigin | None = None
+    usd_settlement: UsdSettlement | None = None
+    expense_date: date
+    manual_exchange_rate: Decimal | None = Field(default=None, gt=Decimal("0"))
+    enabled_charge_rule_ids: list[UUID] | None = None
+    notes: str | None = None
+
+
+class ExpenseUpdateRequest(BaseModel):
+    concept: str = Field(min_length=1, max_length=160)
+    amount: Decimal = Field(gt=Decimal("0"))
+    currency: Currency = "ARS"
+    payment_method: PaymentMethod
+    category_id: UUID | None = None
+    card_id: UUID | None = None
+    tag_ids: list[UUID] = Field(default_factory=list)
+    expense_origin: ExpenseOrigin | None = None
+    usd_settlement: UsdSettlement | None = None
+    expense_date: date
+    manual_exchange_rate: Decimal | None = Field(default=None, gt=Decimal("0"))
+    enabled_charge_rule_ids: list[UUID] | None = None
+    notes: str | None = None
+
+
+class ExpenseResponse(BaseModel):
+    id: UUID
+    concept: str
+    amount: str
+    currency: Currency
+    payment_method: PaymentMethod
+    category: ExpenseCategorySummary | None
+    tags: list[ExpenseTagSummary]
+    card_id: UUID | None
+    statement_id: UUID | None
+    installment_plan_id: UUID | None
+    installment_number: int | None
+    expense_origin: ExpenseOrigin | None
+    usd_settlement: UsdSettlement | None
+    expense_date: date
+    exchange_rate: str | None
+    quote_kind: Literal["billete", "divisa"] | None
+    rate_side: Literal["buy", "sell"] | None
+    rate_source: str | None
+    rate_date: date | None
+    is_manual_rate: bool
+    base_amount_ars: str
+    charges_ars: str
+    total_ars: str
+    charges: list[ExpenseChargeResponse]
+    status: ExpenseStatus
+    notes: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class PaginatedExpensesResponse(BaseModel):
+    items: list[ExpenseResponse]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int

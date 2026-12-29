@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, Save } from "lucide-react";
@@ -18,6 +18,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AUTH_QUERY_KEYS } from "@/features/auth/useAuth";
+import { CategoriesTab } from "@/features/settings/CategoriesTab";
+import { TagsTab } from "@/features/settings/TagsTab";
+import { cn } from "@/lib/utils";
 import { apiClient, extractApiErrorMessage } from "@/services/api/client";
 
 const settingsSchema = z.object({
@@ -37,6 +40,7 @@ const SELECT_CLASS_NAME =
 
 export function SettingsPage() {
   const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<"preferences" | "categories" | "tags">("preferences");
 
   const settingsQuery = useQuery({
     queryKey: AUTH_QUERY_KEYS.settings,
@@ -119,10 +123,41 @@ export function SettingsPage() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Ajustes</h1>
         <p className="text-sm text-muted-foreground">
-          Configurá tus preferencias de cotización BNA, provincia, tema y vista del dashboard.
+          Configurá tus preferencias, categorías y etiquetas.
         </p>
       </div>
 
+      <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist">
+        {(
+          [
+            { id: "preferences", label: "Preferencias" },
+            { id: "categories", label: "Categorías" },
+            { id: "tags", label: "Etiquetas" },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+              activeTab === tab.id
+                ? "bg-secondary text-secondary-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "categories" ? (
+        <CategoriesTab />
+      ) : activeTab === "tags" ? (
+        <TagsTab />
+      ) : (
       <Card className="max-w-2xl">
         <CardHeader>
           <CardTitle>Perfil y preferencias</CardTitle>
@@ -249,6 +284,7 @@ export function SettingsPage() {
           </CardFooter>
         </form>
       </Card>
+      )}
     </div>
   );
 }

@@ -168,7 +168,8 @@ export interface paths {
         /** List Categories */
         get: operations["listCategories"];
         put?: never;
-        post?: never;
+        /** Create Category */
+        post: operations["createCategory"];
         delete?: never;
         options?: never;
         head?: never;
@@ -184,9 +185,154 @@ export interface paths {
         };
         /** Get Category */
         get: operations["getCategory"];
-        put?: never;
+        /** Update Category */
+        put: operations["updateCategory"];
         post?: never;
+        /** Delete Category */
+        delete: operations["deleteCategory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tags */
+        get: operations["listTags"];
+        put?: never;
+        /** Create Tag */
+        post: operations["createTag"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tags/{tag_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Tag */
+        put: operations["updateTag"];
+        post?: never;
+        /** Delete Tag */
+        delete: operations["deleteTag"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Expenses */
+        get: operations["listExpenses"];
+        put?: never;
+        /** Create Expense */
+        post: operations["createExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Expense */
+        post: operations["previewExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/{expense_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Expense */
+        get: operations["getExpense"];
+        /** Update Expense */
+        put: operations["updateExpense"];
+        post?: never;
+        /** Delete Expense */
+        delete: operations["deleteExpense"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/{expense_id}/repeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Repeat Expense */
+        post: operations["repeatExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expense-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Expense Templates */
+        get: operations["listExpenseTemplates"];
+        put?: never;
+        /** Create Expense Template */
+        post: operations["createExpenseTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expense-templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Expense Template */
+        put: operations["updateExpenseTemplate"];
+        post?: never;
+        /** Delete Expense Template */
+        delete: operations["deleteExpenseTemplate"];
         options?: never;
         head?: never;
         patch?: never;
@@ -218,6 +364,18 @@ export interface components {
             /** Public Registration Enabled */
             public_registration_enabled: boolean;
         };
+        /** CategoryCreateRequest */
+        CategoryCreateRequest: {
+            /** Name */
+            name: string;
+            /** Color Token */
+            color_token: string;
+            /**
+             * Icon
+             * @default tag
+             */
+            icon: string;
+        };
         /** CategoryResponse */
         CategoryResponse: {
             /**
@@ -242,6 +400,15 @@ export interface components {
              */
             updated_at: string;
         };
+        /** CategoryUpdateRequest */
+        CategoryUpdateRequest: {
+            /** Name */
+            name?: string | null;
+            /** Color Token */
+            color_token?: string | null;
+            /** Icon */
+            icon?: string | null;
+        };
         /** DatabaseHealthResponse */
         DatabaseHealthResponse: {
             /**
@@ -254,6 +421,398 @@ export interface components {
              * @constant
              */
             database: "connected";
+        };
+        /** ExpenseCategorySummary */
+        ExpenseCategorySummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Color Token */
+            color_token: string;
+            /** Icon */
+            icon: string;
+            /** Is Deleted */
+            is_deleted: boolean;
+        };
+        /** ExpenseChargePreview */
+        ExpenseChargePreview: {
+            /** Charge Rule Id */
+            charge_rule_id: string | null;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Percentage */
+            percentage: string;
+            /**
+             * Calculation Base
+             * @enum {string}
+             */
+            calculation_base: "BASE_AMOUNT" | "AMOUNT_WITH_TAX";
+            /** Amount Ars */
+            amount_ars: string;
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** ExpenseChargeResponse */
+        ExpenseChargeResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Charge Rule Id */
+            charge_rule_id: string | null;
+            /** Name */
+            name: string;
+            /** Percentage */
+            percentage: string;
+            /**
+             * Calculation Base
+             * @enum {string}
+             */
+            calculation_base: "BASE_AMOUNT" | "AMOUNT_WITH_TAX";
+            /** Amount Ars */
+            amount_ars: string;
+        };
+        /** ExpenseCreateRequest */
+        ExpenseCreateRequest: {
+            /** Concept */
+            concept: string;
+            /** Amount */
+            amount: number | string;
+            /**
+             * Currency
+             * @default ARS
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /**
+             * Payment Method
+             * @enum {string}
+             */
+            payment_method: "cash" | "debit" | "transfer_wallet" | "credit_card";
+            /** Category Id */
+            category_id?: string | null;
+            /** Card Id */
+            card_id?: string | null;
+            /** Tag Ids */
+            tag_ids?: string[];
+            /** Expense Origin */
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            /** Usd Settlement */
+            usd_settlement?: ("own_usd" | "ars_card") | null;
+            /**
+             * Expense Date
+             * Format: date
+             */
+            expense_date: string;
+            /** Manual Exchange Rate */
+            manual_exchange_rate?: number | string | null;
+            /** Enabled Charge Rule Ids */
+            enabled_charge_rule_ids?: string[] | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** ExpensePreviewRequest */
+        ExpensePreviewRequest: {
+            /** Amount */
+            amount: number | string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /**
+             * Payment Method
+             * @enum {string}
+             */
+            payment_method: "cash" | "debit" | "transfer_wallet" | "credit_card";
+            /** Expense Origin */
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            /** Usd Settlement */
+            usd_settlement?: ("own_usd" | "ars_card") | null;
+            /**
+             * Expense Date
+             * Format: date
+             */
+            expense_date: string;
+            /** Manual Exchange Rate */
+            manual_exchange_rate?: number | string | null;
+            /** Enabled Charge Rule Ids */
+            enabled_charge_rule_ids?: string[] | null;
+        };
+        /** ExpensePreviewResponse */
+        ExpensePreviewResponse: {
+            /** Amount */
+            amount: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /** Exchange Rate */
+            exchange_rate: string | null;
+            /** Quote Kind */
+            quote_kind: ("billete" | "divisa") | null;
+            /** Rate Side */
+            rate_side: ("buy" | "sell") | null;
+            /** Rate Source */
+            rate_source: string | null;
+            /** Rate Date */
+            rate_date: string | null;
+            /** Is Fallback Date */
+            is_fallback_date: boolean;
+            /** Is Manual Rate */
+            is_manual_rate: boolean;
+            /** Base Amount Ars */
+            base_amount_ars: string;
+            /** Charges */
+            charges: components["schemas"]["ExpenseChargePreview"][];
+            /** Charges Ars */
+            charges_ars: string;
+            /** Total Ars */
+            total_ars: string;
+            real_cashflow: components["schemas"]["RealCashflowResponse"];
+        };
+        /** ExpenseResponse */
+        ExpenseResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Concept */
+            concept: string;
+            /** Amount */
+            amount: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /**
+             * Payment Method
+             * @enum {string}
+             */
+            payment_method: "cash" | "debit" | "transfer_wallet" | "credit_card";
+            category: components["schemas"]["ExpenseCategorySummary"] | null;
+            /** Tags */
+            tags: components["schemas"]["ExpenseTagSummary"][];
+            /** Card Id */
+            card_id: string | null;
+            /** Statement Id */
+            statement_id: string | null;
+            /** Installment Plan Id */
+            installment_plan_id: string | null;
+            /** Installment Number */
+            installment_number: number | null;
+            /** Expense Origin */
+            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            /** Usd Settlement */
+            usd_settlement: ("own_usd" | "ars_card") | null;
+            /**
+             * Expense Date
+             * Format: date
+             */
+            expense_date: string;
+            /** Exchange Rate */
+            exchange_rate: string | null;
+            /** Quote Kind */
+            quote_kind: ("billete" | "divisa") | null;
+            /** Rate Side */
+            rate_side: ("buy" | "sell") | null;
+            /** Rate Source */
+            rate_source: string | null;
+            /** Rate Date */
+            rate_date: string | null;
+            /** Is Manual Rate */
+            is_manual_rate: boolean;
+            /** Base Amount Ars */
+            base_amount_ars: string;
+            /** Charges Ars */
+            charges_ars: string;
+            /** Total Ars */
+            total_ars: string;
+            /** Charges */
+            charges: components["schemas"]["ExpenseChargeResponse"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "pending_confirmation" | "confirmed" | "paid" | "cancelled";
+            /** Notes */
+            notes: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ExpenseTagSummary */
+        ExpenseTagSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Color Token */
+            color_token: string;
+            /** Icon */
+            icon: string | null;
+        };
+        /** ExpenseTemplateCreateRequest */
+        ExpenseTemplateCreateRequest: {
+            /** Name */
+            name: string;
+            /** Concept */
+            concept: string;
+            /** Amount */
+            amount?: number | string | null;
+            /**
+             * Currency
+             * @default ARS
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /** Category Id */
+            category_id?: string | null;
+            /** Card Id */
+            card_id?: string | null;
+            /**
+             * Payment Method
+             * @enum {string}
+             */
+            payment_method: "cash" | "debit" | "transfer_wallet" | "credit_card";
+            /** Expense Origin */
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            /** Usd Settlement */
+            usd_settlement?: ("own_usd" | "ars_card") | null;
+            /** Tag Ids */
+            tag_ids?: string[];
+            /** Notes */
+            notes?: string | null;
+        };
+        /** ExpenseTemplateResponse */
+        ExpenseTemplateResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Concept */
+            concept: string;
+            /** Amount */
+            amount: string | null;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /** Category Id */
+            category_id: string | null;
+            /** Card Id */
+            card_id: string | null;
+            /**
+             * Payment Method
+             * @enum {string}
+             */
+            payment_method: "cash" | "debit" | "transfer_wallet" | "credit_card";
+            /** Expense Origin */
+            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            /** Usd Settlement */
+            usd_settlement: ("own_usd" | "ars_card") | null;
+            /** Tag Ids */
+            tag_ids: string[];
+            /** Notes */
+            notes: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ExpenseTemplateUpdateRequest */
+        ExpenseTemplateUpdateRequest: {
+            /** Name */
+            name?: string | null;
+            /** Concept */
+            concept?: string | null;
+            /** Amount */
+            amount?: number | string | null;
+            /** Currency */
+            currency?: ("ARS" | "USD") | null;
+            /** Category Id */
+            category_id?: string | null;
+            /** Card Id */
+            card_id?: string | null;
+            /** Payment Method */
+            payment_method?: ("cash" | "debit" | "transfer_wallet" | "credit_card") | null;
+            /** Expense Origin */
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            /** Usd Settlement */
+            usd_settlement?: ("own_usd" | "ars_card") | null;
+            /** Tag Ids */
+            tag_ids?: string[] | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** ExpenseUpdateRequest */
+        ExpenseUpdateRequest: {
+            /** Concept */
+            concept: string;
+            /** Amount */
+            amount: number | string;
+            /**
+             * Currency
+             * @default ARS
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /**
+             * Payment Method
+             * @enum {string}
+             */
+            payment_method: "cash" | "debit" | "transfer_wallet" | "credit_card";
+            /** Category Id */
+            category_id?: string | null;
+            /** Card Id */
+            card_id?: string | null;
+            /** Tag Ids */
+            tag_ids?: string[];
+            /** Expense Origin */
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            /** Usd Settlement */
+            usd_settlement?: ("own_usd" | "ars_card") | null;
+            /**
+             * Expense Date
+             * Format: date
+             */
+            expense_date: string;
+            /** Manual Exchange Rate */
+            manual_exchange_rate?: number | string | null;
+            /** Enabled Charge Rule Ids */
+            enabled_charge_rule_ids?: string[] | null;
+            /** Notes */
+            notes?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -289,6 +848,19 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** PaginatedExpensesResponse */
+        PaginatedExpensesResponse: {
+            /** Items */
+            items: components["schemas"]["ExpenseResponse"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+            /** Total Pages */
+            total_pages: number;
+        };
         /** ProvinceReferenceResponse */
         ProvinceReferenceResponse: {
             /** Code */
@@ -297,6 +869,18 @@ export interface components {
             name: string;
             /** Default Iibb Percentage */
             default_iibb_percentage: string;
+        };
+        /** RealCashflowResponse */
+        RealCashflowResponse: {
+            /** Capital Amount */
+            capital_amount: string;
+            /**
+             * Capital Currency
+             * @enum {string}
+             */
+            capital_currency: "ARS" | "USD";
+            /** Taxes Ars */
+            taxes_ars: string;
         };
         /** RegisterRequest */
         RegisterRequest: {
@@ -314,6 +898,48 @@ export interface components {
              * @default AR-C
              */
             province_code: string;
+        };
+        /** TagCreateRequest */
+        TagCreateRequest: {
+            /** Name */
+            name: string;
+            /** Color Token */
+            color_token: string;
+            /** Icon */
+            icon?: string | null;
+        };
+        /** TagResponse */
+        TagResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Color Token */
+            color_token: string;
+            /** Icon */
+            icon: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TagUpdateRequest */
+        TagUpdateRequest: {
+            /** Name */
+            name?: string | null;
+            /** Color Token */
+            color_token?: string | null;
+            /** Icon */
+            icon?: string | null;
         };
         /** UpdateUserSettingsRequest */
         UpdateUserSettingsRequest: {
@@ -679,6 +1305,39 @@ export interface operations {
             };
         };
     };
+    createCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getCategory: {
         parameters: {
             query?: never;
@@ -698,6 +1357,538 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CategoryResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponse"][];
+                };
+            };
+        };
+    };
+    createTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listExpenses: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                date_from?: string | null;
+                date_to?: string | null;
+                year?: number | null;
+                month?: number | null;
+                category_id?: string | null;
+                tag_id?: string | null;
+                currency?: ("ARS" | "USD") | null;
+                payment_method?: ("cash" | "debit" | "transfer_wallet" | "credit_card") | null;
+                status?: ("scheduled" | "pending_confirmation" | "confirmed" | "paid" | "cancelled") | null;
+                search?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedExpensesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previewExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpensePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpensePreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repeatExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listExpenseTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseTemplateResponse"][];
+                };
+            };
+        };
+    };
+    createExpenseTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseTemplateCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseTemplateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateExpenseTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseTemplateUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseTemplateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteExpenseTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

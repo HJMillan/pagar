@@ -92,4 +92,67 @@ describe("SettingsPage", () => {
       default_dashboard_view: "cash",
     });
   });
+
+  it("allows creating a category from the Categories tab", async () => {
+    document.cookie = "csrf_token=cat-csrf-token; path=/";
+    let capturedBody: Record<string, unknown> | null = null;
+
+    server.use(
+      http.get("*/api/v1/settings", () =>
+        HttpResponse.json({
+          user_id: "00000000-0000-0000-0000-000000000001",
+          name: "Jesús",
+          email: "jesus@pag.ar",
+          default_currency: "ARS",
+          default_quote_kind: "billete",
+          default_rate_side: "sell",
+          province_code: "AR-C",
+          theme: "dark",
+          default_dashboard_view: "accrual",
+          updated_at: "2026-12-29T00:00:00Z",
+        }),
+      ),
+      http.get("*/api/v1/charge-rules/provinces", () => HttpResponse.json([])),
+      http.get("*/api/v1/categories", () => HttpResponse.json([])),
+      http.post("*/api/v1/categories", async ({ request }) => {
+        capturedBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(
+          {
+            id: "11111111-1111-1111-1111-111111111111",
+            name: "Mascotas",
+            color_token: "category-3",
+            icon: "tag",
+            created_at: "2026-12-29T00:00:00Z",
+            updated_at: "2026-12-29T00:00:00Z",
+          },
+          { status: 201 },
+        );
+      }),
+    );
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const user = userEvent.setup();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await user.click(screen.getByRole("tab", { name: /categorías/i }));
+    await user.type(screen.getByLabelText("Nombre"), "Mascotas");
+    await user.selectOptions(screen.getByLabelText("Color"), "category-3");
+    await user.click(screen.getByRole("button", { name: /agregar categoría/i }));
+
+    await waitFor(() => {
+      expect(capturedBody).toMatchObject({
+        name: "Mascotas",
+        color_token: "category-3",
+      });
+    });
+  });
 });

@@ -30,9 +30,9 @@ jobs:
       ENV: test
       DATABASE_URL: postgresql+psycopg://pagar:pagar@localhost:5432/pagar_test
       DATABASE_POOL_MODE: queue_pool
-      JWT_SECRET: ci-test-jwt-secret
-      CSRF_SECRET: ci-test-csrf-secret
-      CRON_SECRET: ci-test-cron-secret
+      JWT_SECRET: ci-test-jwt-secret-value-minimum-32-bytes
+      CSRF_SECRET: ci-test-csrf-secret-value-minimum-32-bytes
+      CRON_SECRET: ci-test-cron-secret-value-minimum-32-bytes
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

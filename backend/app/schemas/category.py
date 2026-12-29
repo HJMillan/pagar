@@ -1,7 +1,19 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class CategoryCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    color_token: str = Field(min_length=1, max_length=50)
+    icon: str = Field(default="tag", min_length=1, max_length=50)
+
+
+class CategoryUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    color_token: str | None = Field(default=None, min_length=1, max_length=50)
+    icon: str | None = Field(default=None, min_length=1, max_length=50)
 
 
 class CategoryResponse(BaseModel):
