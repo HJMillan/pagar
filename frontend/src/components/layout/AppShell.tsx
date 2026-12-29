@@ -1,6 +1,6 @@
-import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, LayoutDashboard, LogOut, ReceiptText, Settings } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeftRight, LayoutDashboard, LogOut, Moon, ReceiptText, Settings, Sun } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
@@ -8,23 +8,12 @@ import { ROUTES } from "@/config/routes";
 import { AUTH_QUERY_KEYS, useCurrentUser, useLogoutMutation } from "@/features/auth/useAuth";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/services/api/client";
-
-function applyThemePreference(theme: "light" | "dark" | "system") {
-  const root = document.documentElement;
-  if (theme === "dark") {
-    root.classList.add("dark");
-    return;
-  }
-  if (theme === "light") {
-    root.classList.remove("dark");
-    return;
-  }
-  const prefersDark =
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-color-scheme: dark)").matches;
-  root.classList.toggle("dark", prefersDark);
-}
+import {
+  applyThemeDom,
+  applyThemeWithWipe,
+  resolveIsDark,
+  type ThemePreference,
+} from "@/utils/theme";
 
 const NAV_ITEMS = [
   { to: ROUTES.dashboard, label: "Dashboard", icon: LayoutDashboard },
@@ -35,8 +24,12 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: user } = useCurrentUser();
   const logoutMutation = useLogoutMutation();
+  const [isDark, setIsDark] = useState<boolean>(() =>
+    typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : true,
+  );
 
   const settingsQuery = useQuery({
     queryKey: AUTH_QUERY_KEYS.settings,
@@ -50,11 +43,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     enabled: Boolean(user),
   });
 
+  const themeMutation = useMutation({
+    mutationFn: async (nextTheme: ThemePreference) => {
+      const { data } = await apiClient.PATCH("/api/v1/settings", {
+        body: { theme: nextTheme },
+      });
+      return data;
+    },
+    onSuccess: (updated) => {
+      if (updated) {
+        queryClient.setQueryData(AUTH_QUERY_KEYS.settings, updated);
+      }
+    },
+  });
+
   useEffect(() => {
     if (settingsQuery.data?.theme) {
-      applyThemePreference(settingsQuery.data.theme);
+      applyThemeDom(settingsQuery.data.theme);
+      setIsDark(resolveIsDark(settingsQuery.data.theme));
     }
   }, [settingsQuery.data?.theme]);
+
+  const handleToggleTheme = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const nextTheme: ThemePreference = isDark ? "light" : "dark";
+    applyThemeWithWipe(nextTheme, event.currentTarget);
+    setIsDark(nextTheme === "dark");
+    if (user) {
+      themeMutation.mutate(nextTheme);
+    }
+  };
 
   const handleLogout = async () => {
     await logoutMutation.mutateAsync();
@@ -63,7 +80,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border bg-card/80 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-border bg-surface-glass/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
           <div className="flex items-center gap-6">
             <Link to={ROUTES.dashboard} className="text-lg font-semibold tracking-tight">
@@ -92,10 +109,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               })}
             </nav>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             {user ? (
               <span className="hidden text-sm text-muted-foreground sm:inline">{user.email}</span>
             ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={isDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+              title={isDark ? "Tema claro" : "Tema oscuro"}
+              onClick={handleToggleTheme}
+            >
+              {isDark ? <Sun /> : <Moon />}
+            </Button>
             <Button
               variant="outline"
               size="sm"

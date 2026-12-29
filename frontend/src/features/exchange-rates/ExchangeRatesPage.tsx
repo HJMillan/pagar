@@ -3,7 +3,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
   CalendarClock,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -11,6 +10,7 @@ import {
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { NumberOdometer } from "@/components/motion/NumberOdometer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/components/ui/toast";
 import { RATE_SOURCE_LABELS } from "@/config/tokens";
 import { useCurrentUser } from "@/features/auth/useAuth";
 import {
@@ -112,15 +113,17 @@ function QuoteCard({
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col gap-1 rounded-lg border border-border bg-secondary/30 p-3">
                 <span className="text-xs text-muted-foreground">Compra</span>
-                <span className="text-xl font-semibold tracking-tight">
-                  {formatRateAr(data.buy)}
-                </span>
+                <NumberOdometer
+                  value={formatRateAr(data.buy)}
+                  className="text-xl font-semibold tracking-tight"
+                />
               </div>
               <div className="flex flex-col gap-1 rounded-lg border border-border bg-secondary/30 p-3">
                 <span className="text-xs text-muted-foreground">Venta</span>
-                <span className="text-xl font-semibold tracking-tight">
-                  {formatRateAr(data.sell)}
-                </span>
+                <NumberOdometer
+                  value={formatRateAr(data.sell)}
+                  className="text-xl font-semibold tracking-tight"
+                />
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -179,8 +182,9 @@ export function ExchangeRatesPage() {
         sell: "",
         rate_date: values.rate_date,
       });
-    } catch {
-      // Displayed via createManualMutation.error
+      toast.success("Cotización oficial guardada correctamente.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo guardar la cotización.");
     }
   };
 
@@ -231,15 +235,6 @@ export function ExchangeRatesPage() {
                   <AlertDescription className="flex items-center gap-2">
                     <AlertCircle className="size-4 shrink-0" />
                     <span>{createManualMutation.error.message}</span>
-                  </AlertDescription>
-                </Alert>
-              ) : null}
-
-              {createManualMutation.isSuccess ? (
-                <Alert variant="success">
-                  <AlertDescription className="flex items-center gap-2">
-                    <CheckCircle2 className="size-4 shrink-0" />
-                    <span>Cotización oficial guardada correctamente.</span>
                   </AlertDescription>
                 </Alert>
               ) : null}

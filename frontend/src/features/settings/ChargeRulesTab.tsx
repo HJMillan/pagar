@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, Info, Plus, Save, Trash2 } from "lucide-react";
+import { AlertCircle, Info, Plus, Save, Trash2 } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 
+import { DeleteCollapseItem } from "@/components/motion/DeleteCollapseItem";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/components/ui/toast";
 import { CALCULATION_BASE_LABELS } from "@/config/tokens";
 import {
   type ChargeRule,
@@ -126,24 +129,21 @@ export function ChargeRulesTab() {
   );
   const [validFrom, setValidFrom] = useState("");
   const [validTo, setValidTo] = useState("");
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const handleUpdate = async (
     id: string,
     payload: { percentage?: string; active?: boolean },
   ) => {
-    setSavedNotice(null);
     try {
       await updateMutation.mutateAsync({ id, payload });
-      setSavedNotice("Regla fiscal actualizada. Los gastos históricos no se modifican.");
-    } catch {
-      // Displayed via updateMutation.error
+      toast.success("Regla fiscal actualizada. Los gastos históricos no se modifican.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo actualizar la regla fiscal.");
     }
   };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSavedNotice(null);
     if (!code.trim() || !name.trim() || !percentage.trim()) {
       return;
     }
@@ -164,10 +164,17 @@ export function ChargeRulesTab() {
       setPercentage("");
       setValidFrom("");
       setValidTo("");
-      setSavedNotice("Regla fiscal creada correctamente.");
-    } catch {
-      // Displayed via createMutation.error
+      toast.success("Regla fiscal creada correctamente.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo crear la regla fiscal.");
     }
+  };
+
+  const handleDelete = (rule: ChargeRule) => {
+    deleteMutation.mutate(rule.id, {
+      onSuccess: () => toast.success(`Regla «${rule.name}» eliminada.`),
+      onError: (err) => toast.error(err.message),
+    });
   };
 
   const errorMessage =
@@ -203,29 +210,24 @@ export function ChargeRulesTab() {
           </Alert>
         ) : null}
 
-        {savedNotice ? (
-          <Alert variant="success">
-            <AlertDescription className="flex items-center gap-2">
-              <CheckCircle2 className="size-4 shrink-0" />
-              <span>{savedNotice}</span>
-            </AlertDescription>
-          </Alert>
-        ) : null}
-
         {rulesQuery.isPending ? (
           <p className="text-sm text-muted-foreground">Cargando reglas fiscales...</p>
         ) : (
           <div className="flex flex-col gap-3">
-            {(rulesQuery.data ?? []).map((rule) => (
-              <ChargeRuleRow
-                key={`${rule.id}-${rule.percentage}-${rule.active}`}
-                rule={rule}
-                onUpdate={handleUpdate}
-                onDelete={(id) => deleteMutation.mutate(id)}
-                isUpdating={updateMutation.isPending}
-                isDeleting={deleteMutation.isPending}
-              />
-            ))}
+            <AnimatePresence initial={false}>
+              {(rulesQuery.data ?? []).map((rule) => (
+                <DeleteCollapseItem key={rule.id}>
+                  <ChargeRuleRow
+                    key={`${rule.id}-${rule.percentage}-${rule.active}`}
+                    rule={rule}
+                    onUpdate={handleUpdate}
+                    onDelete={() => handleDelete(rule)}
+                    isUpdating={updateMutation.isPending}
+                    isDeleting={deleteMutation.isPending}
+                  />
+                </DeleteCollapseItem>
+              ))}
+            </AnimatePresence>
           </div>
         )}
 

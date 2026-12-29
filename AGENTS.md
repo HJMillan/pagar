@@ -35,6 +35,14 @@ Estas reglas aplican a todo el repositorio **pag.ar** (`https://pag.ar`) y son d
 * **Configuración centralizada:** variables de entorno validadas en un único módulo por proyecto; rutas y constantes en archivos dedicados.
 * **Respeto de capas en backend:** `routes` → `services` → `repositories` → `models` / `integrations`. Sin lógica de negocio en rutas ni queries SQL en servicios.
 * **Animaciones híbridas:** `GSAP` (+ `ScrollTrigger`) **exclusivamente** en el Home público `/` con *lazy-load* (`0 KB` en el bundle de la app interna). En la app interna usar **CSS/Tailwind + `motion`** (`motion/react`) con transiciones cortas (`120–200 ms`). Respetar siempre `prefers-reduced-motion` y construir el 100% de la landing sobre tokens CSS (cero colores literales).
+* **Estándar obligatorio de animaciones y comportamiento en todo el sitio** (aplicar siempre que corresponda, sin forzar donde no aporte):
+  1. **`darkmode wipe`:** transición circular View Transition desde el selector de tema claro/oscuro.
+  2. **`number odometer`:** cada dígito monetario o numérico rueda verticalmente hasta su posición (nunca cambia de golpe).
+  3. **`toast`:** toda notificación de acción/estado se muestra en toast (nunca banners estáticos de éxito inline).
+  4. **`swipe actions`:** filas deslizan horizontalmente estirando las acciones detrás (manteniendo botones accesibles en escritorio/teclado).
+  5. **`checkmark draw`:** el círculo de confirmación se cierra y la marca de verificación se dibuja sola (`pathLength`).
+  6. **`carousel depth`:** en carruseles de tarjetas, las laterales se desenfocan y retroceden mientras la central permanece nítida.
+  7. **`delete collapse`:** al eliminar un ítem de una lista, la fila se pliega y el resto cierra el hueco suavemente.
 
 ## 5. Portabilidad serverless ↔ VPS
 

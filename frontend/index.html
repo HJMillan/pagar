@@ -3,6 +3,34 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("pagar-theme");
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) {
+            meta.content = t === "light" || t === "dark" ? t : "light dark";
+          }
+          var isDark =
+            t === "dark" ||
+            (t !== "light" &&
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.classList.toggle("dark", Boolean(isDark));
+        } catch (e) {}
+      })();
+    </script>
+    <meta
+      name="description"
+      content="pag.ar — Gestor de gastos personales en ARS y USD con cotización histórica del Banco Nación, impuestos configurables por provincia y análisis entre devengado y caja."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <title>pag.ar — Gestor de gastos personales</title>
   </head>
   <body>

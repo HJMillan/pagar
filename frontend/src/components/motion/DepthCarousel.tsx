@@ -1,0 +1,144 @@
+import { type ReactNode, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+export interface DepthCarouselItem {
+  id: string;
+  label: string;
+  content: ReactNode;
+}
+
+interface DepthCarouselProps {
+  items: DepthCarouselItem[];
+  ariaLabel: string;
+  className?: string;
+}
+
+export function DepthCarousel({ items, ariaLabel, className }: DepthCarouselProps) {
+  const prefersReduced = useReducedMotion();
+  const [activeIndex, setActiveIndex] = useState(0);
+  const count = items.length;
+
+  if (count === 0) {
+    return null;
+  }
+
+  const goPrev = () => setActiveIndex((prev) => (prev - 1 + count) % count);
+  const goNext = () => setActiveIndex((prev) => (prev + 1) % count);
+
+  const getPosition = (index: number): "center" | "prev" | "next" | "hidden" => {
+    if (index === activeIndex) return "center";
+    if (index === (activeIndex - 1 + count) % count) return "prev";
+    if (index === (activeIndex + 1) % count) return "next";
+    return "hidden";
+  };
+
+  return (
+    <div
+      role="region"
+      aria-roledescription="carrusel"
+      aria-label={ariaLabel}
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          goPrev();
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          goNext();
+        }
+      }}
+      className={cn("flex flex-col gap-6 outline-none", className)}
+    >
+      <div className="relative mx-auto flex min-h-[300px] w-full items-center justify-center overflow-hidden py-4 md:min-h-[320px]">
+        {items.map((item, index) => {
+          const position = getPosition(index);
+          const isCenter = position === "center";
+          const isPrev = position === "prev";
+          const isNext = position === "next";
+          const isHidden = position === "hidden";
+
+          const targetX = isCenter ? "0%" : isPrev ? "-54%" : isNext ? "54%" : "0%";
+          const targetScale = isCenter ? 1 : isHidden ? 0.78 : 0.88;
+          const targetOpacity = isCenter ? 1 : isHidden ? 0 : 0.52;
+
+          return (
+            <motion.div
+              key={item.id}
+              data-depth-position={position}
+              aria-hidden={!isCenter}
+              onClick={() => {
+                if (!isCenter && !isHidden) {
+                  setActiveIndex(index);
+                }
+              }}
+              animate={{
+                x: targetX,
+                scale: targetScale,
+                opacity: targetOpacity,
+              }}
+              transition={
+                prefersReduced
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 260, damping: 28 }
+              }
+              className={cn(
+                "w-full max-w-xl transition-[filter] duration-300",
+                isCenter ? "relative z-20 blur-none" : "absolute z-10 hidden md:block",
+                !isCenter && !isHidden && "cursor-pointer blur-[3px] hover:blur-[1.5px]",
+                isHidden && "pointer-events-none",
+              )}
+            >
+              {item.content}
+            </motion.div>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-center gap-4">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label="Tarjeta anterior"
+          onClick={goPrev}
+        >
+          <ChevronLeft />
+        </Button>
+
+        <div className="flex items-center gap-2" role="tablist" aria-label="Diapositivas">
+          {items.map((item, index) => {
+            const active = index === activeIndex;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-label={item.label}
+                onClick={() => setActiveIndex(index)}
+                className={cn(
+                  "h-2 rounded-full transition-all",
+                  active ? "w-6 bg-foreground" : "w-2 bg-border hover:bg-muted-foreground",
+                )}
+              />
+            );
+          })}
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label="Tarjeta siguiente"
+          onClick={goNext}
+        >
+          <ChevronRight />
+        </Button>
+      </div>
+    </div>
+  );
+}

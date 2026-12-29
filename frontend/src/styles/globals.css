@@ -4,6 +4,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -33,6 +36,9 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-glass: var(--surface-glass);
+
   --color-card-neutral: var(--card-neutral);
   --color-category-1: var(--category-1);
   --color-category-2: var(--category-2);
@@ -47,23 +53,80 @@
 }
 
 @layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
   * {
     @apply border-border outline-ring/50;
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background font-sans text-foreground antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@layer utilities {
+  .home-hero-grid {
+    background-image:
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 25%, black 35%, transparent 100%);
+  }
+
+  .home-hero-glow {
+    background-image:
+      radial-gradient(640px circle at 18% 12%, var(--glow-primary), transparent 62%),
+      radial-gradient(560px circle at 84% 22%, var(--glow-secondary), transparent 60%);
+  }
+
+  .home-card-sheen {
+    background-image: linear-gradient(
+      180deg,
+      var(--surface-elevated) 0%,
+      var(--card) 100%
+    );
+    box-shadow:
+      0 1px 0 0 var(--grid-line) inset,
+      0 18px 44px -24px var(--background);
+    transition: border-color 180ms ease;
+  }
+
+  .home-card-sheen:hover {
+    border-color: var(--ring);
+  }
+
+  .home-cta-glow {
+    background-image: radial-gradient(
+      520px circle at 50% 50%,
+      var(--glow-primary),
+      transparent 70%
+    );
+  }
+
+  .tabular-nums-ar {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  html {
     scroll-behavior: auto !important;
   }
 }

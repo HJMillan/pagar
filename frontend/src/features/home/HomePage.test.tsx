@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
@@ -148,5 +149,70 @@ describe("HomePage", () => {
     renderHome();
 
     expect(await screen.findAllByText("Sin conexión")).toHaveLength(2);
+  });
+
+  it("switches hero showcase between Dólares propios and Dólar tarjeta presets", async () => {
+    mockUnauthenticated();
+    server.use(
+      http.get("*/api/v1/health", () =>
+        HttpResponse.json({
+          status: "ok",
+          service: "pag.ar-api",
+          version: "0.1.0",
+          environment: "test",
+        }),
+      ),
+      http.get("*/api/v1/health/database", () =>
+        HttpResponse.json({ status: "ok", database: "connected" }),
+      ),
+      http.get("*/api/v1/auth/config", () =>
+        HttpResponse.json({ public_registration_enabled: false }),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderHome();
+
+    expect(screen.getAllByText("$ 123.000,00").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("$ 23.000,00").length).toBeGreaterThanOrEqual(1);
+
+    await user.click(screen.getByRole("tab", { name: "Dólar tarjeta" }));
+
+    expect(screen.getByText("$ 153.000,00")).toBeInTheDocument();
+    expect(screen.getByText("$ 53.000,00")).toBeInTheDocument();
+    expect(screen.getByText("Percepción Ganancias (RG 5617)")).toBeInTheDocument();
+  });
+
+  it("toggles Devengado and Caja explanation in the bento preview", async () => {
+    mockUnauthenticated();
+    server.use(
+      http.get("*/api/v1/health", () =>
+        HttpResponse.json({
+          status: "ok",
+          service: "pag.ar-api",
+          version: "0.1.0",
+          environment: "test",
+        }),
+      ),
+      http.get("*/api/v1/health/database", () =>
+        HttpResponse.json({ status: "ok", database: "connected" }),
+      ),
+      http.get("*/api/v1/auth/config", () =>
+        HttpResponse.json({ public_registration_enabled: false }),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderHome();
+
+    expect(
+      screen.getByText(/Imputa cada gasto y cada cuota en su mes de compra/i),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Caja" }));
+
+    expect(
+      screen.getByText(/Muestra el impacto en el mes de vencimiento real del resumen/i),
+    ).toBeInTheDocument();
   });
 });

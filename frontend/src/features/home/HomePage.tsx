@@ -1,7 +1,23 @@
+import { useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2, CreditCard, Database, Globe, ShieldCheck, XCircle } from "lucide-react";
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  BarChart3,
+  CheckCircle2,
+  CreditCard,
+  Database,
+  Globe,
+  History,
+  Lock,
+  ShieldCheck,
+  Smartphone,
+  Users,
+  XCircle,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 
+import { DepthCarousel, type DepthCarouselItem } from "@/components/motion/DepthCarousel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,30 +29,183 @@ import {
 } from "@/components/ui/card";
 import { ROUTES } from "@/config/routes";
 import { useAuthConfig, useCurrentUser } from "@/features/auth/useAuth";
+import { HeroShowcase } from "@/features/home/HeroShowcase";
+import { ProductBentoSection } from "@/features/home/ProductBentoSection";
+import { useHomeAnimations } from "@/features/home/useHomeAnimations";
 import { apiClient } from "@/services/api/client";
 
-const HIGHLIGHTS = [
+const TRUST_ITEMS = [
+  "Decimal exacto (ROUND_HALF_UP)",
+  "24 provincias configurables",
+  "BNA histórico desacoplado",
+  "Datos 100% aislados",
+] as const;
+
+const SECURITY_CARDS = [
   {
-    icon: Globe,
-    title: "ARS y USD según la ley argentina",
+    icon: Users,
+    title: "Aislamiento multiusuario",
     description:
-      "Calculá RG 5617, IVA digital e IIBB provincial sobre la cotización base del Banco Nación, sin doble cómputo.",
+      "Cada consulta filtra por tu user_id autenticado en PostgreSQL. Ninguna cuenta accede a datos ajenos.",
+    iconClass: "text-category-1",
   },
   {
-    icon: CreditCard,
-    title: "Tarjetas, resúmenes y cuotas",
+    icon: Lock,
+    title: "HttpOnly + Argon2 + CSRF",
     description:
-      "Cargá planes nuevos o ya en curso (por ejemplo 5/12) y confirmá cada resumen USD con la cotización real.",
+      "Sesiones en cookies seguras con rotación de refresh tokens, contraseñas Argon2 y bloqueo tras 5 intentos fallidos.",
+    iconClass: "text-category-2",
   },
   {
-    icon: ShieldCheck,
-    title: "Tus datos, siempre aislados",
+    icon: Smartphone,
+    title: "API abierta y portable",
     description:
-      "Cuentas independientes con cookies HttpOnly, CSRF y snapshot histórico inmutable de cada gasto.",
+      "Contrato REST en /api/v1 tipado con OpenAPI, listo para PWA o app móvil y dockerizable sin lock-in.",
+    iconClass: "text-category-5",
+  },
+  {
+    icon: History,
+    title: "Snapshot inmutable",
+    description:
+      "Cada gasto congela su cotización y sus cargos en expense_charges. El pasado contable no se altera.",
+    iconClass: "text-category-3",
   },
 ] as const;
 
+const CAROUSEL_SLIDES: DepthCarouselItem[] = [
+  {
+    id: "usd-preview",
+    label: "Vista previa fiscal USD",
+    content: (
+      <Card className="home-card-sheen border-border/80 bg-card/95">
+        <CardHeader className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <Badge variant="secondary" className="gap-1.5">
+              <Globe className="size-3 text-category-1" />
+              USD conforme a la ley
+            </Badge>
+            <span className="font-mono text-xs text-muted-foreground tabular-nums-ar">
+              BNA $ 1.000,0000
+            </span>
+          </div>
+          <CardTitle className="text-lg">Capital e impuestos siempre separados</CardTitle>
+          <CardDescription>
+            Activá o desactivá RG 5617, IVA Digital e IIBB antes de confirmar cada gasto.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid grid-cols-3 gap-2">
+          <div className="rounded-lg border border-border/70 bg-background/60 p-3">
+            <span className="text-xs text-muted-foreground">Capital</span>
+            <p className="font-mono text-sm font-semibold tabular-nums-ar">USD 100,00</p>
+          </div>
+          <div className="rounded-lg border border-border/70 bg-background/60 p-3">
+            <span className="text-xs text-muted-foreground">Impuestos</span>
+            <p className="font-mono text-sm font-semibold tabular-nums-ar">$ 23.000,00</p>
+          </div>
+          <div className="rounded-lg border border-border bg-surface-elevated p-3">
+            <span className="text-xs text-muted-foreground">Total equiv.</span>
+            <p className="font-mono text-sm font-semibold tabular-nums-ar">$ 123.000,00</p>
+          </div>
+        </CardContent>
+      </Card>
+    ),
+  },
+  {
+    id: "installments",
+    label: "Tarjetas y cuotas 5/12",
+    content: (
+      <Card className="home-card-sheen border-border/80 bg-card/95">
+        <CardHeader className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <Badge variant="secondary" className="gap-1.5">
+              <CreditCard className="size-3 text-category-5" />
+              Cuotas en curso
+            </Badge>
+            <span className="font-mono text-xs text-muted-foreground tabular-nums-ar">
+              5 / 12
+            </span>
+          </div>
+          <CardTitle className="text-lg">Resúmenes reales sin rehacer el pasado</CardTitle>
+          <CardDescription>
+            Cargá compras ya empezadas, confirmá la cotización USD del resumen y bloqueá pagos.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-secondary">
+            <div className="h-full w-[42%] rounded-full bg-category-5" />
+          </div>
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>Cierre 24/12/2026</span>
+            <span className="font-mono text-foreground tabular-nums-ar">Vence 05/01/2027</span>
+          </div>
+        </CardContent>
+      </Card>
+    ),
+  },
+  {
+    id: "bna-rates",
+    label: "Pizarra BNA histórica",
+    content: (
+      <Card className="home-card-sheen border-border/80 bg-card/95">
+        <CardHeader className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <Badge variant="secondary" className="gap-1.5">
+              <ArrowLeftRight className="size-3 text-category-2" />
+              ProveedorCotizacion
+            </Badge>
+            <span className="text-xs text-muted-foreground">Billete y Divisa</span>
+          </div>
+          <CardTitle className="text-lg">Sincronización desacoplada con respaldo</CardTitle>
+          <CardDescription>
+            Scraper BNA → DolarAPI → última hábil en feriados. Cero llamadas externas al cargar.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid grid-cols-2 gap-3">
+          <div className="rounded-lg border border-border/70 bg-background/60 p-3">
+            <span className="text-xs text-muted-foreground">Compra</span>
+            <p className="font-mono text-sm font-semibold tabular-nums-ar">$ 980,0000</p>
+          </div>
+          <div className="rounded-lg border border-border/70 bg-background/60 p-3">
+            <span className="text-xs text-muted-foreground">Venta</span>
+            <p className="font-mono text-sm font-semibold tabular-nums-ar">$ 1.000,0000</p>
+          </div>
+        </CardContent>
+      </Card>
+    ),
+  },
+  {
+    id: "accrual-cash",
+    label: "Devengado vs. Caja",
+    content: (
+      <Card className="home-card-sheen border-border/80 bg-card/95">
+        <CardHeader className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <Badge variant="secondary" className="gap-1.5">
+              <BarChart3 className="size-3 text-category-3" />
+              Dos lecturas reales
+            </Badge>
+            <span className="text-xs text-muted-foreground">Mismo listado</span>
+          </div>
+          <CardTitle className="text-lg">Sabé cuánto gastaste y cuándo se paga</CardTitle>
+          <CardDescription>
+            Alterná todo el tablero entre mes de consumo (devengado) y vencimiento de tarjeta.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex items-end gap-2 pt-2">
+          <div className="h-10 flex-1 rounded-t-md bg-category-1/60" />
+          <div className="h-14 flex-1 rounded-t-md bg-category-1/80" />
+          <div className="h-12 flex-1 rounded-t-md bg-category-2/75" />
+          <div className="h-18 flex-1 rounded-t-md bg-category-2" />
+        </CardContent>
+      </Card>
+    ),
+  },
+];
+
 export function HomePage() {
+  const pageRef = useRef<HTMLDivElement>(null);
+  useHomeAnimations(pageRef);
+
   const healthQuery = useQuery({
     queryKey: ["health"],
     queryFn: async () => {
@@ -66,13 +235,49 @@ export function HomePage() {
   const isAuthenticated = Boolean(currentUserQuery.data);
 
   return (
-    <div className="dark min-h-screen bg-background text-foreground">
-      <header className="border-b border-border/60 bg-background/80 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <Link to={ROUTES.home} className="text-lg font-semibold tracking-tight">
-            pag<span className="text-muted-foreground">.ar</span>
+    <div ref={pageRef} className="dark relative min-h-screen overflow-x-clip bg-background text-foreground">
+      {/* Ambient backdrop (CSS tokens only) */}
+      <div
+        aria-hidden="true"
+        className="home-hero-grid pointer-events-none absolute inset-x-0 top-0 h-[760px]"
+      />
+      <div
+        aria-hidden="true"
+        data-parallax-orb
+        className="home-hero-glow pointer-events-none absolute inset-x-0 top-0 h-[920px]"
+      />
+
+      {/* Sticky glass header */}
+      <header className="sticky top-0 z-40 border-b border-border/60 bg-surface-glass/80 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
+          <Link to={ROUTES.home} className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <span className="flex size-7 items-center justify-center rounded-lg border border-border bg-secondary text-xs font-bold">
+              p
+            </span>
+            <span>
+              pag<span className="text-muted-foreground">.ar</span>
+            </span>
           </Link>
-          <nav className="flex items-center gap-3">
+
+          <nav
+            aria-label="Secciones"
+            className="hidden items-center gap-6 text-sm text-muted-foreground md:flex"
+          >
+            <a href="#calculo-usd" className="transition-colors hover:text-foreground">
+              Cálculo USD
+            </a>
+            <a href="#cuotas" className="transition-colors hover:text-foreground">
+              Cuotas
+            </a>
+            <a href="#devengado-caja" className="transition-colors hover:text-foreground">
+              Devengado vs. Caja
+            </a>
+            <a href="#seguridad" className="transition-colors hover:text-foreground">
+              Seguridad
+            </a>
+          </nav>
+
+          <nav aria-label="Acceso" className="flex items-center gap-2.5">
             {isAuthenticated ? (
               <Link to={ROUTES.dashboard}>
                 <Button size="sm">
@@ -101,78 +306,163 @@ export function HomePage() {
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-6xl flex-col gap-16 px-6 py-16 md:py-24">
-        <section className="flex flex-col items-start gap-6">
-          <Badge variant="secondary">Etapa 2 · Usuarios y autenticación seguros</Badge>
-          <div className="flex max-w-3xl flex-col gap-4">
-            <h1 className="text-4xl font-semibold tracking-tight md:text-6xl">
+      <main className="relative mx-auto flex max-w-6xl flex-col gap-24 px-6 pb-20 pt-14 md:gap-28 md:pt-20">
+        {/* Hero */}
+        <section className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
+          <div className="flex flex-col items-start gap-6 lg:col-span-6">
+            <div data-hero-reveal>
+              <Badge variant="secondary" className="gap-2 px-3 py-1">
+                <span className="size-1.5 rounded-full bg-success" />
+                Finanzas personales · ARS &amp; USD conforme a la ley
+              </Badge>
+            </div>
+
+            <h1
+              data-hero-reveal
+              className="text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl"
+            >
               Tus gastos en pesos y dólares, claros al centavo.
             </h1>
-            <p className="text-base text-muted-foreground md:text-lg">
-              Controlá cada consumo en ARS y USD con cotización histórica del Banco Nación,
-              impuestos configurables por provincia y análisis mes a mes entre devengado y caja.
+
+            <p
+              data-hero-reveal
+              className="max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg"
+            >
+              Registrá consumos en ARS y USD con cotización histórica del Banco Nación, impuestos
+              configurables por provincia y análisis mes a mes entre devengado y caja.
             </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {isAuthenticated ? (
-              <Link to={ROUTES.dashboard}>
-                <Button size="lg">
-                  Ir al Dashboard
-                  <ArrowRight data-icon="inline-end" />
-                </Button>
-              </Link>
-            ) : (
-              <>
-                <Link to={ROUTES.login}>
+
+            <div data-hero-reveal className="flex flex-wrap items-center gap-3">
+              {isAuthenticated ? (
+                <Link to={ROUTES.dashboard}>
                   <Button size="lg">
-                    Iniciar sesión
+                    Ir al Dashboard
                     <ArrowRight data-icon="inline-end" />
                   </Button>
                 </Link>
-                {publicRegistrationEnabled ? (
-                  <Link to={ROUTES.register}>
-                    <Button variant="outline" size="lg">
-                      Crear cuenta
+              ) : (
+                <>
+                  <Link to={ROUTES.login}>
+                    <Button size="lg">
+                      Iniciar sesión
+                      <ArrowRight data-icon="inline-end" />
                     </Button>
                   </Link>
-                ) : null}
-              </>
-            )}
+                  {publicRegistrationEnabled ? (
+                    <Link to={ROUTES.register}>
+                      <Button variant="outline" size="lg">
+                        Crear cuenta
+                      </Button>
+                    </Link>
+                  ) : (
+                    <a href="#funcionalidades">
+                      <Button variant="outline" size="lg">
+                        Ver cómo funciona
+                      </Button>
+                    </a>
+                  )}
+                </>
+              )}
+            </div>
+
+            <div
+              data-hero-reveal
+              className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs text-muted-foreground"
+            >
+              {TRUST_ITEMS.map((item) => (
+                <span key={item} className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="size-3.5 text-success" />
+                  {item}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:col-span-6">
+            <HeroShowcase />
           </div>
         </section>
 
-        <section className="grid gap-4 md:grid-cols-3">
-          {HIGHLIGHTS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Card key={item.title} className="bg-card/70">
-                <CardHeader>
-                  <div className="mb-2 flex size-10 items-center justify-center rounded-lg border border-border bg-secondary">
-                    <Icon className="size-5 text-foreground" />
-                  </div>
-                  <CardTitle className="text-base">{item.title}</CardTitle>
-                  <CardDescription>{item.description}</CardDescription>
-                </CardHeader>
-              </Card>
-            );
-          })}
+        {/* Product Bento */}
+        <ProductBentoSection />
+
+        {/* Depth Carousel showcase */}
+        <section
+          aria-label="Recorrido visual del producto"
+          className="flex flex-col gap-8"
+        >
+          <div data-scroll-reveal className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
+            <Badge variant="outline">Recorrido visual</Badge>
+            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+              Enfocá lo importante en cada pantalla.
+            </h2>
+            <p className="text-sm text-muted-foreground md:text-base">
+              Explorá los cuatro pilares de pag.ar diseñados con la misma claridad en claro y oscuro.
+            </p>
+          </div>
+          <div data-scroll-reveal>
+            <DepthCarousel
+              items={CAROUSEL_SLIDES}
+              ariaLabel="Módulos principales de pag.ar"
+            />
+          </div>
         </section>
 
-        <section aria-label="Estado del sistema">
-          <Card>
-            <CardHeader>
-              <CardTitle>Estado de conexión</CardTitle>
-              <CardDescription>
-                Verificación en vivo de FastAPI y PostgreSQL desde el cliente OpenAPI generado.
-              </CardDescription>
+        {/* Security & Architecture + live health status */}
+        <section id="seguridad" aria-label="Seguridad y estado del sistema" className="scroll-mt-24 flex flex-col gap-10">
+          <div data-scroll-reveal className="flex max-w-2xl flex-col gap-3">
+            <Badge variant="outline" className="w-fit">
+              Seguridad &amp; arquitectura
+            </Badge>
+            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+              Rigor financiero desde la base de datos hasta la interfaz.
+            </h2>
+            <p className="text-sm text-muted-foreground md:text-base">
+              Diseñado para correr con cero vendor lock-in: cada cuenta vive aislada en PostgreSQL
+              y toda lógica monetaria reside en el backend.
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {SECURITY_CARDS.map((card) => {
+              const Icon = card.icon;
+              return (
+                <Card
+                  key={card.title}
+                  data-scroll-reveal
+                  className="home-card-sheen border-border/80 bg-card/80"
+                >
+                  <CardHeader className="flex flex-col gap-2">
+                    <div className="flex size-9 items-center justify-center rounded-lg border border-border bg-secondary">
+                      <Icon className={`size-4 ${card.iconClass}`} />
+                    </div>
+                    <CardTitle className="text-base">{card.title}</CardTitle>
+                    <CardDescription>{card.description}</CardDescription>
+                  </CardHeader>
+                </Card>
+              );
+            })}
+          </div>
+
+          <Card data-scroll-reveal className="border-border/80 bg-card/70">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-4">
+              <div className="flex flex-col gap-0.5">
+                <CardTitle className="text-base">Estado del sistema</CardTitle>
+                <CardDescription>
+                  Verificación en vivo de FastAPI y PostgreSQL desde el cliente OpenAPI generado.
+                </CardDescription>
+              </div>
+              <Badge variant="outline" className="text-xs">
+                /api/v1
+              </Badge>
             </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2">
-              <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/40 px-4 py-3">
+            <CardContent className="grid gap-3 sm:grid-cols-2">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-secondary/40 px-4 py-3">
                 <div className="flex items-center gap-3">
                   <Globe className="size-4 text-muted-foreground" />
                   <div className="flex flex-col">
                     <span className="text-sm font-medium">API Backend</span>
-                    <span className="text-xs text-muted-foreground">/api/v1/health</span>
+                    <span className="font-mono text-xs text-muted-foreground">/api/v1/health</span>
                   </div>
                 </div>
                 {healthQuery.isPending ? (
@@ -190,12 +480,14 @@ export function HomePage() {
                 )}
               </div>
 
-              <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/40 px-4 py-3">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-secondary/40 px-4 py-3">
                 <div className="flex items-center gap-3">
                   <Database className="size-4 text-muted-foreground" />
                   <div className="flex flex-col">
                     <span className="text-sm font-medium">PostgreSQL</span>
-                    <span className="text-xs text-muted-foreground">/api/v1/health/database</span>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      /api/v1/health/database
+                    </span>
                   </div>
                 </div>
                 {dbHealthQuery.isPending ? (
@@ -215,7 +507,60 @@ export function HomePage() {
             </CardContent>
           </Card>
         </section>
+
+        {/* Closing CTA */}
+        <section
+          data-scroll-reveal
+          className="home-cta-glow relative overflow-hidden rounded-2xl border border-border/80 bg-card/85 px-6 py-14 text-center md:px-12 md:py-16"
+        >
+          <div className="mx-auto flex max-w-2xl flex-col items-center gap-5">
+            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+              Dejá atrás las fórmulas rotas y los totales estimados a ojo.
+            </h2>
+            <p className="text-sm text-muted-foreground md:text-base">
+              Empezá a registrar tus gastos en pesos y dólares con el respaldo real de cada
+              cotización e impuesto aplicado.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              {isAuthenticated ? (
+                <Link to={ROUTES.dashboard}>
+                  <Button size="lg">
+                    Ir al Dashboard
+                    <ArrowRight data-icon="inline-end" />
+                  </Button>
+                </Link>
+              ) : (
+                <>
+                  <Link to={ROUTES.login}>
+                    <Button size="lg">
+                      Iniciar sesión
+                      <ArrowRight data-icon="inline-end" />
+                    </Button>
+                  </Link>
+                  {publicRegistrationEnabled ? (
+                    <Link to={ROUTES.register}>
+                      <Button variant="outline" size="lg">
+                        Crear cuenta
+                      </Button>
+                    </Link>
+                  ) : null}
+                </>
+              )}
+            </div>
+          </div>
+        </section>
       </main>
+
+      <footer className="border-t border-border/60 bg-background/80">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-8 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-foreground">pag.ar</span>
+            <span>·</span>
+            <span>Finanzas personales en ARS y USD</span>
+          </div>
+          <span>Argentina · UTC-3 · Decimal &amp; ROUND_HALF_UP</span>
+        </div>
+      </footer>
     </div>
   );
 }

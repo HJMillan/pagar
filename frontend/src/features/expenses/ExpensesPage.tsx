@@ -11,6 +11,10 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { AnimatePresence } from "motion/react";
+
+import { DeleteCollapseItem } from "@/components/motion/DeleteCollapseItem";
+import { SwipeActionRow } from "@/components/motion/SwipeActionRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,6 +26,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
 import {
   EXPENSE_STATUS_LABELS,
   getColorBadgeClass,
@@ -102,6 +107,20 @@ export function ExpensesPage() {
     setSelectedTemplate(template);
     setShowTemplates(false);
     setShowForm(true);
+  };
+
+  const handleDelete = (expense: Expense) => {
+    deleteMutation.mutate(expense.id, {
+      onSuccess: () => toast.success(`«${expense.concept}» eliminado.`),
+      onError: (err) => toast.error(err.message),
+    });
+  };
+
+  const handleRepeat = (expense: Expense) => {
+    repeatMutation.mutate(expense.id, {
+      onSuccess: () => toast.success(`«${expense.concept}» repetido con fecha de hoy.`),
+      onError: (err) => toast.error(err.message),
+    });
   };
 
   const actionError = deleteMutation.error?.message ?? repeatMutation.error?.message;
@@ -284,31 +303,48 @@ export function ExpensesPage() {
               </Button>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs font-medium text-muted-foreground">
-                    <th className="py-3 pr-4">Fecha</th>
-                    <th className="py-3 pr-4">Concepto</th>
-                    <th className="py-3 pr-4">Categoría</th>
-                    <th className="py-3 pr-4">Medio</th>
-                    <th className="py-3 pr-4 text-right">Total</th>
-                    <th className="py-3 pr-4">Estado</th>
-                    <th className="py-3 text-right">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((expense) => (
-                    <tr
-                      key={expense.id}
-                      className="border-b border-border/60 last:border-none"
+            <div className="flex flex-col gap-2">
+              <div className="hidden grid-cols-[100px_1fr_140px_150px_130px_110px_120px] gap-3 border-b border-border px-3 pb-2 text-xs font-medium text-muted-foreground lg:grid">
+                <span>Fecha</span>
+                <span>Concepto</span>
+                <span>Categoría</span>
+                <span>Medio</span>
+                <span className="text-right">Total</span>
+                <span>Estado</span>
+                <span className="text-right">Acciones</span>
+              </div>
+              <AnimatePresence initial={false}>
+                {items.map((expense) => (
+                  <DeleteCollapseItem key={expense.id}>
+                    <SwipeActionRow
+                      actions={[
+                        {
+                          label: "Repetir",
+                          icon: <Copy className="size-4" />,
+                          onClick: () => handleRepeat(expense),
+                          disabled: repeatMutation.isPending,
+                        },
+                        {
+                          label: "Editar",
+                          icon: <Pencil className="size-4" />,
+                          onClick: () => openEditForm(expense),
+                        },
+                        {
+                          label: "Borrar",
+                          icon: <Trash2 className="size-4" />,
+                          variant: "destructive",
+                          onClick: () => handleDelete(expense),
+                          disabled: deleteMutation.isPending,
+                        },
+                      ]}
                     >
-                      <td className="py-3 pr-4 whitespace-nowrap text-muted-foreground">
-                        {formatDateAr(expense.expense_date)}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <div className="flex flex-col gap-1">
-                          <span className="font-medium">{expense.concept}</span>
+                      <div className="grid items-center gap-3 rounded-lg border border-border/70 bg-card px-3 py-3 text-sm lg:grid-cols-[100px_1fr_140px_150px_130px_110px_120px]">
+                        <span className="whitespace-nowrap text-xs text-muted-foreground lg:text-sm">
+                          {formatDateAr(expense.expense_date)}
+                        </span>
+
+                        <div className="flex min-w-0 flex-col gap-1">
+                          <span className="truncate font-medium">{expense.concept}</span>
                           {expense.tags.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
                               {expense.tags.map((tag) => (
@@ -325,52 +361,55 @@ export function ExpensesPage() {
                             </div>
                           ) : null}
                         </div>
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        {expense.category ? (
-                          <Badge className={getColorBadgeClass(expense.category.color_token)}>
-                            <span
-                              className={cn(
-                                "size-1.5 rounded-full",
-                                getColorDotClass(expense.category.color_token),
-                              )}
-                            />
-                            {expense.category.name}
-                            {expense.category.is_deleted ? " (eliminada)" : ""}
+
+                        <div className="whitespace-nowrap">
+                          {expense.category ? (
+                            <Badge className={getColorBadgeClass(expense.category.color_token)}>
+                              <span
+                                className={cn(
+                                  "size-1.5 rounded-full",
+                                  getColorDotClass(expense.category.color_token),
+                                )}
+                              />
+                              {expense.category.name}
+                              {expense.category.is_deleted ? " (eliminada)" : ""}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Sin categoría</span>
+                          )}
+                        </div>
+
+                        <span className="truncate text-muted-foreground">
+                          {PAYMENT_METHOD_LABELS[expense.payment_method] ?? expense.payment_method}
+                        </span>
+
+                        <div className="font-medium whitespace-nowrap lg:text-right">
+                          {expense.currency === "USD" ? (
+                            <div className="flex flex-col lg:items-end">
+                              <span>{formatUsd(expense.amount)}</span>
+                              <span className="text-xs font-normal text-muted-foreground">
+                                {formatArs(expense.total_ars)}
+                              </span>
+                            </div>
+                          ) : (
+                            formatArs(expense.total_ars)
+                          )}
+                        </div>
+
+                        <div className="whitespace-nowrap">
+                          <Badge variant="outline">
+                            {EXPENSE_STATUS_LABELS[expense.status] ?? expense.status}
                           </Badge>
-                        ) : (
-                          <span className="text-muted-foreground">Sin categoría</span>
-                        )}
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap text-muted-foreground">
-                        {PAYMENT_METHOD_LABELS[expense.payment_method] ?? expense.payment_method}
-                      </td>
-                      <td className="py-3 pr-4 text-right whitespace-nowrap font-medium">
-                        {expense.currency === "USD" ? (
-                          <div className="flex flex-col items-end">
-                            <span>{formatUsd(expense.amount)}</span>
-                            <span className="text-xs font-normal text-muted-foreground">
-                              {formatArs(expense.total_ars)}
-                            </span>
-                          </div>
-                        ) : (
-                          formatArs(expense.total_ars)
-                        )}
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        <Badge variant="outline">
-                          {EXPENSE_STATUS_LABELS[expense.status] ?? expense.status}
-                        </Badge>
-                      </td>
-                      <td className="py-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
+                        </div>
+
+                        <div className="flex items-center gap-1 lg:justify-end">
                           <Button
                             variant="ghost"
                             size="icon"
                             aria-label={`Repetir ${expense.concept}`}
                             title="Repetir gasto con fecha de hoy"
                             disabled={repeatMutation.isPending}
-                            onClick={() => repeatMutation.mutate(expense.id)}
+                            onClick={() => handleRepeat(expense)}
                           >
                             <Copy />
                           </Button>
@@ -389,16 +428,16 @@ export function ExpensesPage() {
                             aria-label={`Eliminar ${expense.concept}`}
                             title="Eliminar"
                             disabled={deleteMutation.isPending}
-                            onClick={() => deleteMutation.mutate(expense.id)}
+                            onClick={() => handleDelete(expense)}
                           >
                             <Trash2 />
                           </Button>
                         </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </div>
+                    </SwipeActionRow>
+                  </DeleteCollapseItem>
+                ))}
+              </AnimatePresence>
             </div>
           )}
 

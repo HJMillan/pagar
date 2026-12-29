@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Plus, Trash2 } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 
+import { DeleteCollapseItem } from "@/components/motion/DeleteCollapseItem";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +16,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/components/ui/toast";
 import {
   COLOR_TOKEN_OPTIONS,
   getColorBadgeClass,
@@ -42,10 +45,12 @@ export function TagsTab() {
       }
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (created) => {
       setName("");
       void queryClient.invalidateQueries({ queryKey: EXPENSE_QUERY_KEYS.tags });
+      toast.success(`Etiqueta «${created.name}» creada.`);
     },
+    onError: (err) => toast.error(err.message),
   });
 
   const deleteMutation = useMutation({
@@ -60,7 +65,9 @@ export function TagsTab() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: EXPENSE_QUERY_KEYS.tags });
       void queryClient.invalidateQueries({ queryKey: EXPENSE_QUERY_KEYS.expenses });
+      toast.success("Etiqueta eliminada.");
     },
+    onError: (err) => toast.error(err.message),
   });
 
   const errorMessage = createMutation.error?.message ?? deleteMutation.error?.message;
@@ -127,26 +134,27 @@ export function TagsTab() {
           <p className="text-sm text-muted-foreground">Todavía no creaste etiquetas.</p>
         ) : (
           <div className="flex flex-col gap-2">
-            {(tagsQuery.data ?? []).map((tag) => (
-              <div
-                key={tag.id}
-                className="flex items-center justify-between rounded-lg border border-border px-4 py-2.5"
-              >
-                <Badge className={getColorBadgeClass(tag.color_token)}>
-                  <span className={cn("size-2 rounded-full", getColorDotClass(tag.color_token))} />
-                  {tag.name}
-                </Badge>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Eliminar etiqueta ${tag.name}`}
-                  onClick={() => deleteMutation.mutate(tag.id)}
-                  disabled={deleteMutation.isPending}
-                >
-                  <Trash2 />
-                </Button>
-              </div>
-            ))}
+            <AnimatePresence initial={false}>
+              {(tagsQuery.data ?? []).map((tag) => (
+                <DeleteCollapseItem key={tag.id}>
+                  <div className="flex items-center justify-between rounded-lg border border-border px-4 py-2.5">
+                    <Badge className={getColorBadgeClass(tag.color_token)}>
+                      <span className={cn("size-2 rounded-full", getColorDotClass(tag.color_token))} />
+                      {tag.name}
+                    </Badge>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Eliminar etiqueta ${tag.name}`}
+                      onClick={() => deleteMutation.mutate(tag.id)}
+                      disabled={deleteMutation.isPending}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </DeleteCollapseItem>
+              ))}
+            </AnimatePresence>
           </div>
         )}
       </CardContent>

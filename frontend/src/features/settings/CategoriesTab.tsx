@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Plus, Trash2 } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 
+import { DeleteCollapseItem } from "@/components/motion/DeleteCollapseItem";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +16,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/components/ui/toast";
 import {
   COLOR_TOKEN_OPTIONS,
   getColorBadgeClass,
@@ -42,10 +45,12 @@ export function CategoriesTab() {
       }
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (created) => {
       setName("");
       void queryClient.invalidateQueries({ queryKey: EXPENSE_QUERY_KEYS.categories });
+      toast.success(`Categoría «${created.name}» creada.`);
     },
+    onError: (err) => toast.error(err.message),
   });
 
   const deleteMutation = useMutation({
@@ -60,7 +65,9 @@ export function CategoriesTab() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: EXPENSE_QUERY_KEYS.categories });
       void queryClient.invalidateQueries({ queryKey: EXPENSE_QUERY_KEYS.expenses });
+      toast.success("Categoría eliminada.");
     },
+    onError: (err) => toast.error(err.message),
   });
 
   const errorMessage = createMutation.error?.message ?? deleteMutation.error?.message;
@@ -124,26 +131,27 @@ export function CategoriesTab() {
         </form>
 
         <div className="flex flex-col gap-2">
-          {(categoriesQuery.data ?? []).map((cat) => (
-            <div
-              key={cat.id}
-              className="flex items-center justify-between rounded-lg border border-border px-4 py-2.5"
-            >
-              <Badge className={getColorBadgeClass(cat.color_token)}>
-                <span className={cn("size-2 rounded-full", getColorDotClass(cat.color_token))} />
-                {cat.name}
-              </Badge>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Eliminar categoría ${cat.name}`}
-                onClick={() => deleteMutation.mutate(cat.id)}
-                disabled={deleteMutation.isPending}
-              >
-                <Trash2 />
-              </Button>
-            </div>
-          ))}
+          <AnimatePresence initial={false}>
+            {(categoriesQuery.data ?? []).map((cat) => (
+              <DeleteCollapseItem key={cat.id}>
+                <div className="flex items-center justify-between rounded-lg border border-border px-4 py-2.5">
+                  <Badge className={getColorBadgeClass(cat.color_token)}>
+                    <span className={cn("size-2 rounded-full", getColorDotClass(cat.color_token))} />
+                    {cat.name}
+                  </Badge>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Eliminar categoría ${cat.name}`}
+                    onClick={() => deleteMutation.mutate(cat.id)}
+                    disabled={deleteMutation.isPending}
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+              </DeleteCollapseItem>
+            ))}
+          </AnimatePresence>
         </div>
       </CardContent>
     </Card>

@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
+import { Toaster } from "@/components/ui/toast";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { server } from "@/test/server";
 
@@ -70,6 +71,7 @@ describe("SettingsPage", () => {
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
           <SettingsPage />
+          <Toaster />
         </MemoryRouter>
       </QueryClientProvider>,
     );
@@ -139,6 +141,7 @@ describe("SettingsPage", () => {
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
           <SettingsPage />
+          <Toaster />
         </MemoryRouter>
       </QueryClientProvider>,
     );
@@ -227,6 +230,7 @@ describe("SettingsPage", () => {
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
           <SettingsPage />
+          <Toaster />
         </MemoryRouter>
       </QueryClientProvider>,
     );

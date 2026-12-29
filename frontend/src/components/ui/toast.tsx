@@ -1,0 +1,135 @@
+import { useSyncExternalStore } from "react";
+import { AlertCircle, Info, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+
+import { CheckmarkDraw } from "@/components/motion/CheckmarkDraw";
+import { cn } from "@/lib/utils";
+
+export type ToastVariant = "success" | "error" | "info";
+
+export interface ToastItem {
+  id: string;
+  variant: ToastVariant;
+  message: string;
+}
+
+const DEFAULT_DURATION_MS = 4200;
+
+let toasts: ToastItem[] = [];
+const listeners = new Set<() => void>();
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+let counter = 0;
+
+function emit() {
+  listeners.forEach((listener) => listener());
+}
+
+function dismissToast(id: string) {
+  const timer = timers.get(id);
+  if (timer) {
+    clearTimeout(timer);
+    timers.delete(id);
+  }
+  const next = toasts.filter((item) => item.id !== id);
+  if (next.length !== toasts.length) {
+    toasts = next;
+    emit();
+  }
+}
+
+function pushToast(variant: ToastVariant, message: string, durationMs = DEFAULT_DURATION_MS): string {
+  counter += 1;
+  const id = `toast-${counter}`;
+  toasts = [...toasts.slice(-4), { id, variant, message }];
+  emit();
+
+  if (durationMs > 0) {
+    const timer = setTimeout(() => dismissToast(id), durationMs);
+    timers.set(id, timer);
+  }
+  return id;
+}
+
+function clearToasts() {
+  timers.forEach((timer) => clearTimeout(timer));
+  timers.clear();
+  if (toasts.length > 0) {
+    toasts = [];
+    emit();
+  }
+}
+
+export const toast = {
+  success: (message: string, durationMs?: number) => pushToast("success", message, durationMs),
+  error: (message: string, durationMs?: number) => pushToast("error", message, durationMs),
+  info: (message: string, durationMs?: number) => pushToast("info", message, durationMs),
+  dismiss: dismissToast,
+  clear: clearToasts,
+};
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function getSnapshot(): ToastItem[] {
+  return toasts;
+}
+
+export function Toaster() {
+  const items = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const prefersReduced = useReducedMotion();
+
+  return (
+    <div
+      aria-live="polite"
+      aria-label="Notificaciones"
+      className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2"
+    >
+      <AnimatePresence initial={false}>
+        {items.map((item) => (
+          <motion.div
+            key={item.id}
+            role="status"
+            layout
+            initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.96 }}
+            transition={
+              prefersReduced
+                ? { duration: 0 }
+                : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+            }
+            className={cn(
+              "pointer-events-auto flex items-center gap-3 rounded-xl border bg-popover/95 px-4 py-3 text-sm text-popover-foreground shadow-lg backdrop-blur-md",
+              item.variant === "success" && "border-success/40",
+              item.variant === "error" && "border-destructive/40",
+              item.variant === "info" && "border-border",
+            )}
+          >
+            {item.variant === "success" ? (
+              <CheckmarkDraw className="text-success" size={18} />
+            ) : item.variant === "error" ? (
+              <AlertCircle className="size-4.5 shrink-0 text-destructive" />
+            ) : (
+              <Info className="size-4.5 shrink-0 text-category-1" />
+            )}
+
+            <span className="min-w-0 flex-1 leading-snug">{item.message}</span>
+
+            <button
+              type="button"
+              aria-label="Cerrar notificación"
+              onClick={() => toast.dismiss(item.id)}
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <X className="size-3.5" />
+            </button>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
+}

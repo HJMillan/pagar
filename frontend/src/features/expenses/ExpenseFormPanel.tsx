@@ -4,6 +4,7 @@ import { AlertCircle, Calculator, CalendarClock, Save, X } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { NumberOdometer } from "@/components/motion/NumberOdometer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/components/ui/toast";
 import {
   EXPENSE_ORIGIN_LABELS,
   getColorDotClass,
@@ -268,12 +270,14 @@ export function ExpenseFormPanel({
     try {
       if (editingExpense) {
         await updateMutation.mutateAsync({ id: editingExpense.id, payload });
+        toast.success("Gasto actualizado correctamente.");
       } else {
         await createMutation.mutateAsync(payload);
+        toast.success("Gasto registrado correctamente.");
       }
       onClose();
-    } catch {
-      // Displayed via mutation error alert
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo guardar el gasto.");
     }
   };
 
@@ -523,7 +527,9 @@ export function ExpenseFormPanel({
                       Última hábil
                     </Badge>
                   ) : null}
-                  <Badge variant="success">Total {formatArs(previewMutation.data.total_ars)}</Badge>
+                  <Badge variant="success">
+                    <NumberOdometer value={`Total ${formatArs(previewMutation.data.total_ars)}`} />
+                  </Badge>
                 </div>
               </div>
 
@@ -562,23 +568,28 @@ export function ExpenseFormPanel({
                 <div className="grid gap-2 border-t border-border/60 pt-3 sm:grid-cols-3">
                   <div className="flex flex-col gap-0.5 rounded-md bg-background/60 p-2.5">
                     <span className="text-xs text-muted-foreground">Capital real</span>
-                    <span className="font-semibold">
-                      {previewMutation.data.real_cashflow.capital_currency === "USD"
-                        ? formatUsd(previewMutation.data.real_cashflow.capital_amount)
-                        : formatArs(previewMutation.data.real_cashflow.capital_amount)}
-                    </span>
+                    <NumberOdometer
+                      value={
+                        previewMutation.data.real_cashflow.capital_currency === "USD"
+                          ? formatUsd(previewMutation.data.real_cashflow.capital_amount)
+                          : formatArs(previewMutation.data.real_cashflow.capital_amount)
+                      }
+                      className="font-semibold"
+                    />
                   </div>
                   <div className="flex flex-col gap-0.5 rounded-md bg-background/60 p-2.5">
                     <span className="text-xs text-muted-foreground">Impuestos (ARS)</span>
-                    <span className="font-semibold">
-                      {formatArs(previewMutation.data.real_cashflow.taxes_ars)}
-                    </span>
+                    <NumberOdometer
+                      value={formatArs(previewMutation.data.real_cashflow.taxes_ars)}
+                      className="font-semibold"
+                    />
                   </div>
                   <div className="flex flex-col gap-0.5 rounded-md bg-background/60 p-2.5">
                     <span className="text-xs text-muted-foreground">Total equiv. (ARS)</span>
-                    <span className="font-semibold">
-                      {formatArs(previewMutation.data.total_ars)}
-                    </span>
+                    <NumberOdometer
+                      value={formatArs(previewMutation.data.total_ars)}
+                      className="font-semibold"
+                    />
                   </div>
                 </div>
               ) : null}

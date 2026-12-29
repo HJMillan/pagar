@@ -148,5 +148,13 @@ flowchart LR
    * **Home público (`/`):** **GSAP (+ ScrollTrigger)** cargado mediante *lazy-load* (`React.lazy`) para secuencias visuales fluidas y editoriales, con `0 KB` de impacto en el bundle de la app interna.
    * **App interna (`/dashboard`, `/expenses`, `/cards`, etc.):** **CSS/Tailwind + `motion` (`motion/react`)** con transiciones cortas y reactivas (`120–200 ms`, ej. switch Devengado/Caja, tabs, preview USD y listas).
    * **Accesibilidad:** respeto obligatorio a `prefers-reduced-motion` en ambas capas.
+   * **Patrones globales obligatorios (aplicar donde correspondan en todo el sitio):**
+     1. **`darkmode wipe`:** al cambiar tema claro/oscuro, transición circular (*View Transition*) que se expande desde el selector de tema (con fallback instantáneo sin soporte o con `prefers-reduced-motion`).
+     2. **`number odometer`:** en cifras monetarias, KPIs y vistas previas, cada dígito rueda verticalmente hasta su sitio (nunca cambio brusco).
+     3. **`toast`:** las notificaciones de éxito, aviso y error se presentan en toasts efímeros (con `checkmark draw` en éxitos).
+     4. **`swipe actions`:** en filas de listas (ej. gastos), el deslizamiento horizontal descubre y estira las acciones por detrás (conservando controles accesibles en escritorio/teclado).
+     5. **`checkmark draw`:** en confirmaciones, el círculo se cierra y el tilde se dibuja solo (`pathLength`).
+     6. **`carousel depth`:** en carruseles de tarjetas, las laterales se desenfocan en profundidad mientras la tarjeta central permanece nítida.
+     7. **`delete collapse`:** al eliminar una fila, se pliega (`height` / `opacity`) y la lista cierra el hueco suavemente.
 5. **Responsive mobile-first:** navegación adaptable (barra lateral en escritorio, navegación inferior/drawer en móvil) y tablas que colapsan a tarjetas legibles en pantallas pequeñas.
 6. **Accesibilidad y UX básica:** etiquetas claras en formularios, mensajes de error inline sincronizados con el catálogo del backend, contraste legible tanto en modo claro como oscuro y formatos regionales consistentes (`es-AR`).

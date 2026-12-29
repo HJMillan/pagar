@@ -1,0 +1,58 @@
+import { motion, useReducedMotion } from "motion/react";
+
+import { cn } from "@/lib/utils";
+
+const DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
+
+interface NumberOdometerProps {
+  value: string;
+  className?: string;
+}
+
+export function NumberOdometer({ value, className }: NumberOdometerProps) {
+  const prefersReduced = useReducedMotion();
+  const chars = Array.from(value);
+
+  return (
+    <span className={cn("inline-flex items-baseline tabular-nums-ar", className)}>
+      <span className="sr-only">{value}</span>
+      <span aria-hidden="true" className="inline-flex items-baseline">
+        {chars.map((char, idx) => {
+          const posFromEnd = chars.length - idx;
+          if (char >= "0" && char <= "9") {
+            const digit = Number(char);
+            return (
+              <span
+                key={`d-${posFromEnd}`}
+                className="relative inline-flex h-[1.15em] w-[0.62em] overflow-hidden align-baseline leading-[1.15em]"
+              >
+                <motion.span
+                  className="flex flex-col items-center leading-[1.15em]"
+                  initial={false}
+                  animate={{ y: `-${digit * 10}%` }}
+                  transition={
+                    prefersReduced
+                      ? { duration: 0 }
+                      : { type: "spring", stiffness: 260, damping: 28, mass: 0.85 }
+                  }
+                >
+                  {DIGITS.map((d) => (
+                    <span key={d} className="block h-[1.15em] leading-[1.15em]">
+                      {d}
+                    </span>
+                  ))}
+                </motion.span>
+              </span>
+            );
+          }
+
+          return (
+            <span key={`s-${posFromEnd}`} className="inline-block leading-[1.15em]">
+              {char === " " ? "\u00A0" : char}
+            </span>
+          );
+        })}
+      </span>
+    </span>
+  );
+}
