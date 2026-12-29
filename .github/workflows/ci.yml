@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: pagar
+          POSTGRES_PASSWORD: pagar
+          POSTGRES_DB: pagar_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pagar -d pagar_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      ENV: test
+      DATABASE_URL: postgresql+psycopg://pagar:pagar@localhost:5432/pagar_test
+      DATABASE_POOL_MODE: queue_pool
+      JWT_SECRET: ci-test-jwt-secret
+      CSRF_SECRET: ci-test-csrf-secret
+      CRON_SECRET: ci-test-cron-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install backend dependencies
+        run: uv sync
+      - name: Lint with Ruff
+        run: uv run ruff check .
+      - name: Test Alembic migrations roundtrip
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+      - name: Run Pytest suite (PostgreSQL real)
+        run: uv run pytest -v
+
+  openapi-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install backend dependencies
+        working-directory: backend
+        run: uv sync
+      - name: Export OpenAPI schema
+        run: backend/.venv/bin/python scripts/export_openapi.py /tmp/openapi.json
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+      - name: Regenerate TypeScript client and check diff
+        run: |
+          OPENAPI_INPUT=/tmp/openapi.json npm --prefix frontend run api:generate
+          git diff --exit-code frontend/src/services/api/schema.d.ts
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm --prefix frontend ci
+      - name: Lint (including no literal colors)
+        run: npm --prefix frontend run lint
+      - name: Typecheck
+        run: npm --prefix frontend run typecheck
+      - name: Run Vitest
+        run: npm --prefix frontend test -- --run
+      - name: Build production bundle
+        run: npm --prefix frontend run build

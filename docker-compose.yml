@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pagar}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pagar}
+      POSTGRES_DB: ${POSTGRES_DB:-pagar}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pagar} -d ${POSTGRES_DB:-pagar}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      ENV: ${ENV:-development}
+      APP_DOMAIN: ${APP_DOMAIN:-localhost}
+      TIMEZONE: ${TIMEZONE:-America/Argentina/Buenos_Aires}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://pagar:pagar@postgres:5432/pagar}
+      DATABASE_POOL_MODE: ${DATABASE_POOL_MODE:-queue_pool}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me}
+      CSRF_SECRET: ${CSRF_SECRET:-dev-only-csrf-secret-change-me}
+      CRON_SECRET: ${CRON_SECRET:-dev-only-cron-secret-change-me}
+      ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:8080}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-/api/v1}
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
