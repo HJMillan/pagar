@@ -62,3 +62,29 @@ export const EXPENSE_STATUS_LABELS: Record<string, string> = {
   paid: "Pagado",
   cancelled: "Anulado",
 };
+
+export const EXPENSE_ORIGIN_LABELS: Record<string, string> = {
+  local_usd: "USD local (Argentina)",
+  foreign_goods_travel: "Bienes o viajes en el exterior",
+  foreign_digital_service: "Servicio digital del exterior",
+  exempt: "Exento legal",
+};
+
+export const USD_SETTLEMENT_LABELS: Record<string, string> = {
+  own_usd: "Dólares propios",
+  ars_card: "Dólar tarjeta (ARS)",
+};
+
+export const RATE_SOURCE_LABELS: Record<string, string> = {
+  bna_scraper: "BNA oficial (pizarra)",
+  dolarapi: "DolarAPI (respaldo)",
+  argentinadatos: "ArgentinaDatos (respaldo)",
+  manual_admin: "Carga manual (admin)",
+  manual_user: "Cotización manual",
+  statement_official: "Resumen oficial",
+};
+
+export const CALCULATION_BASE_LABELS: Record<string, string> = {
+  BASE_AMOUNT: "Base sin impuestos",
+  AMOUNT_WITH_TAX: "Base + impuestos previos",
+};

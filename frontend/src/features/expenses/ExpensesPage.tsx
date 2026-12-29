@@ -52,6 +52,7 @@ export function ExpensesPage() {
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [tagId, setTagId] = useState("");
+  const [currencyFilter, setCurrencyFilter] = useState<"ARS" | "USD" | "">("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | "">("");
   const [monthFilter, setMonthFilter] = useState("");
 
@@ -73,6 +74,7 @@ export function ExpensesPage() {
     search: search.trim() || undefined,
     categoryId: categoryId || undefined,
     tagId: tagId || undefined,
+    currency: currencyFilter,
     paymentMethod,
     year,
     month,
@@ -232,6 +234,20 @@ export function ExpensesPage() {
                   {tag.name}
                 </option>
               ))}
+            </select>
+
+            <select
+              aria-label="Filtrar por moneda"
+              className={SELECT_CLASS_NAME}
+              value={currencyFilter}
+              onChange={(e) => {
+                setCurrencyFilter(e.target.value as "ARS" | "USD" | "");
+                setPage(1);
+              }}
+            >
+              <option value="">Todas las monedas</option>
+              <option value="ARS">ARS</option>
+              <option value="USD">USD</option>
             </select>
 
             <select

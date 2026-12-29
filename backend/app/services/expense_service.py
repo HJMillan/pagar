@@ -14,7 +14,6 @@ from app.core.money import (
     RATE_QUANT,
     format_decimal_str,
     round_money,
-    round_percentage,
     round_rate,
     today_ar,
 )
@@ -22,8 +21,10 @@ from app.models.charge_rule import ChargeRule
 from app.models.expense import Expense, ExpenseCharge
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.charge_rule_repository import ChargeRuleRepository
+from app.repositories.exchange_rate_repository import ExchangeRateRepository
 from app.repositories.expense_repository import ExpenseRepository
 from app.repositories.tag_repository import TagRepository
+from app.repositories.user_repository import UserRepository
 from app.schemas.expense import (
     ExpenseCategorySummary,
     ExpenseChargePreview,
@@ -37,14 +38,7 @@ from app.schemas.expense import (
     PaginatedExpensesResponse,
     RealCashflowResponse,
 )
-
-
-def _rule_is_valid_on(rule: ChargeRule, target_date: date) -> bool:
-    if not rule.active:
-        return False
-    if rule.valid_from is not None and target_date < rule.valid_from:
-        return False
-    return not (rule.valid_to is not None and target_date > rule.valid_to)
+from app.services.tax_calculator import calculate_expense_taxes
 
 
 def _validate_currency_fields(
@@ -60,19 +54,19 @@ def _validate_currency_fields(
         raise AppError(
             code=ErrorCode.EXPENSE_INVALID_USD_FIELDS,
             message="Los gastos en ARS no deben incluir origen ni liquidación USD.",
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         )
     if currency == "USD" and (expense_origin is None or usd_settlement is None):
         raise AppError(
             code=ErrorCode.EXPENSE_INVALID_USD_FIELDS,
             message="Los gastos en USD requieren expense_origin y usd_settlement.",
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         )
     if require_card and payment_method == "credit_card" and card_id is None:
         raise AppError(
             code=ErrorCode.EXPENSE_CARD_REQUIRED,
             message="Debés seleccionar una tarjeta para gastos con credit_card.",
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         )
 
 
@@ -149,6 +143,8 @@ class ExpenseService:
         self._categories = CategoryRepository(db)
         self._tags = TagRepository(db)
         self._charge_rules = ChargeRuleRepository(db)
+        self._exchange_rates = ExchangeRateRepository(db)
+        self._users = UserRepository(db)
 
     async def _validate_category_and_tags(
         self,
@@ -181,6 +177,66 @@ class ExpenseService:
                 )
         return unique_tag_ids
 
+    async def _resolve_usd_rate(
+        self,
+        user_id: UUID,
+        payload: ExpensePreviewRequest,
+    ) -> tuple[Decimal, str | None, str | None, str, date, bool, bool]:
+        """
+        Resolve base USD/ARS exchange rate without taxes.
+        Never calls external scrapers or APIs — reads only exchange_rates table.
+        """
+        if payload.manual_exchange_rate is not None:
+            return (
+                round_rate(payload.manual_exchange_rate),
+                payload.quote_kind,
+                payload.rate_side,
+                "manual_user",
+                payload.expense_date,
+                False,
+                True,
+            )
+
+        user_settings = await self._users.get_settings_by_user_id(user_id)
+        effective_kind = payload.quote_kind or (
+            user_settings.default_quote_kind if user_settings else "billete"
+        )
+        effective_side = payload.rate_side or (
+            user_settings.default_rate_side if user_settings else "sell"
+        )
+
+        stored_rate = await self._exchange_rates.get_latest_on_or_before(
+            quote_kind=effective_kind,
+            target_date=payload.expense_date,
+        )
+        if stored_rate is None:
+            raise AppError(
+                code=ErrorCode.RATE_NOT_AVAILABLE,
+                message=(
+                    f"No hay cotización {effective_kind} disponible para la fecha "
+                    f"{payload.expense_date.isoformat()}. Cargá una cotización manual o "
+                    "sincronizá la pizarra BNA."
+                ),
+                status_code=status.HTTP_404_NOT_FOUND,
+                details={
+                    "quote_kind": effective_kind,
+                    "rate_side": effective_side,
+                    "requested_date": payload.expense_date.isoformat(),
+                },
+            )
+
+        selected_rate = stored_rate.buy if effective_side == "buy" else stored_rate.sell
+        is_fallback = stored_rate.rate_date < payload.expense_date
+        return (
+            round_rate(selected_rate),
+            stored_rate.quote_kind,
+            effective_side,
+            stored_rate.source,
+            stored_rate.rate_date,
+            is_fallback,
+            False,
+        )
+
     async def _compute_amounts(
         self,
         user_id: UUID,
@@ -195,131 +251,94 @@ class ExpenseService:
             require_card=False,
         )
 
-        amount = round_money(payload.amount)
         exchange_rate: Decimal | None = None
-        quote_kind = None
-        rate_side = None
-        rate_source = None
-        rate_date = None
+        quote_kind: str | None = None
+        rate_side: str | None = None
+        rate_source: str | None = None
+        rate_date: date | None = None
+        is_fallback_date = False
         is_manual_rate = False
 
-        if payload.currency == "ARS":
-            base_amount_ars = amount
-        else:
-            if payload.manual_exchange_rate is None:
-                raise AppError(
-                    code=ErrorCode.RATE_NOT_AVAILABLE,
-                    message=(
-                        "No hay cotización BNA disponible todavía. "
-                        "Ingresá una cotización manual (el módulo de cambio se integra en Etapa 4)."
-                    ),
-                    status_code=status.HTTP_404_NOT_FOUND,
-                )
-            exchange_rate = round_rate(payload.manual_exchange_rate)
-            rate_source = "manual_user"
-            rate_date = payload.expense_date
-            is_manual_rate = True
-            base_amount_ars = round_money(amount * exchange_rate)
+        if payload.currency == "USD":
+            (
+                exchange_rate,
+                quote_kind,
+                rate_side,
+                rate_source,
+                rate_date,
+                is_fallback_date,
+                is_manual_rate,
+            ) = await self._resolve_usd_rate(user_id, payload)
 
         all_rules = await self._charge_rules.list_by_user(user_id)
-        applicable_rules = [
-            rule
-            for rule in all_rules
-            if rule.applies_to_currency == payload.currency
-            and _rule_is_valid_on(rule, payload.expense_date)
-        ]
-
-        if payload.currency == "USD":
-            candidate_rules = [
-                rule
-                for rule in applicable_rules
-                if (
-                    not rule.applies_to_origins
-                    or payload.expense_origin in rule.applies_to_origins
-                )
-                and (
-                    not rule.applies_to_settlements
-                    or payload.usd_settlement in rule.applies_to_settlements
-                )
-            ]
-        else:
-            candidate_rules = applicable_rules
-
-        enabled_ids = (
+        enabled_set = (
             set(payload.enabled_charge_rule_ids)
             if payload.enabled_charge_rule_ids is not None
-            else (
-                {rule.id for rule in candidate_rules}
-                if payload.currency == "USD"
-                else set()
-            )
+            else None
+        )
+        calc = calculate_expense_taxes(
+            amount=payload.amount,
+            currency=payload.currency,
+            expense_date=payload.expense_date,
+            rules=all_rules,
+            exchange_rate=exchange_rate,
+            expense_origin=payload.expense_origin,
+            usd_settlement=payload.usd_settlement,
+            enabled_rule_ids=enabled_set,
         )
 
-        charge_previews: list[ExpenseChargePreview] = []
-        selected_rules: list[ChargeRule] = []
-        running_charges = Decimal("0.00")
-        for rule in candidate_rules:
-            pct = round_percentage(rule.percentage)
-            enabled = rule.id in enabled_ids
-            if enabled:
-                base_for_tax = (
-                    base_amount_ars
-                    if rule.calculation_base == "BASE_AMOUNT"
-                    else base_amount_ars + running_charges
-                )
-                charge_amount = round_money(base_for_tax * (pct / Decimal("100")))
-                running_charges += charge_amount
-                selected_rules.append(rule)
-            else:
-                charge_amount = Decimal("0.00")
+        rules_by_id = {rule.id: rule for rule in all_rules}
+        selected_rules = [
+            rules_by_id[charge.charge_rule_id]
+            for charge in calc.charges
+            if charge.enabled and charge.charge_rule_id in rules_by_id
+        ]
 
-            charge_previews.append(
-                ExpenseChargePreview(
-                    charge_rule_id=rule.id,
-                    code=rule.code,
-                    name=rule.name,
-                    percentage=format_decimal_str(pct, PERCENTAGE_QUANT),
-                    calculation_base=rule.calculation_base,  # type: ignore[arg-type]
-                    amount_ars=format_decimal_str(charge_amount, MONEY_QUANT),
-                    enabled=enabled,
-                )
+        charge_previews = [
+            ExpenseChargePreview(
+                charge_rule_id=charge.charge_rule_id,
+                code=charge.code,
+                name=charge.name,
+                percentage=format_decimal_str(charge.percentage, PERCENTAGE_QUANT),
+                calculation_base=charge.calculation_base,  # type: ignore[arg-type]
+                amount_ars=format_decimal_str(charge.amount_ars, MONEY_QUANT),
+                enabled=charge.enabled,
             )
-
-        charges_ars = round_money(running_charges)
-        total_ars = round_money(base_amount_ars + charges_ars)
-
-        capital_currency = (
-            "USD"
-            if payload.currency == "USD" and payload.usd_settlement == "own_usd"
-            else "ARS"
-        )
-        capital_amount = amount if capital_currency == "USD" else base_amount_ars
+            for charge in calc.charges
+        ]
 
         preview = ExpensePreviewResponse(
-            amount=format_decimal_str(amount, MONEY_QUANT),
+            amount=format_decimal_str(calc.amount, MONEY_QUANT),
             currency=payload.currency,
             exchange_rate=(
-                format_decimal_str(exchange_rate, RATE_QUANT)
-                if exchange_rate is not None
+                format_decimal_str(calc.exchange_rate, RATE_QUANT)
+                if calc.exchange_rate is not None
                 else None
             ),
-            quote_kind=quote_kind,
-            rate_side=rate_side,
+            quote_kind=quote_kind,  # type: ignore[arg-type]
+            rate_side=rate_side,  # type: ignore[arg-type]
             rate_source=rate_source,
             rate_date=rate_date,
-            is_fallback_date=False,
+            is_fallback_date=is_fallback_date,
             is_manual_rate=is_manual_rate,
-            base_amount_ars=format_decimal_str(base_amount_ars, MONEY_QUANT),
+            base_amount_ars=format_decimal_str(calc.base_amount_ars, MONEY_QUANT),
             charges=charge_previews,
-            charges_ars=format_decimal_str(charges_ars, MONEY_QUANT),
-            total_ars=format_decimal_str(total_ars, MONEY_QUANT),
+            charges_ars=format_decimal_str(calc.charges_ars, MONEY_QUANT),
+            total_ars=format_decimal_str(calc.total_ars, MONEY_QUANT),
             real_cashflow=RealCashflowResponse(
-                capital_amount=format_decimal_str(capital_amount, MONEY_QUANT),
-                capital_currency=capital_currency,  # type: ignore[arg-type]
-                taxes_ars=format_decimal_str(charges_ars, MONEY_QUANT),
+                capital_amount=format_decimal_str(calc.capital_amount, MONEY_QUANT),
+                capital_currency=calc.capital_currency,  # type: ignore[arg-type]
+                taxes_ars=format_decimal_str(calc.charges_ars, MONEY_QUANT),
             ),
         )
-        return preview, base_amount_ars, charges_ars, total_ars, exchange_rate, selected_rules
+        return (
+            preview,
+            calc.base_amount_ars,
+            calc.charges_ars,
+            calc.total_ars,
+            calc.exchange_rate,
+            selected_rules,
+        )
 
     async def preview_expense(
         self, user_id: UUID, payload: ExpensePreviewRequest
@@ -374,6 +393,8 @@ class ExpenseService:
                     expense_origin=payload.expense_origin,
                     usd_settlement=payload.usd_settlement,
                     expense_date=payload.expense_date,
+                    quote_kind=payload.quote_kind,
+                    rate_side=payload.rate_side,
                     manual_exchange_rate=payload.manual_exchange_rate,
                     enabled_charge_rule_ids=payload.enabled_charge_rule_ids,
                 ),
@@ -441,6 +462,8 @@ class ExpenseService:
         tag_id: UUID | None = None,
         currency: str | None = None,
         payment_method: str | None = None,
+        expense_origin: str | None = None,
+        usd_settlement: str | None = None,
         status: str | None = None,
         search: str | None = None,
     ) -> PaginatedExpensesResponse:
@@ -456,6 +479,8 @@ class ExpenseService:
             tag_id=tag_id,
             currency=currency,
             payment_method=payment_method,
+            expense_origin=expense_origin,
+            usd_settlement=usd_settlement,
             status=status,
             search=search,
         )
@@ -518,6 +543,8 @@ class ExpenseService:
                     expense_origin=payload.expense_origin,
                     usd_settlement=payload.usd_settlement,
                     expense_date=payload.expense_date,
+                    quote_kind=payload.quote_kind,
+                    rate_side=payload.rate_side,
                     manual_exchange_rate=payload.manual_exchange_rate,
                     enabled_charge_rule_ids=payload.enabled_charge_rule_ids,
                 ),
@@ -587,6 +614,8 @@ class ExpenseService:
         enabled_rule_ids = [
             charge.charge_rule_id for charge in source.charges if charge.charge_rule_id is not None
         ]
+        # Per RN-10: repeating a USD expense without manual rate fetches the latest BNA rate.
+        keep_manual_rate = source.currency == "USD" and source.is_manual_rate
 
         return await self.create_expense(
             user_id,
@@ -601,7 +630,9 @@ class ExpenseService:
                 expense_origin=source.expense_origin,  # type: ignore[arg-type]
                 usd_settlement=source.usd_settlement,  # type: ignore[arg-type]
                 expense_date=today_ar(),
-                manual_exchange_rate=source.exchange_rate if source.currency == "USD" else None,
+                quote_kind=source.quote_kind,  # type: ignore[arg-type]
+                rate_side=source.rate_side,  # type: ignore[arg-type]
+                manual_exchange_rate=source.exchange_rate if keep_manual_rate else None,
                 enabled_charge_rule_ids=enabled_rule_ids if enabled_rule_ids else None,
                 notes=source.notes,
             ),

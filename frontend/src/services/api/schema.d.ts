@@ -355,6 +355,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/charge-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Charge Rules */
+        get: operations["listChargeRules"];
+        put?: never;
+        /** Create Charge Rule */
+        post: operations["createChargeRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charge-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Charge Rule */
+        put: operations["updateChargeRule"];
+        post?: never;
+        /** Delete Charge Rule */
+        delete: operations["deleteChargeRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exchange-rates/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Latest Exchange Rate */
+        get: operations["getLatestExchangeRate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exchange-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Exchange Rates */
+        get: operations["listExchangeRates"];
+        put?: never;
+        /** Create Manual Exchange Rate */
+        post: operations["createManualExchangeRate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/internal/sync-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync Exchange Rates */
+        post: operations["syncExchangeRates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -409,6 +497,114 @@ export interface components {
             /** Icon */
             icon?: string | null;
         };
+        /** ChargeRuleCreateRequest */
+        ChargeRuleCreateRequest: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Percentage */
+            percentage: number | string;
+            /**
+             * Calculation Base
+             * @default BASE_AMOUNT
+             * @enum {string}
+             */
+            calculation_base: "BASE_AMOUNT" | "AMOUNT_WITH_TAX";
+            /**
+             * Applies To Currency
+             * @default USD
+             * @enum {string}
+             */
+            applies_to_currency: "ARS" | "USD";
+            /** Applies To Origins */
+            applies_to_origins?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt")[];
+            /** Applies To Settlements */
+            applies_to_settlements?: ("own_usd" | "ars_card")[];
+            /** Valid From */
+            valid_from?: string | null;
+            /** Valid To */
+            valid_to?: string | null;
+            /**
+             * Sort Order
+             * @default 50
+             */
+            sort_order: number;
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+        };
+        /** ChargeRuleResponse */
+        ChargeRuleResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Percentage */
+            percentage: string;
+            /**
+             * Calculation Base
+             * @enum {string}
+             */
+            calculation_base: "BASE_AMOUNT" | "AMOUNT_WITH_TAX";
+            /**
+             * Applies To Currency
+             * @enum {string}
+             */
+            applies_to_currency: "ARS" | "USD";
+            /** Applies To Origins */
+            applies_to_origins: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt")[];
+            /** Applies To Settlements */
+            applies_to_settlements: ("own_usd" | "ars_card")[];
+            /** Valid From */
+            valid_from: string | null;
+            /** Valid To */
+            valid_to: string | null;
+            /** Sort Order */
+            sort_order: number;
+            /** Active */
+            active: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ChargeRuleUpdateRequest */
+        ChargeRuleUpdateRequest: {
+            /** Name */
+            name?: string | null;
+            /** Percentage */
+            percentage?: number | string | null;
+            /** Calculation Base */
+            calculation_base?: ("BASE_AMOUNT" | "AMOUNT_WITH_TAX") | null;
+            /** Applies To Currency */
+            applies_to_currency?: ("ARS" | "USD") | null;
+            /** Applies To Origins */
+            applies_to_origins?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt")[] | null;
+            /** Applies To Settlements */
+            applies_to_settlements?: ("own_usd" | "ars_card")[] | null;
+            /** Valid From */
+            valid_from?: string | null;
+            /** Valid To */
+            valid_to?: string | null;
+            /** Sort Order */
+            sort_order?: number | null;
+            /** Active */
+            active?: boolean | null;
+        };
         /** DatabaseHealthResponse */
         DatabaseHealthResponse: {
             /**
@@ -421,6 +617,35 @@ export interface components {
              * @constant
              */
             database: "connected";
+        };
+        /** ExchangeRateResponse */
+        ExchangeRateResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Source */
+            source: string;
+            /**
+             * Quote Kind
+             * @enum {string}
+             */
+            quote_kind: "billete" | "divisa";
+            /** Buy */
+            buy: string;
+            /** Sell */
+            sell: string;
+            /**
+             * Rate Date
+             * Format: date
+             */
+            rate_date: string;
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
         };
         /** ExpenseCategorySummary */
         ExpenseCategorySummary: {
@@ -511,6 +736,10 @@ export interface components {
              * Format: date
              */
             expense_date: string;
+            /** Quote Kind */
+            quote_kind?: ("billete" | "divisa") | null;
+            /** Rate Side */
+            rate_side?: ("buy" | "sell") | null;
             /** Manual Exchange Rate */
             manual_exchange_rate?: number | string | null;
             /** Enabled Charge Rule Ids */
@@ -541,6 +770,10 @@ export interface components {
              * Format: date
              */
             expense_date: string;
+            /** Quote Kind */
+            quote_kind?: ("billete" | "divisa") | null;
+            /** Rate Side */
+            rate_side?: ("buy" | "sell") | null;
             /** Manual Exchange Rate */
             manual_exchange_rate?: number | string | null;
             /** Enabled Charge Rule Ids */
@@ -807,6 +1040,10 @@ export interface components {
              * Format: date
              */
             expense_date: string;
+            /** Quote Kind */
+            quote_kind?: ("billete" | "divisa") | null;
+            /** Rate Side */
+            rate_side?: ("buy" | "sell") | null;
             /** Manual Exchange Rate */
             manual_exchange_rate?: number | string | null;
             /** Enabled Charge Rule Ids */
@@ -833,6 +1070,49 @@ export interface components {
             /** Environment */
             environment: string;
         };
+        /** LatestExchangeRateResponse */
+        LatestExchangeRateResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Source */
+            source: string;
+            /**
+             * Quote Kind
+             * @enum {string}
+             */
+            quote_kind: "billete" | "divisa";
+            /**
+             * Rate Side
+             * @enum {string}
+             */
+            rate_side: "buy" | "sell";
+            /** Buy */
+            buy: string;
+            /** Sell */
+            sell: string;
+            /** Selected Rate */
+            selected_rate: string;
+            /**
+             * Requested Date
+             * Format: date
+             */
+            requested_date: string;
+            /**
+             * Rate Date
+             * Format: date
+             */
+            rate_date: string;
+            /** Is Fallback Date */
+            is_fallback_date: boolean;
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
+        };
         /** LoginRequest */
         LoginRequest: {
             /**
@@ -843,10 +1123,41 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** ManualExchangeRateCreateRequest */
+        ManualExchangeRateCreateRequest: {
+            /**
+             * Quote Kind
+             * @default billete
+             * @enum {string}
+             */
+            quote_kind: "billete" | "divisa";
+            /** Buy */
+            buy: number | string;
+            /** Sell */
+            sell: number | string;
+            /**
+             * Rate Date
+             * Format: date
+             */
+            rate_date: string;
+        };
         /** MessageResponse */
         MessageResponse: {
             /** Message */
             message: string;
+        };
+        /** PaginatedExchangeRatesResponse */
+        PaginatedExchangeRatesResponse: {
+            /** Items */
+            items: components["schemas"]["ExchangeRateResponse"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+            /** Total Pages */
+            total_pages: number;
         };
         /** PaginatedExpensesResponse */
         PaginatedExpensesResponse: {
@@ -898,6 +1209,13 @@ export interface components {
              * @default AR-C
              */
             province_code: string;
+        };
+        /** SyncRatesResponse */
+        SyncRatesResponse: {
+            /** Synced Count */
+            synced_count: number;
+            /** Rates */
+            rates: components["schemas"]["ExchangeRateResponse"][];
         };
         /** TagCreateRequest */
         TagCreateRequest: {
@@ -1563,6 +1881,8 @@ export interface operations {
                 tag_id?: string | null;
                 currency?: ("ARS" | "USD") | null;
                 payment_method?: ("cash" | "debit" | "transfer_wallet" | "credit_card") | null;
+                expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+                usd_settlement?: ("own_usd" | "ars_card") | null;
                 status?: ("scheduled" | "pending_confirmation" | "confirmed" | "paid" | "cancelled") | null;
                 search?: string | null;
             };
@@ -1917,6 +2237,256 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProvinceReferenceResponse"][];
+                };
+            };
+        };
+    };
+    listChargeRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeRuleResponse"][];
+                };
+            };
+        };
+    };
+    createChargeRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChargeRuleCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeRuleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateChargeRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChargeRuleUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeRuleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteChargeRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getLatestExchangeRate: {
+        parameters: {
+            query?: {
+                quote_kind?: ("billete" | "divisa") | null;
+                rate_side?: ("buy" | "sell") | null;
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LatestExchangeRateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listExchangeRates: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                date_from?: string | null;
+                date_to?: string | null;
+                quote_kind?: ("billete" | "divisa") | null;
+                source?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedExchangeRatesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createManualExchangeRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualExchangeRateCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExchangeRateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    syncExchangeRates: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-cron-secret"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncRatesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

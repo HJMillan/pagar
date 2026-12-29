@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AUTH_QUERY_KEYS } from "@/features/auth/useAuth";
 import { CategoriesTab } from "@/features/settings/CategoriesTab";
+import { ChargeRulesTab } from "@/features/settings/ChargeRulesTab";
 import { TagsTab } from "@/features/settings/TagsTab";
 import { cn } from "@/lib/utils";
 import { apiClient, extractApiErrorMessage } from "@/services/api/client";
@@ -40,7 +41,9 @@ const SELECT_CLASS_NAME =
 
 export function SettingsPage() {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"preferences" | "categories" | "tags">("preferences");
+  const [activeTab, setActiveTab] = useState<
+    "preferences" | "categories" | "tags" | "charge-rules"
+  >("preferences");
 
   const settingsQuery = useQuery({
     queryKey: AUTH_QUERY_KEYS.settings,
@@ -133,6 +136,7 @@ export function SettingsPage() {
             { id: "preferences", label: "Preferencias" },
             { id: "categories", label: "Categorías" },
             { id: "tags", label: "Etiquetas" },
+            { id: "charge-rules", label: "Reglas fiscales" },
           ] as const
         ).map((tab) => (
           <button
@@ -157,6 +161,8 @@ export function SettingsPage() {
         <CategoriesTab />
       ) : activeTab === "tags" ? (
         <TagsTab />
+      ) : activeTab === "charge-rules" ? (
+        <ChargeRulesTab />
       ) : (
       <Card className="max-w-2xl">
         <CardHeader>

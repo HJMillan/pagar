@@ -16,7 +16,7 @@ def _validate_color_token(color_token: str) -> None:
         raise AppError(
             code=ErrorCode.COMMON_VALIDATION_ERROR,
             message="Token de color inválido. Usá un token de la paleta definida.",
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             details={"color_token": color_token},
         )
 

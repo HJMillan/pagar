@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, Calculator, Save, X } from "lucide-react";
+import { AlertCircle, Calculator, CalendarClock, Save, X } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -17,7 +17,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getColorDotClass, PAYMENT_METHOD_LABELS } from "@/config/tokens";
+import {
+  EXPENSE_ORIGIN_LABELS,
+  getColorDotClass,
+  PAYMENT_METHOD_LABELS,
+  RATE_SOURCE_LABELS,
+  USD_SETTLEMENT_LABELS,
+} from "@/config/tokens";
 import {
   type Category,
   type Expense,
@@ -28,7 +34,7 @@ import {
   useUpdateExpenseMutation,
 } from "@/features/expenses/useExpenses";
 import { cn } from "@/lib/utils";
-import { formatArs } from "@/utils/format";
+import { formatArs, formatDateAr, formatRateAr, formatUsd } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -42,7 +48,22 @@ const expenseFormSchema = z.object({
       const normalized = val.replace(",", ".");
       return /^\d+(\.\d{1,2})?$/.test(normalized) && Number(normalized) > 0;
     }, "Ingresá un importe positivo con hasta 2 decimales."),
+  currency: z.enum(["ARS", "USD"]),
   payment_method: z.enum(["cash", "debit", "transfer_wallet"]),
+  expense_origin: z.enum([
+    "local_usd",
+    "foreign_goods_travel",
+    "foreign_digital_service",
+    "exempt",
+  ]),
+  usd_settlement: z.enum(["own_usd", "ars_card"]),
+  manual_exchange_rate: z
+    .string()
+    .refine((val) => {
+      if (!val.trim()) return true;
+      const normalized = val.replace(",", ".");
+      return /^\d+(\.\d{1,4})?$/.test(normalized) && Number(normalized) > 0;
+    }, "Ingresá una cotización positiva con hasta 4 decimales."),
   category_id: z.string(),
   expense_date: z.string().min(10, "Elegí una fecha válida."),
   tag_ids: z.array(z.string()),
@@ -75,6 +96,7 @@ export function ExpenseFormPanel({
   const createMutation = useCreateExpenseMutation();
   const updateMutation = useUpdateExpenseMutation();
   const previewMutation = usePreviewExpenseMutation();
+  const [enabledRuleIds, setEnabledRuleIds] = useState<string[] | null>(null);
 
   const {
     register,
@@ -88,7 +110,11 @@ export function ExpenseFormPanel({
     defaultValues: {
       concept: "",
       amount: "",
+      currency: "ARS",
       payment_method: "debit",
+      expense_origin: "foreign_digital_service",
+      usd_settlement: "own_usd",
+      manual_exchange_rate: "",
       category_id: "",
       expense_date: getTodayIso(),
       tag_ids: [],
@@ -97,50 +123,77 @@ export function ExpenseFormPanel({
   });
 
   useEffect(() => {
+    previewMutation.reset();
     if (editingExpense) {
       reset({
         concept: editingExpense.concept,
         amount: editingExpense.amount,
+        currency: editingExpense.currency,
         payment_method:
           editingExpense.payment_method === "credit_card"
             ? "debit"
             : editingExpense.payment_method,
+        expense_origin: editingExpense.expense_origin ?? "foreign_digital_service",
+        usd_settlement: editingExpense.usd_settlement ?? "own_usd",
+        manual_exchange_rate:
+          editingExpense.is_manual_rate && editingExpense.exchange_rate
+            ? editingExpense.exchange_rate
+            : "",
         category_id: editingExpense.category?.id ?? "",
         expense_date: editingExpense.expense_date,
         tag_ids: editingExpense.tags.map((t) => t.id),
         notes: editingExpense.notes ?? "",
       });
+      const existingIds = editingExpense.charges
+        .map((c) => c.charge_rule_id)
+        .filter((id): id is string => Boolean(id));
+      setEnabledRuleIds(editingExpense.currency === "USD" ? existingIds : null);
       return;
     }
     if (selectedTemplate) {
       reset({
         concept: selectedTemplate.concept,
         amount: selectedTemplate.amount ?? "",
+        currency: selectedTemplate.currency,
         payment_method:
           selectedTemplate.payment_method === "credit_card"
             ? "debit"
             : selectedTemplate.payment_method,
+        expense_origin: selectedTemplate.expense_origin ?? "foreign_digital_service",
+        usd_settlement: selectedTemplate.usd_settlement ?? "own_usd",
+        manual_exchange_rate: "",
         category_id: selectedTemplate.category_id ?? "",
         expense_date: getTodayIso(),
         tag_ids: selectedTemplate.tag_ids ?? [],
         notes: selectedTemplate.notes ?? "",
       });
+      setEnabledRuleIds(null);
       return;
     }
     reset({
       concept: "",
       amount: "",
+      currency: "ARS",
       payment_method: "debit",
+      expense_origin: "foreign_digital_service",
+      usd_settlement: "own_usd",
+      manual_exchange_rate: "",
       category_id: "",
       expense_date: getTodayIso(),
       tag_ids: [],
       notes: "",
     });
+    setEnabledRuleIds(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingExpense, selectedTemplate, reset]);
 
   const selectedTagIds = watch("tag_ids");
   const currentAmount = watch("amount");
+  const currentCurrency = watch("currency");
   const currentPaymentMethod = watch("payment_method");
+  const currentOrigin = watch("expense_origin");
+  const currentSettlement = watch("usd_settlement");
+  const currentManualRate = watch("manual_exchange_rate");
   const currentDate = watch("expense_date");
 
   const toggleTag = (tagId: string) => {
@@ -150,29 +203,62 @@ export function ExpenseFormPanel({
     setValue("tag_ids", next, { shouldDirty: true });
   };
 
-  const handlePreview = async () => {
+  const runPreview = async (overrideEnabledIds?: string[] | null) => {
     const normalized = currentAmount.replace(",", ".");
     if (!normalized || Number(normalized) <= 0) {
       return;
     }
+    const normalizedManualRate = currentManualRate.replace(",", ".").trim();
+    const effectiveEnabledIds =
+      overrideEnabledIds !== undefined ? overrideEnabledIds : enabledRuleIds;
     try {
-      await previewMutation.mutateAsync({
+      const data = await previewMutation.mutateAsync({
         amount: normalized,
-        currency: "ARS",
+        currency: currentCurrency,
         payment_method: currentPaymentMethod,
+        expense_origin: currentCurrency === "USD" ? currentOrigin : null,
+        usd_settlement: currentCurrency === "USD" ? currentSettlement : null,
         expense_date: currentDate,
+        manual_exchange_rate:
+          currentCurrency === "USD" && normalizedManualRate ? normalizedManualRate : null,
+        enabled_charge_rule_ids: effectiveEnabledIds,
       });
+      if (overrideEnabledIds === undefined) {
+        const activeIds = data.charges
+          .filter((c) => c.enabled && c.charge_rule_id)
+          .map((c) => c.charge_rule_id as string);
+        setEnabledRuleIds(currentCurrency === "USD" ? activeIds : null);
+      }
     } catch {
       // Displayed via previewMutation.error
     }
   };
 
+  const toggleChargeRule = async (ruleId: string, currentlyEnabled: boolean) => {
+    const currentList =
+      enabledRuleIds ??
+      (previewMutation.data?.charges
+        .filter((c) => c.enabled && c.charge_rule_id)
+        .map((c) => c.charge_rule_id as string) ?? []);
+    const nextIds = currentlyEnabled
+      ? currentList.filter((id) => id !== ruleId)
+      : [...new Set([...currentList, ruleId])];
+    setEnabledRuleIds(nextIds);
+    await runPreview(nextIds);
+  };
+
   const onSubmit = async (values: ExpenseFormValues) => {
+    const normalizedManualRate = values.manual_exchange_rate.replace(",", ".").trim();
     const payload = {
       concept: values.concept,
       amount: values.amount.replace(",", "."),
-      currency: "ARS" as const,
+      currency: values.currency,
       payment_method: values.payment_method,
+      expense_origin: values.currency === "USD" ? values.expense_origin : null,
+      usd_settlement: values.currency === "USD" ? values.usd_settlement : null,
+      manual_exchange_rate:
+        values.currency === "USD" && normalizedManualRate ? normalizedManualRate : null,
+      enabled_charge_rule_ids: enabledRuleIds,
       category_id: values.category_id || null,
       tag_ids: values.tag_ids,
       expense_date: values.expense_date,
@@ -201,11 +287,17 @@ export function ExpenseFormPanel({
     <Card>
       <CardHeader className="flex flex-row items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <CardTitle>{editingExpense ? "Editar gasto" : "Nuevo gasto en ARS"}</CardTitle>
+          <CardTitle>
+            {editingExpense
+              ? "Editar gasto"
+              : currentCurrency === "USD"
+                ? "Nuevo gasto en USD"
+                : "Nuevo gasto en ARS"}
+          </CardTitle>
           <CardDescription>
             {selectedTemplate
               ? `Precargado desde la plantilla «${selectedTemplate.name}».`
-              : "Los cálculos e importes finales se procesan en el backend."}
+              : "Los cálculos, cotizaciones e impuestos se procesan en el backend."}
           </CardDescription>
         </div>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar formulario">
@@ -228,7 +320,9 @@ export function ExpenseFormPanel({
               <Label htmlFor="expense-concept">Concepto</Label>
               <Input
                 id="expense-concept"
-                placeholder="Ej. Supermercado Día"
+                placeholder={
+                  currentCurrency === "USD" ? "Ej. Steam / Spotify" : "Ej. Supermercado Día"
+                }
                 aria-invalid={Boolean(errors.concept)}
                 {...register("concept")}
               />
@@ -238,11 +332,30 @@ export function ExpenseFormPanel({
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="expense-amount">Monto (ARS)</Label>
+              <Label htmlFor="expense-currency">Moneda</Label>
+              <select
+                id="expense-currency"
+                className={SELECT_CLASS_NAME}
+                {...register("currency", {
+                  onChange: () => {
+                    setEnabledRuleIds(null);
+                    previewMutation.reset();
+                  },
+                })}
+              >
+                <option value="ARS">Pesos (ARS)</option>
+                <option value="USD">Dólares (USD)</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="expense-amount">
+                {currentCurrency === "USD" ? "Monto (USD)" : "Monto (ARS)"}
+              </Label>
               <Input
                 id="expense-amount"
                 inputMode="decimal"
-                placeholder="12500.50"
+                placeholder={currentCurrency === "USD" ? "100.00" : "12500.50"}
                 aria-invalid={Boolean(errors.amount)}
                 {...register("amount")}
               />
@@ -250,6 +363,68 @@ export function ExpenseFormPanel({
                 <p className="text-xs text-destructive">{errors.amount.message}</p>
               ) : null}
             </div>
+
+            {currentCurrency === "USD" ? (
+              <>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="expense-origin">Origen del gasto USD</Label>
+                  <select
+                    id="expense-origin"
+                    className={SELECT_CLASS_NAME}
+                    {...register("expense_origin", {
+                      onChange: () => {
+                        setEnabledRuleIds(null);
+                        previewMutation.reset();
+                      },
+                    })}
+                  >
+                    {Object.entries(EXPENSE_ORIGIN_LABELS).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="expense-usd-settlement">Liquidación</Label>
+                  <select
+                    id="expense-usd-settlement"
+                    className={SELECT_CLASS_NAME}
+                    {...register("usd_settlement", {
+                      onChange: () => {
+                        setEnabledRuleIds(null);
+                        previewMutation.reset();
+                      },
+                    })}
+                  >
+                    {Object.entries(USD_SETTLEMENT_LABELS).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex flex-col gap-2 sm:col-span-2">
+                  <Label htmlFor="expense-manual-rate">
+                    Cotización manual sin impuestos (opcional)
+                  </Label>
+                  <Input
+                    id="expense-manual-rate"
+                    inputMode="decimal"
+                    placeholder="Dejar vacío para usar pizarra BNA"
+                    aria-invalid={Boolean(errors.manual_exchange_rate)}
+                    {...register("manual_exchange_rate")}
+                  />
+                  {errors.manual_exchange_rate ? (
+                    <p className="text-xs text-destructive">
+                      {errors.manual_exchange_rate.message}
+                    </p>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="expense-date">Fecha</Label>
@@ -277,7 +452,7 @@ export function ExpenseFormPanel({
               </select>
             </div>
 
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 sm:col-span-2">
               <Label htmlFor="expense-category">Categoría</Label>
               <select
                 id="expense-category"
@@ -331,15 +506,82 @@ export function ExpenseFormPanel({
           </div>
 
           {previewMutation.data ? (
-            <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/40 px-4 py-3 text-sm">
-              <div className="flex flex-col gap-0.5">
-                <span className="font-medium">Vista previa del backend</span>
-                <span className="text-xs text-muted-foreground">
-                  Base: {formatArs(previewMutation.data.base_amount_ars)} · Impuestos:{" "}
-                  {formatArs(previewMutation.data.charges_ars)}
-                </span>
+            <div className="flex flex-col gap-3 rounded-lg border border-border bg-secondary/40 p-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-medium">Vista previa del backend</span>
+                  <span className="text-xs text-muted-foreground">
+                    {previewMutation.data.exchange_rate && previewMutation.data.rate_date
+                      ? `Cotización base: ${formatRateAr(previewMutation.data.exchange_rate)} (${RATE_SOURCE_LABELS[previewMutation.data.rate_source ?? ""] ?? previewMutation.data.rate_source} · ${formatDateAr(previewMutation.data.rate_date)})`
+                      : `Base: ${formatArs(previewMutation.data.base_amount_ars)} · Impuestos: ${formatArs(previewMutation.data.charges_ars)}`}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {previewMutation.data.is_fallback_date ? (
+                    <Badge variant="outline">
+                      <CalendarClock className="mr-1 size-3.5" />
+                      Última hábil
+                    </Badge>
+                  ) : null}
+                  <Badge variant="success">Total {formatArs(previewMutation.data.total_ars)}</Badge>
+                </div>
               </div>
-              <Badge variant="success">Total {formatArs(previewMutation.data.total_ars)}</Badge>
+
+              {previewMutation.data.charges.length > 0 ? (
+                <div className="flex flex-col gap-2 border-t border-border/60 pt-3">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Impuestos aplicables (activables por gasto)
+                  </span>
+                  {previewMutation.data.charges.map((charge) => (
+                    <label
+                      key={charge.charge_rule_id ?? charge.code}
+                      className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-border/60 bg-background/60 px-3 py-2 text-xs"
+                    >
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={charge.enabled}
+                          disabled={!charge.charge_rule_id || previewMutation.isPending}
+                          onChange={() => {
+                            if (charge.charge_rule_id) {
+                              void toggleChargeRule(charge.charge_rule_id, charge.enabled);
+                            }
+                          }}
+                        />
+                        <span>
+                          {charge.name} ({charge.percentage}%)
+                        </span>
+                      </span>
+                      <span className="font-medium">{formatArs(charge.amount_ars)}</span>
+                    </label>
+                  ))}
+                </div>
+              ) : null}
+
+              {previewMutation.data.currency === "USD" ? (
+                <div className="grid gap-2 border-t border-border/60 pt-3 sm:grid-cols-3">
+                  <div className="flex flex-col gap-0.5 rounded-md bg-background/60 p-2.5">
+                    <span className="text-xs text-muted-foreground">Capital real</span>
+                    <span className="font-semibold">
+                      {previewMutation.data.real_cashflow.capital_currency === "USD"
+                        ? formatUsd(previewMutation.data.real_cashflow.capital_amount)
+                        : formatArs(previewMutation.data.real_cashflow.capital_amount)}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 rounded-md bg-background/60 p-2.5">
+                    <span className="text-xs text-muted-foreground">Impuestos (ARS)</span>
+                    <span className="font-semibold">
+                      {formatArs(previewMutation.data.real_cashflow.taxes_ars)}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 rounded-md bg-background/60 p-2.5">
+                    <span className="text-xs text-muted-foreground">Total equiv. (ARS)</span>
+                    <span className="font-semibold">
+                      {formatArs(previewMutation.data.total_ars)}
+                    </span>
+                  </div>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </CardContent>
@@ -347,7 +589,7 @@ export function ExpenseFormPanel({
           <Button
             type="button"
             variant="outline"
-            onClick={handlePreview}
+            onClick={() => void runPreview()}
             disabled={previewMutation.isPending}
           >
             <Calculator data-icon="inline-start" />

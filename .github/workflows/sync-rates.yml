@@ -1,0 +1,25 @@
+name: Sync BNA Exchange Rates
+
+on:
+  schedule:
+    # Weekdays 18:00 UTC (15:00 ART) and 22:00 UTC (19:00 ART)
+    - cron: "0 18,22 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  sync-rates:
+    runs-on: ubuntu-latest
+    if: ${{ vars.APP_DOMAIN != '' }}
+    steps:
+      - name: Trigger internal sync-rates endpoint
+        env:
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET secret is not configured"
+            exit 1
+          fi
+          curl --fail-with-body --show-error --silent \
+            -X POST "https://${APP_DOMAIN}/api/v1/internal/sync-rates" \
+            -H "X-Cron-Secret: ${CRON_SECRET}"

@@ -155,4 +155,93 @@ describe("SettingsPage", () => {
       });
     });
   });
+
+  it("allows editing a fiscal rule percentage in the Reglas fiscales tab", async () => {
+    document.cookie = "csrf_token=rule-csrf-token; path=/";
+    let capturedRuleBody: Record<string, unknown> | null = null;
+    const ruleId = "77777777-7777-7777-7777-777777777777";
+
+    server.use(
+      http.get("*/api/v1/settings", () =>
+        HttpResponse.json({
+          user_id: "00000000-0000-0000-0000-000000000001",
+          name: "Jesús",
+          email: "jesus@pag.ar",
+          default_currency: "ARS",
+          default_quote_kind: "billete",
+          default_rate_side: "sell",
+          province_code: "AR-C",
+          theme: "dark",
+          default_dashboard_view: "accrual",
+          updated_at: "2026-12-29T00:00:00Z",
+        }),
+      ),
+      http.get("*/api/v1/charge-rules/provinces", () => HttpResponse.json([])),
+      http.get("*/api/v1/charge-rules", () =>
+        HttpResponse.json([
+          {
+            id: ruleId,
+            code: "IIBB_DIGITAL",
+            name: "IIBB Servicios Digitales (AR-C)",
+            percentage: "2.00",
+            calculation_base: "BASE_AMOUNT",
+            applies_to_currency: "USD",
+            applies_to_origins: ["foreign_digital_service"],
+            applies_to_settlements: ["ars_card", "own_usd"],
+            valid_from: null,
+            valid_to: null,
+            sort_order: 30,
+            active: true,
+            created_at: "2026-12-29T00:00:00Z",
+            updated_at: "2026-12-29T00:00:00Z",
+          },
+        ]),
+      ),
+      http.put(`*/api/v1/charge-rules/${ruleId}`, async ({ request }) => {
+        capturedRuleBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({
+          id: ruleId,
+          code: "IIBB_DIGITAL",
+          name: "IIBB Servicios Digitales (AR-C)",
+          percentage: "5.00",
+          calculation_base: "BASE_AMOUNT",
+          applies_to_currency: "USD",
+          applies_to_origins: ["foreign_digital_service"],
+          applies_to_settlements: ["ars_card", "own_usd"],
+          valid_from: null,
+          valid_to: null,
+          sort_order: 30,
+          active: true,
+          created_at: "2026-12-29T00:00:00Z",
+          updated_at: "2026-12-29T00:10:00Z",
+        });
+      }),
+    );
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const user = userEvent.setup();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await user.click(screen.getByRole("tab", { name: /reglas fiscales/i }));
+    const pctInput = await screen.findByLabelText("Porcentaje IIBB Servicios Digitales (AR-C)");
+    await user.clear(pctInput);
+    await user.type(pctInput, "5.00");
+    await user.click(screen.getByRole("button", { name: "Guardar IIBB Servicios Digitales (AR-C)" }));
+
+    await waitFor(() => {
+      expect(capturedRuleBody).toMatchObject({ percentage: "5.00" });
+    });
+    expect(
+      await screen.findByText(/los gastos históricos no se modifican/i),
+    ).toBeInTheDocument();
+  });
 });

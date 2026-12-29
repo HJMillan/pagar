@@ -58,7 +58,7 @@ class AuthService:
             raise AppError(
                 code=ErrorCode.COMMON_VALIDATION_ERROR,
                 message="Código de provincia inválido.",
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 details={"province_code": province_code},
             )
 
@@ -152,7 +152,7 @@ class AuthService:
             raise AppError(
                 code=ErrorCode.COMMON_VALIDATION_ERROR,
                 message="La contraseña debe tener al menos 8 caracteres.",
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             )
         user = await self._create_user_with_defaults(
             name=name,

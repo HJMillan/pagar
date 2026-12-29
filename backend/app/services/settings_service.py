@@ -32,7 +32,7 @@ class SettingsService:
             raise AppError(
                 code=ErrorCode.COMMON_VALIDATION_ERROR,
                 message="Código de provincia inválido.",
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 details={"province_code": payload.province_code},
             )
 

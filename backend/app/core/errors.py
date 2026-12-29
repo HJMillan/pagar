@@ -118,7 +118,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
         return JSONResponse(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content=build_error_payload(
                 code=ErrorCode.COMMON_VALIDATION_ERROR,
                 message="Los datos enviados no son válidos.",

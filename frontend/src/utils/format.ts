@@ -4,6 +4,12 @@ const arsFormatter = new Intl.NumberFormat("es-AR", {
   maximumFractionDigits: 2,
 });
 
+const rateFormatter = new Intl.NumberFormat("es-AR", {
+  style: "decimal",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+});
+
 function parseDecimalString(value: string): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
@@ -15,6 +21,10 @@ export function formatArs(amount: string): string {
 
 export function formatUsd(amount: string): string {
   return `USD ${arsFormatter.format(parseDecimalString(amount))}`;
+}
+
+export function formatRateAr(rate: string): string {
+  return `$ ${rateFormatter.format(parseDecimalString(rate))}`;
 }
 
 export function formatDateAr(isoDate: string): string {

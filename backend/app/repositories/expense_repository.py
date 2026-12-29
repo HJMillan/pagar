@@ -40,6 +40,8 @@ class ExpenseRepository:
         tag_id: UUID | None = None,
         currency: str | None = None,
         payment_method: str | None = None,
+        expense_origin: str | None = None,
+        usd_settlement: str | None = None,
         status: str | None = None,
         search: str | None = None,
     ) -> tuple[list[Expense], int]:
@@ -58,6 +60,10 @@ class ExpenseRepository:
             filters.append(Expense.currency == currency)
         if payment_method is not None:
             filters.append(Expense.payment_method == payment_method)
+        if expense_origin is not None:
+            filters.append(Expense.expense_origin == expense_origin)
+        if usd_settlement is not None:
+            filters.append(Expense.usd_settlement == usd_settlement)
         if status is not None:
             filters.append(Expense.status == status)
         if search and search.strip():

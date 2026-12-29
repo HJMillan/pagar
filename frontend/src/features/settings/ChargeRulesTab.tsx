@@ -1,0 +1,334 @@
+import { useState } from "react";
+import { AlertCircle, CheckCircle2, Info, Plus, Save, Trash2 } from "lucide-react";
+
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { CALCULATION_BASE_LABELS } from "@/config/tokens";
+import {
+  type ChargeRule,
+  useChargeRules,
+  useCreateChargeRuleMutation,
+  useDeleteChargeRuleMutation,
+  useUpdateChargeRuleMutation,
+} from "@/features/exchange-rates/useExchangeRates";
+import { formatDateAr } from "@/utils/format";
+
+const SELECT_CLASS_NAME =
+  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+interface RuleRowProps {
+  rule: ChargeRule;
+  onUpdate: (id: string, payload: { percentage?: string; active?: boolean }) => Promise<void>;
+  onDelete: (id: string) => void;
+  isUpdating: boolean;
+  isDeleting: boolean;
+}
+
+function ChargeRuleRow({ rule, onUpdate, onDelete, isUpdating, isDeleting }: RuleRowProps) {
+  const [percentage, setPercentage] = useState(rule.percentage);
+
+  const handleSave = async () => {
+    const normalized = percentage.replace(",", ".");
+    await onUpdate(rule.id, { percentage: normalized });
+  };
+
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-border p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">{rule.name}</span>
+          <Badge variant="outline">{rule.code}</Badge>
+          <Badge variant="secondary">{rule.applies_to_currency}</Badge>
+          {!rule.active ? <Badge variant="destructive">Inactiva</Badge> : null}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {CALCULATION_BASE_LABELS[rule.calculation_base] ?? rule.calculation_base}
+          {rule.valid_from ? ` · Desde ${formatDateAr(rule.valid_from)}` : ""}
+          {rule.valid_to ? ` · Hasta ${formatDateAr(rule.valid_to)}` : ""}
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <Label htmlFor={`rule-pct-${rule.id}`} className="sr-only">
+            Porcentaje {rule.name}
+          </Label>
+          <Input
+            id={`rule-pct-${rule.id}`}
+            aria-label={`Porcentaje ${rule.name}`}
+            inputMode="decimal"
+            className="w-24 text-right"
+            value={percentage}
+            onChange={(e) => setPercentage(e.target.value)}
+          />
+          <span className="text-sm text-muted-foreground">%</span>
+        </div>
+
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          aria-label={`Guardar ${rule.name}`}
+          disabled={isUpdating}
+          onClick={() => void handleSave()}
+        >
+          <Save data-icon="inline-start" />
+          Guardar
+        </Button>
+
+        <Button
+          type="button"
+          size="sm"
+          variant={rule.active ? "secondary" : "outline"}
+          disabled={isUpdating}
+          onClick={() => void onUpdate(rule.id, { active: !rule.active })}
+        >
+          {rule.active ? "Desactivar" : "Activar"}
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={`Eliminar regla ${rule.name}`}
+          disabled={isDeleting}
+          onClick={() => onDelete(rule.id)}
+        >
+          <Trash2 />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function ChargeRulesTab() {
+  const rulesQuery = useChargeRules();
+  const createMutation = useCreateChargeRuleMutation();
+  const updateMutation = useUpdateChargeRuleMutation();
+  const deleteMutation = useDeleteChargeRuleMutation();
+
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [percentage, setPercentage] = useState("");
+  const [currency, setCurrency] = useState<"USD" | "ARS">("USD");
+  const [calculationBase, setCalculationBase] = useState<"BASE_AMOUNT" | "AMOUNT_WITH_TAX">(
+    "BASE_AMOUNT",
+  );
+  const [validFrom, setValidFrom] = useState("");
+  const [validTo, setValidTo] = useState("");
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const handleUpdate = async (
+    id: string,
+    payload: { percentage?: string; active?: boolean },
+  ) => {
+    setSavedNotice(null);
+    try {
+      await updateMutation.mutateAsync({ id, payload });
+      setSavedNotice("Regla fiscal actualizada. Los gastos históricos no se modifican.");
+    } catch {
+      // Displayed via updateMutation.error
+    }
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavedNotice(null);
+    if (!code.trim() || !name.trim() || !percentage.trim()) {
+      return;
+    }
+    try {
+      await createMutation.mutateAsync({
+        code: code.trim(),
+        name: name.trim(),
+        percentage: percentage.replace(",", "."),
+        applies_to_currency: currency,
+        calculation_base: calculationBase,
+        valid_from: validFrom || null,
+        valid_to: validTo || null,
+        sort_order: 50,
+        active: true,
+      });
+      setCode("");
+      setName("");
+      setPercentage("");
+      setValidFrom("");
+      setValidTo("");
+      setSavedNotice("Regla fiscal creada correctamente.");
+    } catch {
+      // Displayed via createMutation.error
+    }
+  };
+
+  const errorMessage =
+    createMutation.error?.message ??
+    updateMutation.error?.message ??
+    deleteMutation.error?.message;
+
+  return (
+    <Card className="max-w-4xl">
+      <CardHeader>
+        <CardTitle>Reglas fiscales</CardTitle>
+        <CardDescription>
+          Configurá tus alícuotas personales de impuestos y percepciones.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-5">
+        <Alert>
+          <AlertDescription className="flex items-center gap-2">
+            <Info className="size-4 shrink-0" />
+            <span>
+              Modificar una regla fiscal o su porcentaje solo aplica a nuevos gastos; los gastos ya
+              guardados conservan su cálculo histórico.
+            </span>
+          </AlertDescription>
+        </Alert>
+
+        {errorMessage ? (
+          <Alert variant="destructive">
+            <AlertDescription className="flex items-center gap-2">
+              <AlertCircle className="size-4 shrink-0" />
+              <span>{errorMessage}</span>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {savedNotice ? (
+          <Alert variant="success">
+            <AlertDescription className="flex items-center gap-2">
+              <CheckCircle2 className="size-4 shrink-0" />
+              <span>{savedNotice}</span>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {rulesQuery.isPending ? (
+          <p className="text-sm text-muted-foreground">Cargando reglas fiscales...</p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {(rulesQuery.data ?? []).map((rule) => (
+              <ChargeRuleRow
+                key={`${rule.id}-${rule.percentage}-${rule.active}`}
+                rule={rule}
+                onUpdate={handleUpdate}
+                onDelete={(id) => deleteMutation.mutate(id)}
+                isUpdating={updateMutation.isPending}
+                isDeleting={deleteMutation.isPending}
+              />
+            ))}
+          </div>
+        )}
+
+        <form
+          onSubmit={(e) => void handleCreate(e)}
+          className="flex flex-col gap-4 rounded-lg border border-dashed border-border p-4"
+        >
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium">Nueva regla personalizada</span>
+            <span className="text-xs text-muted-foreground">
+              Ej. Impuesto de Sellos en ARS o recargo provincial específico.
+            </span>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="new-rule-code">Código</Label>
+              <Input
+                id="new-rule-code"
+                placeholder="Ej. SELLOS"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <Label htmlFor="new-rule-name">Nombre</Label>
+              <Input
+                id="new-rule-name"
+                placeholder="Ej. Impuesto de Sellos"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="new-rule-pct">Porcentaje (%)</Label>
+              <Input
+                id="new-rule-pct"
+                inputMode="decimal"
+                placeholder="1.20"
+                value={percentage}
+                onChange={(e) => setPercentage(e.target.value)}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="new-rule-currency">Moneda</Label>
+              <select
+                id="new-rule-currency"
+                className={SELECT_CLASS_NAME}
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value as "USD" | "ARS")}
+              >
+                <option value="USD">USD</option>
+                <option value="ARS">ARS</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="new-rule-base">Base de cálculo</Label>
+              <select
+                id="new-rule-base"
+                className={SELECT_CLASS_NAME}
+                value={calculationBase}
+                onChange={(e) =>
+                  setCalculationBase(e.target.value as "BASE_AMOUNT" | "AMOUNT_WITH_TAX")
+                }
+              >
+                <option value="BASE_AMOUNT">Base sin impuestos</option>
+                <option value="AMOUNT_WITH_TAX">Base + impuestos previos</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="new-rule-from">Vigente desde (opcional)</Label>
+              <Input
+                id="new-rule-from"
+                type="date"
+                value={validFrom}
+                onChange={(e) => setValidFrom(e.target.value)}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="new-rule-to">Vigente hasta (opcional)</Label>
+              <Input
+                id="new-rule-to"
+                type="date"
+                value={validTo}
+                onChange={(e) => setValidTo(e.target.value)}
+              />
+            </div>
+
+            <div className="flex items-end">
+              <Button type="submit" disabled={createMutation.isPending}>
+                <Plus data-icon="inline-start" />
+                Agregar regla
+              </Button>
+            </div>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

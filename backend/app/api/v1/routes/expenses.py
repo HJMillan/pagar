@@ -11,6 +11,7 @@ from app.models.user import User
 from app.schemas.expense import (
     Currency,
     ExpenseCreateRequest,
+    ExpenseOrigin,
     ExpensePreviewRequest,
     ExpensePreviewResponse,
     ExpenseResponse,
@@ -18,6 +19,7 @@ from app.schemas.expense import (
     ExpenseUpdateRequest,
     PaginatedExpensesResponse,
     PaymentMethod,
+    UsdSettlement,
 )
 from app.services.expense_service import ExpenseService
 
@@ -36,6 +38,8 @@ async def list_expenses(
     tag_id: Annotated[UUID | None, Query()] = None,
     currency: Annotated[Currency | None, Query()] = None,
     payment_method: Annotated[PaymentMethod | None, Query()] = None,
+    expense_origin: Annotated[ExpenseOrigin | None, Query()] = None,
+    usd_settlement: Annotated[UsdSettlement | None, Query()] = None,
     status_filter: Annotated[ExpenseStatus | None, Query(alias="status")] = None,
     search: Annotated[str | None, Query(max_length=160)] = None,
     current_user: User = Depends(get_current_user),  # noqa: B008
@@ -54,6 +58,8 @@ async def list_expenses(
         tag_id=tag_id,
         currency=currency,
         payment_method=payment_method,
+        expense_origin=expense_origin,
+        usd_settlement=usd_settlement,
         status=status_filter,
         search=search,
     )

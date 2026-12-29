@@ -196,4 +196,87 @@ describe("ExpensesPage", () => {
     expect(await screen.findByLabelText("Concepto")).toHaveValue("Café espresso");
     expect(screen.getByLabelText("Monto (ARS)")).toHaveValue("3500.00");
   });
+
+  it("previews USD foreign_digital_service with own_usd and allows toggling taxes", async () => {
+    document.cookie = "csrf_token=usd-csrf-token; path=/";
+    const ivaId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+    const iibbId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+    const previewBodies: Array<Record<string, unknown>> = [];
+
+    server.use(
+      http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
+      http.get("*/api/v1/tags", () => HttpResponse.json([])),
+      http.get("*/api/v1/expense-templates", () => HttpResponse.json([])),
+      http.get("*/api/v1/expenses", () =>
+        HttpResponse.json({ items: [], page: 1, page_size: 10, total: 0, total_pages: 0 }),
+      ),
+      http.post("*/api/v1/expenses/preview", async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        previewBodies.push(body);
+        const enabledIds = body.enabled_charge_rule_ids as string[] | null;
+        const ivaEnabled = enabledIds === null || enabledIds.includes(ivaId);
+        const iibbEnabled = enabledIds === null || enabledIds.includes(iibbId);
+        const taxes = (ivaEnabled ? 21000 : 0) + (iibbEnabled ? 2000 : 0);
+        return HttpResponse.json({
+          amount: "100.00",
+          currency: "USD",
+          exchange_rate: "1000.0000",
+          quote_kind: "billete",
+          rate_side: "sell",
+          rate_source: "bna_scraper",
+          rate_date: "2026-12-26",
+          is_fallback_date: true,
+          is_manual_rate: false,
+          base_amount_ars: "100000.00",
+          charges: [
+            {
+              charge_rule_id: ivaId,
+              code: "IVA_DIGITAL",
+              name: "IVA Servicios Digitales",
+              percentage: "21.00",
+              calculation_base: "BASE_AMOUNT",
+              amount_ars: ivaEnabled ? "21000.00" : "0.00",
+              enabled: ivaEnabled,
+            },
+            {
+              charge_rule_id: iibbId,
+              code: "IIBB_DIGITAL",
+              name: "IIBB Servicios Digitales (AR-C)",
+              percentage: "2.00",
+              calculation_base: "BASE_AMOUNT",
+              amount_ars: iibbEnabled ? "2000.00" : "0.00",
+              enabled: iibbEnabled,
+            },
+          ],
+          charges_ars: `${taxes}.00`,
+          total_ars: `${100000 + taxes}.00`,
+          real_cashflow: {
+            capital_amount: "100.00",
+            capital_currency: "USD",
+            taxes_ars: `${taxes}.00`,
+          },
+        });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderExpenses();
+
+    await user.click(await screen.findByRole("button", { name: /nuevo gasto/i }));
+    await user.selectOptions(screen.getByLabelText("Moneda"), "USD");
+    await user.type(screen.getByLabelText("Concepto"), "Steam");
+    await user.type(screen.getByLabelText("Monto (USD)"), "100.00");
+    await user.click(screen.getByRole("button", { name: /vista previa/i }));
+
+    expect(await screen.findByText("USD 100,00")).toBeInTheDocument();
+    expect(screen.getByText("$ 23.000,00")).toBeInTheDocument();
+    expect(screen.getByText("Total $ 123.000,00")).toBeInTheDocument();
+    expect(screen.getByText("Última hábil")).toBeInTheDocument();
+
+    // Toggle off IVA Servicios Digitales -> backend preview recalculates to $ 2.000,00 / $ 102.000,00
+    await user.click(screen.getByLabelText(/IVA Servicios Digitales/i));
+
+    expect(await screen.findByText("Total $ 102.000,00")).toBeInTheDocument();
+    expect(previewBodies[1]?.enabled_charge_rule_ids).toEqual([iibbId]);
+  });
 });

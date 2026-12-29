@@ -65,6 +65,8 @@ class ExpensePreviewRequest(BaseModel):
     expense_origin: ExpenseOrigin | None = None
     usd_settlement: UsdSettlement | None = None
     expense_date: date
+    quote_kind: Literal["billete", "divisa"] | None = None
+    rate_side: Literal["buy", "sell"] | None = None
     manual_exchange_rate: Decimal | None = Field(default=None, gt=Decimal("0"))
     enabled_charge_rule_ids: list[UUID] | None = None
 
@@ -103,6 +105,8 @@ class ExpenseCreateRequest(BaseModel):
     expense_origin: ExpenseOrigin | None = None
     usd_settlement: UsdSettlement | None = None
     expense_date: date
+    quote_kind: Literal["billete", "divisa"] | None = None
+    rate_side: Literal["buy", "sell"] | None = None
     manual_exchange_rate: Decimal | None = Field(default=None, gt=Decimal("0"))
     enabled_charge_rule_ids: list[UUID] | None = None
     notes: str | None = None
@@ -119,6 +123,8 @@ class ExpenseUpdateRequest(BaseModel):
     expense_origin: ExpenseOrigin | None = None
     usd_settlement: UsdSettlement | None = None
     expense_date: date
+    quote_kind: Literal["billete", "divisa"] | None = None
+    rate_side: Literal["buy", "sell"] | None = None
     manual_exchange_rate: Decimal | None = Field(default=None, gt=Decimal("0"))
     enabled_charge_rule_ids: list[UUID] | None = None
     notes: str | None = None

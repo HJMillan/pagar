@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { LayoutDashboard, LogOut, ReceiptText, Settings } from "lucide-react";
+import { ArrowLeftRight, LayoutDashboard, LogOut, ReceiptText, Settings } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ function applyThemePreference(theme: "light" | "dark" | "system") {
 const NAV_ITEMS = [
   { to: ROUTES.dashboard, label: "Dashboard", icon: LayoutDashboard },
   { to: ROUTES.expenses, label: "Gastos", icon: ReceiptText },
+  { to: ROUTES.exchangeRates, label: "Cambio", icon: ArrowLeftRight },
   { to: ROUTES.settings, label: "Ajustes", icon: Settings },
 ] as const;
 
