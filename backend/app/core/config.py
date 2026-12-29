@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -46,6 +46,24 @@ class Settings(BaseSettings):
             if value.startswith("postgresql://"):
                 return value.replace("postgresql://", "postgresql+psycopg://", 1)
         return value
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        if self.env != "production":
+            return self
+
+        for field_name in ("jwt_secret", "csrf_secret", "cron_secret"):
+            value = getattr(self, field_name).strip()
+            if (
+                len(value) < 32
+                or value.startswith("dev-only-")
+                or value.startswith("change-me")
+            ):
+                raise ValueError(
+                    f"{field_name.upper()} debe tener al menos 32 caracteres "
+                    "y no usar valores por defecto en producción."
+                )
+        return self
 
 
 @lru_cache

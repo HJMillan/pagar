@@ -4,14 +4,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.errors import RequestIdMiddleware, register_exception_handlers
+from app.core.observability import APP_VERSION, init_sentry
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    init_sentry(settings)
 
     application = FastAPI(
         title="pag.ar API",
-        version="0.1.0",
+        version=APP_VERSION,
         description="API REST para gestión de gastos personales en ARS y USD.",
         openapi_url="/api/v1/openapi.json",
         docs_url="/api/v1/docs" if settings.env != "production" else None,

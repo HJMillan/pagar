@@ -1,0 +1,50 @@
+name: Weekly Database Backup
+
+on:
+  schedule:
+    # Sundays at 04:00 UTC (01:00 ART)
+    - cron: "0 4 * * 0"
+  workflow_dispatch:
+
+jobs:
+  backup-db:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.APP_DOMAIN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run pg_dump with postgres:16-alpine
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "DATABASE_URL secret is not configured"
+            exit 1
+          fi
+          mkdir -p "${{ github.workspace }}/backups"
+          DUMP_PATH=$(docker run --rm \
+            --env DATABASE_URL \
+            --env BACKUP_DIR=/work/backups \
+            -v "${{ github.workspace }}:/work" \
+            -w /work \
+            postgres:16-alpine \
+            sh scripts/backup_db.sh)
+          HOST_PATH="${DUMP_PATH#/work/}"
+          if [ -n "$BACKUP_ENCRYPTION_KEY" ]; then
+            openssl enc -aes-256-cbc -pbkdf2 -salt \
+              -in "$HOST_PATH" \
+              -out "${HOST_PATH}.enc" \
+              -pass env:BACKUP_ENCRYPTION_KEY
+            rm -f "$HOST_PATH"
+            HOST_PATH="${HOST_PATH}.enc"
+          fi
+          ls -lh "$HOST_PATH"
+
+      - name: Upload private backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pagar-db-backup-${{ github.run_id }}
+          path: backups/*
+          if-no-files-found: error
+          retention-days: 30

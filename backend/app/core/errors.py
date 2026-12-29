@@ -9,6 +9,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
+from app.core.observability import capture_exception
+
 
 class ErrorCode(StrEnum):
     # COMMON
@@ -151,12 +153,17 @@ def register_exception_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(Exception)
-    async def unhandled_exception_handler(request: Request, _exc: Exception) -> JSONResponse:
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        request_id = get_request_id(request)
+        capture_exception(
+            exc,
+            tags={"request_id": request_id, "path": request.url.path},
+        )
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content=build_error_payload(
                 code=ErrorCode.COMMON_INTERNAL_ERROR,
                 message="Ocurrió un error interno inesperado.",
-                request_id=get_request_id(request),
+                request_id=request_id,
             ),
         )

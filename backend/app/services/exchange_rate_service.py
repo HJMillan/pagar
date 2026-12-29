@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import utc_now
 from app.core.errors import AppError, ErrorCode
 from app.core.money import RATE_QUANT, format_decimal_str, round_rate, today_ar
+from app.core.observability import capture_exception
 from app.integrations.exchange_rate_provider import (
     ProveedorCotizacion,
     build_default_exchange_rate_provider,
@@ -142,7 +143,17 @@ class ExchangeRateService:
 
     async def sync_rates(self) -> SyncRatesResponse:
         provider = self._provider or build_default_exchange_rate_provider()
-        fetched_items = await provider.fetch_rates()
+        try:
+            fetched_items = await provider.fetch_rates()
+        except Exception as exc:
+            capture_exception(
+                exc,
+                tags={
+                    "job": "sync_rates",
+                    "error_code": str(getattr(exc, "code", "UNEXPECTED")),
+                },
+            )
+            raise
         now = utc_now()
         stored_items: list[ExchangeRate] = []
         for item in fetched_items:
