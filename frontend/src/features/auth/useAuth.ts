@@ -1,0 +1,102 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { apiClient, extractApiErrorMessage } from "@/services/api/client";
+import type { components } from "@/services/api/schema";
+
+export type User = components["schemas"]["UserResponse"];
+export type LoginPayload = components["schemas"]["LoginRequest"];
+export type RegisterPayload = components["schemas"]["RegisterRequest"];
+
+export const AUTH_QUERY_KEYS = {
+  me: ["auth", "me"] as const,
+  config: ["auth", "config"] as const,
+  settings: ["settings"] as const,
+  provinces: ["charge-rules", "provinces"] as const,
+};
+
+async function fetchCurrentUser(): Promise<User | null> {
+  const initial = await apiClient.GET("/api/v1/auth/me");
+  if (initial.data) {
+    return initial.data;
+  }
+
+  // Try one transparent cookie refresh when the short-lived access token expired.
+  if (initial.response.status === 401) {
+    const refreshed = await apiClient.POST("/api/v1/auth/refresh");
+    if (refreshed.data) {
+      return refreshed.data;
+    }
+  }
+
+  return null;
+}
+
+export function useAuthConfig() {
+  return useQuery({
+    queryKey: AUTH_QUERY_KEYS.config,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/auth/config");
+      if (error || !data) {
+        throw new Error("No se pudo obtener la configuración de acceso.");
+      }
+      return data;
+    },
+  });
+}
+
+export function useCurrentUser() {
+  return useQuery({
+    queryKey: AUTH_QUERY_KEYS.me,
+    queryFn: fetchCurrentUser,
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+export function useLoginMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: LoginPayload) => {
+      const { data, error } = await apiClient.POST("/api/v1/auth/login", { body: payload });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "No se pudo iniciar sesión."));
+      }
+      return data;
+    },
+    onSuccess: (user) => {
+      queryClient.setQueryData(AUTH_QUERY_KEYS.me, user);
+      void queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEYS.settings });
+    },
+  });
+}
+
+export function useRegisterMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: RegisterPayload) => {
+      const { data, error } = await apiClient.POST("/api/v1/auth/register", { body: payload });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "No se pudo crear la cuenta."));
+      }
+      return data;
+    },
+    onSuccess: (user) => {
+      queryClient.setQueryData(AUTH_QUERY_KEYS.me, user);
+      void queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEYS.settings });
+    },
+  });
+}
+
+export function useLogoutMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      await apiClient.POST("/api/v1/auth/logout");
+    },
+    onSettled: () => {
+      queryClient.setQueryData(AUTH_QUERY_KEYS.me, null);
+      queryClient.removeQueries({ queryKey: AUTH_QUERY_KEYS.settings });
+      queryClient.removeQueries({ queryKey: AUTH_QUERY_KEYS.provinces });
+    },
+  });
+}

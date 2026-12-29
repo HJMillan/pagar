@@ -1,0 +1,112 @@
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { LayoutDashboard, LogOut, Settings } from "lucide-react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+
+import { Button } from "@/components/ui/button";
+import { ROUTES } from "@/config/routes";
+import { AUTH_QUERY_KEYS, useCurrentUser, useLogoutMutation } from "@/features/auth/useAuth";
+import { cn } from "@/lib/utils";
+import { apiClient } from "@/services/api/client";
+
+function applyThemePreference(theme: "light" | "dark" | "system") {
+  const root = document.documentElement;
+  if (theme === "dark") {
+    root.classList.add("dark");
+    return;
+  }
+  if (theme === "light") {
+    root.classList.remove("dark");
+    return;
+  }
+  const prefersDark =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches;
+  root.classList.toggle("dark", prefersDark);
+}
+
+const NAV_ITEMS = [
+  { to: ROUTES.dashboard, label: "Dashboard", icon: LayoutDashboard },
+  { to: ROUTES.settings, label: "Ajustes", icon: Settings },
+] as const;
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const navigate = useNavigate();
+  const { data: user } = useCurrentUser();
+  const logoutMutation = useLogoutMutation();
+
+  const settingsQuery = useQuery({
+    queryKey: AUTH_QUERY_KEYS.settings,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/settings");
+      if (error || !data) {
+        throw new Error("No se pudieron cargar los ajustes.");
+      }
+      return data;
+    },
+    enabled: Boolean(user),
+  });
+
+  useEffect(() => {
+    if (settingsQuery.data?.theme) {
+      applyThemePreference(settingsQuery.data.theme);
+    }
+  }, [settingsQuery.data?.theme]);
+
+  const handleLogout = async () => {
+    await logoutMutation.mutateAsync();
+    navigate(ROUTES.login, { replace: true });
+  };
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="border-b border-border bg-card/80 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+          <div className="flex items-center gap-6">
+            <Link to={ROUTES.dashboard} className="text-lg font-semibold tracking-tight">
+              pag<span className="text-muted-foreground">.ar</span>
+            </Link>
+            <nav className="flex items-center gap-1" aria-label="Navegación principal">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={({ isActive }) =>
+                      cn(
+                        "inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                        isActive
+                          ? "bg-secondary text-secondary-foreground"
+                          : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                      )
+                    }
+                  >
+                    <Icon className="size-4" />
+                    {item.label}
+                  </NavLink>
+                );
+              })}
+            </nav>
+          </div>
+          <div className="flex items-center gap-3">
+            {user ? (
+              <span className="hidden text-sm text-muted-foreground sm:inline">{user.email}</span>
+            ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleLogout}
+              disabled={logoutMutation.isPending}
+            >
+              <LogOut data-icon="inline-start" />
+              Cerrar sesión
+            </Button>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-6 py-10">{children}</main>
+    </div>
+  );
+}

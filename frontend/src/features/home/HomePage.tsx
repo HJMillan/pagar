@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ROUTES } from "@/config/routes";
+import { useAuthConfig, useCurrentUser } from "@/features/auth/useAuth";
 import { apiClient } from "@/services/api/client";
 
 const HIGHLIGHTS = [
@@ -58,18 +59,11 @@ export function HomePage() {
     },
   });
 
-  const authConfigQuery = useQuery({
-    queryKey: ["auth", "config"],
-    queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/auth/config");
-      if (error || !data) {
-        throw new Error("No se pudo obtener la configuración de acceso.");
-      }
-      return data;
-    },
-  });
+  const authConfigQuery = useAuthConfig();
+  const currentUserQuery = useCurrentUser();
 
   const publicRegistrationEnabled = authConfigQuery.data?.public_registration_enabled === true;
+  const isAuthenticated = Boolean(currentUserQuery.data);
 
   return (
     <div className="dark min-h-screen bg-background text-foreground">
@@ -79,26 +73,37 @@ export function HomePage() {
             pag<span className="text-muted-foreground">.ar</span>
           </Link>
           <nav className="flex items-center gap-3">
-            {publicRegistrationEnabled ? (
-              <Link to={ROUTES.register}>
-                <Button variant="ghost" size="sm">
-                  Crear cuenta
+            {isAuthenticated ? (
+              <Link to={ROUTES.dashboard}>
+                <Button size="sm">
+                  Ir al Dashboard
+                  <ArrowRight data-icon="inline-end" />
                 </Button>
               </Link>
-            ) : null}
-            <Link to={ROUTES.login}>
-              <Button size="sm">
-                Iniciar sesión
-                <ArrowRight data-icon="inline-end" />
-              </Button>
-            </Link>
+            ) : (
+              <>
+                {publicRegistrationEnabled ? (
+                  <Link to={ROUTES.register}>
+                    <Button variant="ghost" size="sm">
+                      Crear cuenta
+                    </Button>
+                  </Link>
+                ) : null}
+                <Link to={ROUTES.login}>
+                  <Button size="sm">
+                    Iniciar sesión
+                    <ArrowRight data-icon="inline-end" />
+                  </Button>
+                </Link>
+              </>
+            )}
           </nav>
         </div>
       </header>
 
       <main className="mx-auto flex max-w-6xl flex-col gap-16 px-6 py-16 md:py-24">
         <section className="flex flex-col items-start gap-6">
-          <Badge variant="secondary">Etapa 1 · Infraestructura base conectada</Badge>
+          <Badge variant="secondary">Etapa 2 · Usuarios y autenticación seguros</Badge>
           <div className="flex max-w-3xl flex-col gap-4">
             <h1 className="text-4xl font-semibold tracking-tight md:text-6xl">
               Tus gastos en pesos y dólares, claros al centavo.
@@ -109,19 +114,30 @@ export function HomePage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Link to={ROUTES.login}>
-              <Button size="lg">
-                Iniciar sesión
-                <ArrowRight data-icon="inline-end" />
-              </Button>
-            </Link>
-            {publicRegistrationEnabled ? (
-              <Link to={ROUTES.register}>
-                <Button variant="outline" size="lg">
-                  Crear cuenta
+            {isAuthenticated ? (
+              <Link to={ROUTES.dashboard}>
+                <Button size="lg">
+                  Ir al Dashboard
+                  <ArrowRight data-icon="inline-end" />
                 </Button>
               </Link>
-            ) : null}
+            ) : (
+              <>
+                <Link to={ROUTES.login}>
+                  <Button size="lg">
+                    Iniciar sesión
+                    <ArrowRight data-icon="inline-end" />
+                  </Button>
+                </Link>
+                {publicRegistrationEnabled ? (
+                  <Link to={ROUTES.register}>
+                    <Button variant="outline" size="lg">
+                      Crear cuenta
+                    </Button>
+                  </Link>
+                ) : null}
+              </>
+            )}
           </div>
         </section>
 

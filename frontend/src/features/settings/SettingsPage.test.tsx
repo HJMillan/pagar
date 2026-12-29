@@ -1,0 +1,95 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it } from "vitest";
+
+import { SettingsPage } from "@/features/settings/SettingsPage";
+import { server } from "@/test/server";
+
+describe("SettingsPage", () => {
+  it("loads preferences and sends PATCH with X-CSRF-Token header", async () => {
+    document.cookie = "csrf_token=test-csrf-token-123; path=/";
+    let capturedCsrf: string | null = null;
+    let capturedBody: Record<string, unknown> | null = null;
+
+    server.use(
+      http.get("*/api/v1/settings", () =>
+        HttpResponse.json({
+          user_id: "00000000-0000-0000-0000-000000000001",
+          name: "Jesús",
+          email: "jesus@pag.ar",
+          default_currency: "ARS",
+          default_quote_kind: "billete",
+          default_rate_side: "sell",
+          province_code: "AR-C",
+          theme: "dark",
+          default_dashboard_view: "accrual",
+          updated_at: "2026-12-29T00:00:00Z",
+        }),
+      ),
+      http.get("*/api/v1/charge-rules/provinces", () =>
+        HttpResponse.json([
+          {
+            code: "AR-C",
+            name: "Ciudad Autónoma de Buenos Aires (CABA)",
+            default_iibb_percentage: "2.00",
+          },
+          {
+            code: "AR-S",
+            name: "Santa Fe",
+            default_iibb_percentage: "3.00",
+          },
+        ]),
+      ),
+      http.patch("*/api/v1/settings", async ({ request }) => {
+        capturedCsrf = request.headers.get("X-CSRF-Token");
+        capturedBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({
+          user_id: "00000000-0000-0000-0000-000000000001",
+          name: "Jesús",
+          email: "jesus@pag.ar",
+          default_currency: "USD",
+          default_quote_kind: "billete",
+          default_rate_side: "sell",
+          province_code: "AR-S",
+          theme: "dark",
+          default_dashboard_view: "cash",
+          updated_at: "2026-12-29T00:05:00Z",
+        });
+      }),
+    );
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const user = userEvent.setup();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const currencySelect = await screen.findByLabelText("Moneda por defecto");
+    await waitFor(() => {
+      expect(screen.getByLabelText("Nombre visible")).toHaveValue("Jesús");
+    });
+
+    await user.selectOptions(currencySelect, "USD");
+    await user.selectOptions(screen.getByLabelText("Provincia (referencia IIBB)"), "AR-S");
+    await user.selectOptions(screen.getByLabelText("Vista del dashboard"), "cash");
+    await user.click(screen.getByRole("button", { name: /guardar cambios/i }));
+
+    expect(await screen.findByText("Ajustes guardados correctamente.")).toBeInTheDocument();
+    expect(capturedCsrf).toBe("test-csrf-token-123");
+    expect(capturedBody).toMatchObject({
+      default_currency: "USD",
+      province_code: "AR-S",
+      default_dashboard_view: "cash",
+    });
+  });
+});

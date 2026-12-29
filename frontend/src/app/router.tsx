@@ -1,8 +1,12 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
+import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { ROUTES } from "@/config/routes";
-import { LoginPlaceholderPage } from "@/features/auth/LoginPlaceholderPage";
+import { LoginPage } from "@/features/auth/LoginPage";
+import { RegisterPage } from "@/features/auth/RegisterPage";
+import { DashboardPlaceholderPage } from "@/features/dashboard/DashboardPlaceholderPage";
+import { SettingsPage } from "@/features/settings/SettingsPage";
 
 const HomePage = lazy(() =>
   import("@/features/home/HomePage").then((mod) => ({ default: mod.HomePage })),
@@ -21,8 +25,24 @@ export function AppRouter() {
     <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path={ROUTES.home} element={<HomePage />} />
-        <Route path={ROUTES.login} element={<LoginPlaceholderPage mode="login" />} />
-        <Route path={ROUTES.register} element={<LoginPlaceholderPage mode="register" />} />
+        <Route path={ROUTES.login} element={<LoginPage />} />
+        <Route path={ROUTES.register} element={<RegisterPage />} />
+        <Route
+          path={ROUTES.dashboard}
+          element={
+            <ProtectedRoute>
+              <DashboardPlaceholderPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.settings}
+          element={
+            <ProtectedRoute>
+              <SettingsPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="*" element={<Navigate to={ROUTES.home} replace />} />
       </Routes>
     </Suspense>

@@ -23,8 +23,18 @@ function renderHome() {
   );
 }
 
+function mockUnauthenticated() {
+  server.use(
+    http.get("*/api/v1/auth/me", () => HttpResponse.json({ error: { code: "AUTH_UNAUTHORIZED" } }, { status: 401 })),
+    http.post("*/api/v1/auth/refresh", () =>
+      HttpResponse.json({ error: { code: "AUTH_UNAUTHORIZED" } }, { status: 401 }),
+    ),
+  );
+}
+
 describe("HomePage", () => {
   it("shows API and database connected badges and hides register when disabled", async () => {
+    mockUnauthenticated();
     server.use(
       http.get("*/api/v1/health", () =>
         HttpResponse.json({
@@ -56,6 +66,7 @@ describe("HomePage", () => {
   });
 
   it("shows register CTA when public registration is enabled", async () => {
+    mockUnauthenticated();
     server.use(
       http.get("*/api/v1/health", () =>
         HttpResponse.json({
@@ -85,7 +96,45 @@ describe("HomePage", () => {
     );
   });
 
+  it("shows Go to Dashboard CTA when user is already authenticated", async () => {
+    server.use(
+      http.get("*/api/v1/health", () =>
+        HttpResponse.json({
+          status: "ok",
+          service: "pag.ar-api",
+          version: "0.1.0",
+          environment: "test",
+        }),
+      ),
+      http.get("*/api/v1/health/database", () =>
+        HttpResponse.json({
+          status: "ok",
+          database: "connected",
+        }),
+      ),
+      http.get("*/api/v1/auth/config", () =>
+        HttpResponse.json({ public_registration_enabled: false }),
+      ),
+      http.get("*/api/v1/auth/me", () =>
+        HttpResponse.json({
+          id: "00000000-0000-0000-0000-000000000001",
+          name: "Jesús",
+          email: "jesus@pag.ar",
+          role: "admin",
+          created_at: "2026-12-29T00:00:00Z",
+        }),
+      ),
+    );
+
+    renderHome();
+
+    expect(
+      (await screen.findAllByRole("button", { name: /ir al dashboard/i })).length,
+    ).toBeGreaterThan(0);
+  });
+
   it("shows disconnected badges when API calls fail", async () => {
+    mockUnauthenticated();
     server.use(
       http.get("*/api/v1/health", () => HttpResponse.json({ error: "down" }, { status: 500 })),
       http.get("*/api/v1/health/database", () =>

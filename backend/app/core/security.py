@@ -1,0 +1,149 @@
+import hashlib
+import secrets
+from datetime import timedelta
+from typing import Any, Literal
+from uuid import UUID, uuid4
+
+import jwt
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
+from fastapi import Response
+
+from app.core.clock import utc_now
+from app.core.config import Settings
+
+ACCESS_COOKIE_NAME = "access_token"
+REFRESH_COOKIE_NAME = "refresh_token"
+CSRF_COOKIE_NAME = "csrf_token"
+CSRF_HEADER_NAME = "X-CSRF-Token"
+
+JWT_ALGORITHM = "HS256"
+
+_password_hasher = PasswordHasher()
+
+
+def hash_password(password: str) -> str:
+    return _password_hasher.hash(password)
+
+
+def verify_password(password: str, password_hash: str) -> bool:
+    try:
+        return _password_hasher.verify(password_hash, password)
+    except VerifyMismatchError:
+        return False
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def generate_csrf_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def verify_csrf_token(cookie_token: str | None, header_token: str | None) -> bool:
+    if not cookie_token or not header_token:
+        return False
+    return secrets.compare_digest(cookie_token, header_token)
+
+
+def _create_jwt(
+    *,
+    subject: UUID,
+    token_type: Literal["access", "refresh"],
+    expires_delta: timedelta,
+    secret: str,
+    role: str | None = None,
+) -> tuple[str, dict[str, Any]]:
+    now = utc_now()
+    expires_at = now + expires_delta
+    payload: dict[str, Any] = {
+        "sub": str(subject),
+        "type": token_type,
+        "jti": uuid4().hex,
+        "iat": int(now.timestamp()),
+        "exp": int(expires_at.timestamp()),
+    }
+    if role is not None:
+        payload["role"] = role
+    encoded = jwt.encode(payload, secret, algorithm=JWT_ALGORITHM)
+    return encoded, {"expires_at": expires_at, "jti": payload["jti"]}
+
+
+def create_access_token(user_id: UUID, role: str, settings: Settings) -> str:
+    token, _ = _create_jwt(
+        subject=user_id,
+        token_type="access",
+        expires_delta=timedelta(minutes=settings.access_token_expire_minutes),
+        secret=settings.jwt_secret,
+        role=role,
+    )
+    return token
+
+
+def create_refresh_token(user_id: UUID, settings: Settings) -> tuple[str, Any]:
+    return _create_jwt(
+        subject=user_id,
+        token_type="refresh",
+        expires_delta=timedelta(days=settings.refresh_token_expire_days),
+        secret=settings.jwt_secret,
+    )
+
+
+def decode_token(token: str, settings: Settings) -> dict[str, Any]:
+    return jwt.decode(
+        token,
+        settings.jwt_secret,
+        algorithms=[JWT_ALGORITHM],
+        options={"verify_iat": False},
+    )
+
+
+def set_auth_cookies(
+    response: Response,
+    *,
+    access_token: str,
+    refresh_token: str,
+    csrf_token: str,
+    settings: Settings,
+) -> None:
+    is_secure = settings.env == "production"
+    refresh_max_age = settings.refresh_token_expire_days * 24 * 60 * 60
+    access_max_age = settings.access_token_expire_minutes * 60
+
+    response.set_cookie(
+        key=ACCESS_COOKIE_NAME,
+        value=access_token,
+        max_age=access_max_age,
+        httponly=True,
+        samesite="lax",
+        secure=is_secure,
+        path="/",
+    )
+    response.set_cookie(
+        key=REFRESH_COOKIE_NAME,
+        value=refresh_token,
+        max_age=refresh_max_age,
+        httponly=True,
+        samesite="lax",
+        secure=is_secure,
+        path="/api/v1/auth",
+    )
+    response.set_cookie(
+        key=CSRF_COOKIE_NAME,
+        value=csrf_token,
+        max_age=refresh_max_age,
+        httponly=False,
+        samesite="lax",
+        secure=is_secure,
+        path="/",
+    )
+
+
+def clear_auth_cookies(response: Response, settings: Settings) -> None:
+    is_secure = settings.env == "production"
+    response.delete_cookie(key=ACCESS_COOKIE_NAME, path="/", secure=is_secure, samesite="lax")
+    response.delete_cookie(
+        key=REFRESH_COOKIE_NAME, path="/api/v1/auth", secure=is_secure, samesite="lax"
+    )
+    response.delete_cookie(key=CSRF_COOKIE_NAME, path="/", secure=is_secure, samesite="lax")
