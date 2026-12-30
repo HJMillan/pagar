@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Plus, ReceiptText, Target, Wallet } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowDownRight,
+  ArrowUpRight,
+  CalendarClock,
+  Plus,
+  ReceiptText,
+  Target,
+  Wallet,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   Bar,
@@ -27,6 +36,8 @@ import { Input } from "@/components/ui/input";
 import { ROUTES } from "@/config/routes";
 import {
   BUDGET_STATUS_LABELS,
+  DUE_SOURCE_LABELS,
+  DUE_STATUS_LABELS,
   EXPENSE_STATUS_LABELS,
   getColorBadgeClass,
   getColorDotClass,
@@ -299,6 +310,66 @@ export function DashboardPage() {
                     <span className="font-mono text-xs text-muted-foreground">
                       {formatArs(alertItem.spent_ars)} / {formatArs(alertItem.limit_ars)}
                     </span>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {summary.upcoming_due_dates && summary.upcoming_due_dates.length > 0 ? (
+            <Card>
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
+                <div className="flex items-center gap-2">
+                  <CalendarClock className="size-4 text-warning" />
+                  <div>
+                    <CardTitle className="text-base">Próximos vencimientos</CardTitle>
+                    <CardDescription>
+                      {summary.due_alerts_count === 1
+                        ? "1 vencimiento vencido o próximo a vencer."
+                        : `${summary.due_alerts_count} vencimientos vencidos o próximos a vencer.`}
+                    </CardDescription>
+                  </div>
+                </div>
+                <Link to={ROUTES.dueDates}>
+                  <Button variant="ghost" size="sm">
+                    <CalendarClock data-icon="inline-start" />
+                    Ver vencimientos
+                  </Button>
+                </Link>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2">
+                {summary.upcoming_due_dates.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 px-3 py-2 text-sm"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{item.title}</span>
+                      <Badge variant="outline">
+                        {DUE_SOURCE_LABELS[item.source_type] ?? item.source_type}
+                      </Badge>
+                      <Badge
+                        variant={
+                          item.due_status === "overdue"
+                            ? "destructive"
+                            : item.due_status === "due_today" || item.due_status === "due_soon"
+                              ? "secondary"
+                              : "outline"
+                        }
+                      >
+                        {DUE_STATUS_LABELS[item.due_status] ?? item.due_status}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground">
+                      <span>{formatDateAr(item.due_date)}</span>
+                      {item.amount && item.currency ? (
+                        <span className="text-foreground">
+                          {item.currency === "USD"
+                            ? formatUsd(item.amount)
+                            : formatArs(item.amount)}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                 ))}
               </CardContent>

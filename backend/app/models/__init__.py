@@ -7,6 +7,8 @@ from app.models.exchange_rate import ExchangeRate
 from app.models.expense import Expense, ExpenseCharge, ExpenseTag
 from app.models.expense_template import ExpenseTemplate
 from app.models.income import Income
+from app.models.recurring_expense import RecurringExpense
+from app.models.reminder import Reminder
 from app.models.tag import Tag
 from app.models.user import User, UserSettings
 
@@ -24,7 +26,9 @@ __all__ = [
     "Income",
     "InstallmentPlan",
     "LoginAttempt",
+    "RecurringExpense",
     "RefreshToken",
+    "Reminder",
     "Tag",
     "User",
     "UserSettings",

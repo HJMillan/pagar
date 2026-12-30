@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   BarChart3,
+  CalendarClock,
   CreditCard,
   LayoutDashboard,
   LogOut,
@@ -18,6 +19,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ROUTES } from "@/config/routes";
 import { AUTH_QUERY_KEYS, useCurrentUser, useLogoutMutation } from "@/features/auth/useAuth";
+import { useDueAlerts } from "@/features/due-dates/useDueDates";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/services/api/client";
 import {
@@ -32,6 +34,7 @@ const NAV_ITEMS = [
   { to: ROUTES.expenses, label: "Gastos", icon: ReceiptText },
   { to: ROUTES.incomes, label: "Ingresos", icon: Wallet },
   { to: ROUTES.budgets, label: "Presupuestos", icon: Target },
+  { to: ROUTES.dueDates, label: "Vencimientos", icon: CalendarClock },
   { to: ROUTES.cards, label: "Tarjetas", icon: CreditCard },
   { to: ROUTES.exchangeRates, label: "Cambio", icon: ArrowLeftRight },
   { to: ROUTES.statistics, label: "Estadísticas", icon: BarChart3 },
@@ -42,6 +45,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: user } = useCurrentUser();
+  const dueAlertsQuery = useDueAlerts(Boolean(user));
+  const dueAlertCount = dueAlertsQuery.data?.alert_count ?? 0;
+  const dueOverdueCount = dueAlertsQuery.data?.overdue_count ?? 0;
   const logoutMutation = useLogoutMutation();
   const [isDark, setIsDark] = useState<boolean>(() =>
     typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : true,
@@ -123,6 +129,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   >
                     <Icon className="size-4" />
                     {item.label}
+                    {item.to === ROUTES.dueDates && dueAlertCount > 0 ? (
+                      <span
+                        aria-label={`${dueAlertCount} vencimientos en alerta`}
+                        className={cn(
+                          "ml-0.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
+                          dueOverdueCount > 0
+                            ? "bg-destructive text-destructive-foreground"
+                            : "bg-warning text-warning-foreground",
+                        )}
+                      >
+                        {dueAlertCount}
+                      </span>
+                    ) : null}
                   </NavLink>
                 );
               })}

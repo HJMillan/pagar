@@ -142,6 +142,7 @@ class ExpenseResponse(BaseModel):
     statement_id: UUID | None
     installment_plan_id: UUID | None
     installment_number: int | None
+    recurring_expense_id: UUID | None = None
     expense_origin: ExpenseOrigin | None
     usd_settlement: UsdSettlement | None
     expense_date: date

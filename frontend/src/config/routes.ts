@@ -7,6 +7,7 @@ export const ROUTES = {
   cards: "/cards",
   budgets: "/budgets",
   incomes: "/incomes",
+  dueDates: "/due-dates",
   exchangeRates: "/exchange-rates",
   statistics: "/statistics",
   settings: "/settings",

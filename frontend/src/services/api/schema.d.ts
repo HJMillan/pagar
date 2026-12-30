@@ -685,6 +685,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recurring-expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Recurring Expenses */
+        get: operations["listRecurringExpenses"];
+        put?: never;
+        /** Create Recurring Expense */
+        post: operations["createRecurringExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recurring-expenses/{recurring_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Recurring Expense */
+        put: operations["updateRecurringExpense"];
+        post?: never;
+        /** Delete Recurring Expense */
+        delete: operations["deleteRecurringExpense"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recurring-expenses/{recurring_id}/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Recurring Expense */
+        post: operations["generateRecurringExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recurring-expenses/{recurring_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip Recurring Expense Cycle */
+        post: operations["skipRecurringExpenseCycle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Reminders */
+        get: operations["listReminders"];
+        put?: never;
+        /** Create Reminder */
+        post: operations["createReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/{reminder_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Reminder */
+        put: operations["updateReminder"];
+        post?: never;
+        /** Delete Reminder */
+        delete: operations["deleteReminder"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/{reminder_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Reminder */
+        post: operations["completeReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/{reminder_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen Reminder */
+        post: operations["reopenReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/due-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Due Dates Calendar */
+        get: operations["getDueDatesCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/due-dates/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Due Dates Alerts */
+        get: operations["getDueDatesAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/charge-rules/provinces": {
         parameters: {
             query?: never;
@@ -818,6 +992,23 @@ export interface paths {
         put?: never;
         /** Sync Exchange Rates */
         post: operations["syncExchangeRates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/internal/process-recurring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Process Recurring Expenses */
+        post: operations["processRecurringExpenses"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1353,6 +1544,13 @@ export interface components {
             balance?: components["schemas"]["MonthlyBalanceSummary"] | null;
             /** Budget Alerts */
             budget_alerts?: components["schemas"]["BudgetStatusResponse"][];
+            /** Upcoming Due Dates */
+            upcoming_due_dates?: components["schemas"]["DueCalendarItem"][];
+            /**
+             * Due Alerts Count
+             * @default 0
+             */
+            due_alerts_count: number;
         };
         /** DashboardTotals */
         DashboardTotals: {
@@ -1381,6 +1579,84 @@ export interface components {
              * @constant
              */
             database: "connected";
+        };
+        /** DueAlertsSummaryResponse */
+        DueAlertsSummaryResponse: {
+            /** Alert Count */
+            alert_count: number;
+            /** Overdue Count */
+            overdue_count: number;
+            /** Due Today Count */
+            due_today_count: number;
+            /** Due Soon Count */
+            due_soon_count: number;
+            /** Items */
+            items: components["schemas"]["DueCalendarItem"][];
+        };
+        /** DueCalendarItem */
+        DueCalendarItem: {
+            /** Id */
+            id: string;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "recurring_expense" | "subscription" | "card_closing" | "card_due" | "reminder";
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Amount */
+            amount: string | null;
+            /** Currency */
+            currency: ("ARS" | "USD") | null;
+            /**
+             * Due Status
+             * @enum {string}
+             */
+            due_status: "completed" | "overdue" | "due_today" | "due_soon" | "upcoming";
+            /** Days Until Due */
+            days_until_due: number;
+            /** Remind Days Before */
+            remind_days_before: number;
+            /** Auto Create */
+            auto_create: boolean;
+            /** Can Action */
+            can_action: boolean;
+            category: components["schemas"]["ExpenseCategorySummary"] | null;
+            /** Card Id */
+            card_id: string | null;
+            /** Card Name */
+            card_name: string | null;
+            /** Notes */
+            notes: string | null;
+        };
+        /** DueCalendarResponse */
+        DueCalendarResponse: {
+            /** Year */
+            year: number;
+            /** Month */
+            month: number;
+            /** Overdue Count */
+            overdue_count: number;
+            /** Due Today Count */
+            due_today_count: number;
+            /** Due Soon Count */
+            due_soon_count: number;
+            /** Alert Count */
+            alert_count: number;
+            /** Total Count */
+            total_count: number;
+            /** Items */
+            items: components["schemas"]["DueCalendarItem"][];
         };
         /** ExchangeRateResponse */
         ExchangeRateResponse: {
@@ -1608,6 +1884,8 @@ export interface components {
             installment_plan_id: string | null;
             /** Installment Number */
             installment_number: number | null;
+            /** Recurring Expense Id */
+            recurring_expense_id?: string | null;
             /** Expense Origin */
             expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
             /** Usd Settlement */
@@ -2407,6 +2685,36 @@ export interface components {
             /** Delta Percentage */
             delta_percentage: string | null;
         };
+        /** ProcessRecurringErrorItem */
+        ProcessRecurringErrorItem: {
+            /**
+             * Recurring Id
+             * Format: uuid
+             */
+            recurring_id: string;
+            /** Concept */
+            concept: string;
+            /** Error Code */
+            error_code: string;
+            /** Message */
+            message: string;
+        };
+        /** ProcessRecurringResponse */
+        ProcessRecurringResponse: {
+            /**
+             * Processed Date
+             * Format: date
+             */
+            processed_date: string;
+            /** Created Count */
+            created_count: number;
+            /** Skipped Count */
+            skipped_count: number;
+            /** Failed Count */
+            failed_count: number;
+            /** Errors */
+            errors?: components["schemas"]["ProcessRecurringErrorItem"][];
+        };
         /** ProvinceReferenceResponse */
         ProvinceReferenceResponse: {
             /** Code */
@@ -2428,6 +2736,241 @@ export interface components {
             /** Taxes Ars */
             taxes_ars: string;
         };
+        /** RecurringExpenseCreateRequest */
+        RecurringExpenseCreateRequest: {
+            /** Concept */
+            concept: string;
+            /**
+             * Kind
+             * @default recurring
+             * @enum {string}
+             */
+            kind: "recurring" | "subscription";
+            /** Amount */
+            amount: number | string;
+            /**
+             * Currency
+             * @default ARS
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /**
+             * Payment Method
+             * @enum {string}
+             */
+            payment_method: "cash" | "debit" | "transfer_wallet" | "credit_card";
+            /** Category Id */
+            category_id?: string | null;
+            /** Card Id */
+            card_id?: string | null;
+            /** Expense Origin */
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            /** Usd Settlement */
+            usd_settlement?: ("own_usd" | "ars_card") | null;
+            /**
+             * Frequency
+             * @default monthly
+             * @enum {string}
+             */
+            frequency: "weekly" | "biweekly" | "monthly" | "quarterly" | "semiannual" | "annual";
+            /** Day Of Month */
+            day_of_month?: number | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Next Due Date */
+            next_due_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Auto Create
+             * @default false
+             */
+            auto_create: boolean;
+            /**
+             * Remind Days Before
+             * @default 3
+             */
+            remind_days_before: number;
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** RecurringExpenseResponse */
+        RecurringExpenseResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Concept */
+            concept: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "recurring" | "subscription";
+            /** Amount */
+            amount: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /**
+             * Payment Method
+             * @enum {string}
+             */
+            payment_method: "cash" | "debit" | "transfer_wallet" | "credit_card";
+            /** Category Id */
+            category_id: string | null;
+            category: components["schemas"]["ExpenseCategorySummary"] | null;
+            /** Card Id */
+            card_id: string | null;
+            /** Card Name */
+            card_name: string | null;
+            /** Expense Origin */
+            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            /** Usd Settlement */
+            usd_settlement: ("own_usd" | "ars_card") | null;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "weekly" | "biweekly" | "monthly" | "quarterly" | "semiannual" | "annual";
+            /** Day Of Month */
+            day_of_month: number | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Next Due Date
+             * Format: date
+             */
+            next_due_date: string;
+            /** End Date */
+            end_date: string | null;
+            /** Auto Create */
+            auto_create: boolean;
+            /** Remind Days Before */
+            remind_days_before: number;
+            /** Active */
+            active: boolean;
+            /** Last Generated Date */
+            last_generated_date: string | null;
+            /**
+             * Due Status
+             * @enum {string}
+             */
+            due_status: "completed" | "overdue" | "due_today" | "due_soon" | "upcoming";
+            /** Days Until Due */
+            days_until_due: number;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** RecurringExpenseUpdateRequest */
+        RecurringExpenseUpdateRequest: {
+            /** Concept */
+            concept: string;
+            /**
+             * Kind
+             * @default recurring
+             * @enum {string}
+             */
+            kind: "recurring" | "subscription";
+            /** Amount */
+            amount: number | string;
+            /**
+             * Currency
+             * @default ARS
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /**
+             * Payment Method
+             * @enum {string}
+             */
+            payment_method: "cash" | "debit" | "transfer_wallet" | "credit_card";
+            /** Category Id */
+            category_id?: string | null;
+            /** Card Id */
+            card_id?: string | null;
+            /** Expense Origin */
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            /** Usd Settlement */
+            usd_settlement?: ("own_usd" | "ars_card") | null;
+            /**
+             * Frequency
+             * @default monthly
+             * @enum {string}
+             */
+            frequency: "weekly" | "biweekly" | "monthly" | "quarterly" | "semiannual" | "annual";
+            /** Day Of Month */
+            day_of_month?: number | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Next Due Date
+             * Format: date
+             */
+            next_due_date: string;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Auto Create
+             * @default false
+             */
+            auto_create: boolean;
+            /**
+             * Remind Days Before
+             * @default 3
+             */
+            remind_days_before: number;
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** RecurringGenerateRequest */
+        RecurringGenerateRequest: {
+            /** Amount */
+            amount?: number | string | null;
+            /** Expense Date */
+            expense_date?: string | null;
+            /** Manual Exchange Rate */
+            manual_exchange_rate?: number | string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** RecurringGenerateResponse */
+        RecurringGenerateResponse: {
+            expense: components["schemas"]["ExpenseResponse"];
+            recurring: components["schemas"]["RecurringExpenseResponse"];
+        };
         /** RegisterRequest */
         RegisterRequest: {
             /** Name */
@@ -2444,6 +2987,115 @@ export interface components {
              * @default AR-C
              */
             province_code: string;
+        };
+        /** ReminderCreateRequest */
+        ReminderCreateRequest: {
+            /** Title */
+            title: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Amount */
+            amount?: number | string | null;
+            /**
+             * Currency
+             * @default ARS
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /** Category Id */
+            category_id?: string | null;
+            /**
+             * Remind Days Before
+             * @default 3
+             */
+            remind_days_before: number;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** ReminderResponse */
+        ReminderResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Amount */
+            amount: string | null;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /** Category Id */
+            category_id: string | null;
+            category: components["schemas"]["ExpenseCategorySummary"] | null;
+            /** Remind Days Before */
+            remind_days_before: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "completed" | "dismissed";
+            /**
+             * Due Status
+             * @enum {string}
+             */
+            due_status: "completed" | "overdue" | "due_today" | "due_soon" | "upcoming";
+            /** Days Until Due */
+            days_until_due: number;
+            /** Completed At */
+            completed_at: string | null;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ReminderUpdateRequest */
+        ReminderUpdateRequest: {
+            /** Title */
+            title: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Amount */
+            amount?: number | string | null;
+            /**
+             * Currency
+             * @default ARS
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /** Category Id */
+            category_id?: string | null;
+            /**
+             * Remind Days Before
+             * @default 3
+             */
+            remind_days_before: number;
+            /** Status */
+            status?: ("pending" | "completed" | "dismissed") | null;
+            /** Notes */
+            notes?: string | null;
         };
         /** StatisticsResponse */
         StatisticsResponse: {
@@ -4333,6 +4985,458 @@ export interface operations {
             };
         };
     };
+    listRecurringExpenses: {
+        parameters: {
+            query?: {
+                active?: boolean | null;
+                kind?: ("recurring" | "subscription") | null;
+                currency?: ("ARS" | "USD") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringExpenseResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createRecurringExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringExpenseCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateRecurringExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recurring_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringExpenseUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteRecurringExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recurring_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generateRecurringExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recurring_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RecurringGenerateRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringGenerateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skipRecurringExpenseCycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recurring_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listReminders: {
+        parameters: {
+            query?: {
+                status?: ("pending" | "completed" | "dismissed") | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reminder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reminder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    completeReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reminder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopenReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reminder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getDueDatesCalendar: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+                include_completed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueCalendarResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getDueDatesAlerts: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueAlertsSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listProvinces: {
         parameters: {
             query?: never;
@@ -4662,6 +5766,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyncRatesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    processRecurringExpenses: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-cron-secret"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessRecurringResponse"];
                 };
             };
             /** @description Validation Error */

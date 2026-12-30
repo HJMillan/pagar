@@ -8,6 +8,7 @@ import { RegisterPage } from "@/features/auth/RegisterPage";
 import { BudgetsPage } from "@/features/budgets/BudgetsPage";
 import { CardsPage } from "@/features/cards/CardsPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import { DueDatesPage } from "@/features/due-dates/DueDatesPage";
 import { ExchangeRatesPage } from "@/features/exchange-rates/ExchangeRatesPage";
 import { ExpensesPage } from "@/features/expenses/ExpensesPage";
 import { IncomesPage } from "@/features/incomes/IncomesPage";
@@ -70,6 +71,14 @@ export function AppRouter() {
           element={
             <ProtectedRoute>
               <IncomesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.dueDates}
+          element={
+            <ProtectedRoute>
+              <DueDatesPage />
             </ProtectedRoute>
           }
         />

@@ -159,4 +159,60 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Alertas de presupuesto")).toBeInTheDocument();
     expect(screen.getByText("Excedido (105.00%)")).toBeInTheDocument();
   });
+
+  it("renders upcoming due dates card when alerts exist", async () => {
+    server.use(
+      http.get("*/api/v1/dashboard/summary", () =>
+        HttpResponse.json({
+          period: { year: 2026, month: 12, view_mode: "accrual" },
+          totals: {
+            total_equivalent_ars: "0.00",
+            ars_only_expenses_ars: "0.00",
+            usd_capital_usd: "0.00",
+            usd_taxes_ars: "0.00",
+            usd_equivalent_ars: "0.00",
+            expense_count: 0,
+          },
+          previous_period_comparison: {
+            previous_total_equivalent_ars: "0.00",
+            delta_ars: "0.00",
+            delta_percentage: null,
+          },
+          by_category: [],
+          daily_evolution: [],
+          monthly_evolution: [],
+          recent_expenses: [],
+          upcoming_due_dates: [
+            {
+              id: "subscription:s1:2026-12-30",
+              source_type: "subscription",
+              entity_id: "s1",
+              title: "Netflix",
+              due_date: "2026-12-30",
+              amount: "15.00",
+              currency: "USD",
+              due_status: "due_today",
+              days_until_due: 0,
+              remind_days_before: 3,
+              auto_create: false,
+              can_action: true,
+              category: null,
+              card_id: null,
+              card_name: null,
+              notes: null,
+            },
+          ],
+          due_alerts_count: 1,
+        }),
+      ),
+    );
+
+    renderDashboard();
+
+    expect(await screen.findByText("Próximos vencimientos")).toBeInTheDocument();
+    expect(screen.getByText("Netflix")).toBeInTheDocument();
+    expect(screen.getByText("Vence hoy")).toBeInTheDocument();
+    expect(screen.getByText("USD 15,00")).toBeInTheDocument();
+    expect(screen.getByText("30/12/2026")).toBeInTheDocument();
+  });
 });

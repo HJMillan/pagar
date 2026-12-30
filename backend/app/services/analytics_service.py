@@ -36,6 +36,7 @@ from app.schemas.budget import BudgetStatusResponse
 from app.services.budget_income_calculator import calculate_monthly_balance
 from app.services.budget_service import _to_budget_status_response
 from app.services.card_calculator import add_months
+from app.services.due_calendar_service import DueCalendarService
 from app.services.expense_service import _to_expense_response
 
 
@@ -324,6 +325,10 @@ class AnalyticsService:
                 budget_alerts.append(evaluated)
         budget_alerts.sort(key=lambda item: Decimal(item.spent_pct), reverse=True)
 
+        due_alerts = await DueCalendarService(self._db).get_alerts_summary(
+            user_id=user_id, limit=5
+        )
+
         return DashboardSummaryResponse(
             period=DashboardPeriod(
                 year=target_year, month=target_month, view_mode=effective_mode
@@ -336,6 +341,8 @@ class AnalyticsService:
             recent_expenses=recent,
             balance=balance_summary,
             budget_alerts=budget_alerts,
+            upcoming_due_dates=due_alerts.items,
+            due_alerts_count=due_alerts.alert_count,
         )
 
     async def get_statistics(

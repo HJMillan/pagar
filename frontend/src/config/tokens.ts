@@ -103,3 +103,39 @@ export const BUDGET_STATUS_LABELS: Record<string, string> = {
   warning: "Alerta",
   exceeded: "Excedido",
 };
+
+export const RECURRING_KIND_LABELS: Record<string, string> = {
+  recurring: "Recurrente",
+  subscription: "Suscripción",
+};
+
+export const RECURRING_FREQUENCY_LABELS: Record<string, string> = {
+  weekly: "Semanal",
+  biweekly: "Quincenal",
+  monthly: "Mensual",
+  quarterly: "Trimestral",
+  semiannual: "Semestral",
+  annual: "Anual",
+};
+
+export const DUE_STATUS_LABELS: Record<string, string> = {
+  overdue: "Vencido",
+  due_today: "Vence hoy",
+  due_soon: "Próximo",
+  upcoming: "En término",
+  completed: "Completado",
+};
+
+export const DUE_SOURCE_LABELS: Record<string, string> = {
+  recurring_expense: "Recurrente",
+  subscription: "Suscripción",
+  card_closing: "Cierre tarjeta",
+  card_due: "Vto. tarjeta",
+  reminder: "Recordatorio",
+};
+
+export const REMINDER_STATUS_LABELS: Record<string, string> = {
+  pending: "Pendiente",
+  completed: "Completado",
+  dismissed: "Descartado",
+};

@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.schemas.budget import BudgetStatusResponse
 from app.schemas.expense import ExpenseOrigin, ExpenseResponse
+from app.schemas.recurring import DueCalendarItem
 
 ViewMode = Literal["accrual", "cash"]
 
@@ -73,6 +74,8 @@ class DashboardSummaryResponse(BaseModel):
     recent_expenses: list[ExpenseResponse]
     balance: MonthlyBalanceSummary | None = None
     budget_alerts: list[BudgetStatusResponse] = Field(default_factory=list)
+    upcoming_due_dates: list[DueCalendarItem] = Field(default_factory=list)
+    due_alerts_count: int = 0
 
 
 class OriginBreakdownItem(BaseModel):

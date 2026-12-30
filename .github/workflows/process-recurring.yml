@@ -1,0 +1,25 @@
+name: Process Auto Recurring Expenses
+
+on:
+  schedule:
+    # Daily at 12:00 UTC (09:00 ART)
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+jobs:
+  process-recurring:
+    runs-on: ubuntu-latest
+    if: ${{ vars.APP_DOMAIN != '' }}
+    steps:
+      - name: Trigger internal process-recurring endpoint
+        env:
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET secret is not configured"
+            exit 1
+          fi
+          curl --fail-with-body --show-error --silent \
+            -X POST "https://${APP_DOMAIN}/api/v1/internal/process-recurring" \
+            -H "X-Cron-Secret: ${CRON_SECRET}"

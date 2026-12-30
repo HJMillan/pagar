@@ -118,6 +118,13 @@ class Expense(Base):
             "installment_plan_id",
             "installment_number",
         ),
+        Index(
+            "uq_expenses_recurring_due_date_active",
+            "recurring_expense_id",
+            "recurring_due_date",
+            unique=True,
+            postgresql_where=text("recurring_expense_id IS NOT NULL AND deleted_at IS NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
@@ -141,6 +148,12 @@ class Expense(Base):
         nullable=True,
     )
     installment_number: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    recurring_expense_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("recurring_expenses.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    recurring_due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     concept: Mapped[str] = mapped_column(String(160), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)

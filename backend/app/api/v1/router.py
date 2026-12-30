@@ -8,6 +8,7 @@ from app.api.v1.routes import (
     categories,
     charge_rules,
     dashboard,
+    due_dates,
     exchange_rates,
     expense_templates,
     expenses,
@@ -15,6 +16,8 @@ from app.api.v1.routes import (
     incomes,
     installment_plans,
     internal,
+    recurring_expenses,
+    reminders,
     settings,
     statistics,
     tags,
@@ -33,6 +36,9 @@ api_router.include_router(expenses.router)
 api_router.include_router(expense_templates.router)
 api_router.include_router(budgets.router)
 api_router.include_router(incomes.router)
+api_router.include_router(recurring_expenses.router)
+api_router.include_router(reminders.router)
+api_router.include_router(due_dates.router)
 api_router.include_router(charge_rules.router)
 api_router.include_router(exchange_rates.router)
 api_router.include_router(dashboard.router)

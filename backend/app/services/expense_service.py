@@ -114,6 +114,7 @@ def _to_expense_response(expense: Expense) -> ExpenseResponse:
         statement_id=expense.statement_id,
         installment_plan_id=expense.installment_plan_id,
         installment_number=expense.installment_number,
+        recurring_expense_id=expense.recurring_expense_id,
         expense_origin=expense.expense_origin,  # type: ignore[arg-type]
         usd_settlement=expense.usd_settlement,  # type: ignore[arg-type]
         expense_date=expense.expense_date,
@@ -404,7 +405,13 @@ class ExpenseService:
         return entities
 
     async def create_expense(
-        self, user_id: UUID, payload: ExpenseCreateRequest
+        self,
+        user_id: UUID,
+        payload: ExpenseCreateRequest,
+        *,
+        recurring_expense_id: UUID | None = None,
+        recurring_due_date: date | None = None,
+        commit: bool = True,
     ) -> ExpenseResponse:
         _validate_currency_fields(
             currency=payload.currency,
@@ -454,6 +461,8 @@ class ExpenseService:
             category_id=payload.category_id,
             card_id=resolved_card_id,
             statement_id=resolved_statement_id,
+            recurring_expense_id=recurring_expense_id,
+            recurring_due_date=recurring_due_date,
             concept=payload.concept.strip(),
             amount=round_money(payload.amount),
             currency=payload.currency,
@@ -477,7 +486,10 @@ class ExpenseService:
         await self._expenses.replace_tags(expense.id, tag_ids)
         charges = self._build_charge_entities(expense.id, preview, selected_rules)
         await self._expenses.replace_charges(expense.id, charges)
-        await self._db.commit()
+        if commit:
+            await self._db.commit()
+        else:
+            await self._db.flush()
         loaded = await self._expenses.get_by_id_for_user(expense.id, user_id)
         assert loaded is not None
         return _to_expense_response(loaded)
