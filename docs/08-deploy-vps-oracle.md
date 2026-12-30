@@ -7,7 +7,27 @@ Esta guía deja **pag.ar** funcionando en una instancia **Oracle Cloud Always Fr
 
 ---
 
-## Instalación automática en 1 comando *(Recomendado)*
+## Opción 1: Todo 100% por consola desde Oracle Cloud Shell (`>_`) *(Recomendado)*
+
+No hace falta crear la VM ni abrir puertos a mano en la web de Oracle Cloud:
+
+1. En la consola de Oracle Cloud, hacé clic en el ícono **`>_`** (**Cloud Shell**) arriba a la derecha (al lado del selector de región).
+2. Pegá este único comando:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/HJMillan/pagar/main/scripts/oci_create_vps.sh -o oci_create_vps.sh && bash oci_create_vps.sh
+```
+
+El script [oci_create_vps.sh](../scripts/oci_create_vps.sh) se encarga de todo de punta a punta:
+* Genera tu llave SSH en `~/.ssh/pagar_oracle` *(recordá descargarla desde el menú de Cloud Shell si querés entrar desde tu PC)*.
+* Reutiliza tu VCN existente (ej. `vcn-nollego`) o crea una subnet pública nueva si no hay ninguna.
+* Abre de forma no destructiva los puertos **80/tcp, 443/tcp y 443/udp** en la *Security List* (conservando SSH puerto 22).
+* Crea la VM **Ubuntu 24.04 Always Free** manejando **`Out of host capacity`**: podés elegir Ampere `A1.Flex` (`2/12` → `1/6` en todos los AD) con fallback automático a AMD `E2.1.Micro`, solo Ampere reintentando cada 60s, o AMD directo.
+* Espera la IP pública, se conecta por SSH y ejecuta automáticamente [setup_oracle_vps.sh](../scripts/setup_oracle_vps.sh) para dejar Docker, Caddy, PostgreSQL, `.env.prod`, usuario admin, sincronización BNA y cron de backups ([vps_backup.sh](../scripts/vps_backup.sh)) funcionando.
+
+---
+
+## Opción 2: Si ya creaste la VM a mano (1 comando por SSH)
 
 Una vez creada la VM Ubuntu 24.04 y abiertos los puertos **80/443** en la **Security List de la VCN** de Oracle Cloud (pasos 1 y 2.A), conectate por SSH y ejecutá:
 
