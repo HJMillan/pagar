@@ -7,6 +7,34 @@ Esta guía deja **pag.ar** funcionando en una instancia **Oracle Cloud Always Fr
 
 ---
 
+## Instalación automática en 1 comando *(Recomendado)*
+
+Una vez creada la VM Ubuntu 24.04 y abiertos los puertos **80/443** en la **Security List de la VCN** de Oracle Cloud (pasos 1 y 2.A), conectate por SSH y ejecutá:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/HJMillan/pagar/main/scripts/setup_oracle_vps.sh -o setup_oracle_vps.sh && bash setup_oracle_vps.sh
+```
+
+El script [setup_oracle_vps.sh](../scripts/setup_oracle_vps.sh) se encarga automáticamente de:
+* Crear **swap de 2 GB** si la VM tiene poca RAM (ej. `E2.1.Micro`).
+* Instalar Docker Engine, Compose plugin y utilidades base (`git`, `openssl`, `cron`, `iptables-persistent`).
+* Abrir puertos `80/tcp`, `443/tcp` y `443/udp` en el firewall de Ubuntu (`ufw` o `iptables`).
+* Clonar (o actualizar) el repositorio en `~/pagar`.
+* Generar `.env.prod` (permisos `600`) de forma interactiva: modo **dominio HTTPS** o **IP HTTP temporal**, `ALLOW_PUBLIC_REGISTRATION`, `SENTRY_DSN` opcional y todos los secretos con `openssl rand -hex 32`.
+* Compilar y levantar `postgres + backend + frontend + caddy` con `docker compose --wait`.
+* Verificar `/api/v1/health` y `/api/v1/health/database`, crear tu usuario administrador, ejecutar `sync_rates` e instalar los `crontab` (BNA diario + backup semanal cifrado con [vps_backup.sh](../scripts/vps_backup.sh)).
+
+Para actualizar la app más adelante:
+
+```bash
+bash ~/pagar/scripts/setup_oracle_vps.sh --update
+```
+
+> [!TIP]
+> El resto de este documento conserva el paso a paso manual como referencia si preferís ejecutar cada comando por separado.
+
+---
+
 ## 1. Crear la instancia en Oracle Cloud (OCI)
 
 1. En Oracle Cloud Console → **Compute → Instances → Create instance**.
@@ -135,8 +163,8 @@ Probá abrir `/register` en el navegador: debería aparecer el formulario con el
 # Sincronización BNA: lunes a viernes 18:00 y 22:00 UTC (15:00 y 19:00 ART)
 0 18,22 * * 1-5 cd /home/ubuntu/pagar && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T backend uv run --no-sync python -m app.jobs.sync_rates >> /home/ubuntu/pagar-sync.log 2>&1
 
-# Backup semanal de PostgreSQL (domingos 04:00 UTC)
-0 4 * * 0 cd /home/ubuntu/pagar && set -a && . ./.env.prod && set +a && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T -e BACKUP_DIR=/tmp/pagar_bak -e BACKUP_ENCRYPTION_KEY="$BACKUP_ENCRYPTION_KEY" postgres sh -c 'DATABASE_URL="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@localhost:5432/$POSTGRES_DB" sh -s' < scripts/backup_db.sh >> /home/ubuntu/pagar-backup.log 2>&1
+# Backup semanal cifrado de PostgreSQL (domingos 04:00 UTC)
+0 4 * * 0 APP_DIR=/home/ubuntu/pagar BACKUP_DIR=/home/ubuntu/pagar-backups sh /home/ubuntu/pagar/scripts/vps_backup.sh >> /home/ubuntu/pagar-backup.log 2>&1 # pagar:weekly-backup
 ```
 
 *(Para guardar backups fuera del contenedor, montá una carpeta del host o ejecutá `pg_dump` desde el host hacia un bucket externo como Cloudflare R2.)*
