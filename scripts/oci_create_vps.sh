@@ -276,7 +276,9 @@ try_launch() {
   fi
 
   if echo "$output" | grep -qiE "Out of host capacity|Out of capacity|InternalError|LimitExceeded"; then
-    warn "Sin capacidad disponible en ${ad} para ${shape_label}. Probando siguiente opción..."
+    local reason
+    reason="$(echo "$output" | grep -oE '"(code|message)"[[:space:]]*:[[:space:]]*"[^"]*"' | paste -sd ' | ' - || true)"
+    warn "Sin capacidad disponible en ${ad} para ${shape_label} (${reason:-sin detalle}). Probando siguiente opción..."
     return 1
   fi
 
@@ -295,8 +297,9 @@ launch_vm() {
   echo "  1) Ampere A1.Flex (2 OCPU/12 GB -> 1 OCPU/6 GB en todos los AD) con fallback a AMD E2.1.Micro [Recomendado]"
   echo "  2) Solo Ampere A1.Flex reintentando cada 60s hasta conseguir cupo (Ctrl+C para cancelar)"
   echo "  3) Directo AMD E2.1.Micro (1 OCPU / 1 GB RAM, cupo inmediato)"
+  echo "  4) Reintentar Ampere A1.Flex y AMD E2.1.Micro cada 60s hasta conseguir cupo (Ctrl+C para cancelar)"
   local strategy=""
-  read -r -p "Elegí una opción [1/2/3] (default 1): " strategy
+  read -r -p "Elegí una opción [1/2/3/4] (default 1): " strategy
   strategy="${strategy:-1}"
 
   local ads=()
@@ -358,6 +361,32 @@ launch_vm() {
           fi
         done
       done
+      attempt=$((attempt + 1))
+      warn "Sin cupo por ahora. Reintentando en 60 segundos (Ctrl+C para cancelar)..."
+      sleep 60
+    done
+  elif [ "$strategy" = "4" ]; then
+    local attempt=1
+    while true; do
+      echo "Intento #${attempt} buscando cupo en Ampere A1.Flex y AMD E2.1.Micro..."
+      if [ -n "$a1_image" ]; then
+        for spec in "2:12" "1:6"; do
+          local ocpus="${spec%%:*}"
+          local mem="${spec##*:}"
+          for ad in "${ads[@]}"; do
+            if try_launch "$ad" "VM.Standard.A1.Flex" "$ocpus" "$mem" "$a1_image"; then
+              return
+            fi
+          done
+        done
+      fi
+      if [ -n "$e2_image" ]; then
+        for ad in "${ads[@]}"; do
+          if try_launch "$ad" "VM.Standard.E2.1.Micro" "1" "1" "$e2_image"; then
+            return
+          fi
+        done
+      fi
       attempt=$((attempt + 1))
       warn "Sin cupo por ahora. Reintentando en 60 segundos (Ctrl+C para cancelar)..."
       sleep 60
