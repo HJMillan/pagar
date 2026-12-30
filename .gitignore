@@ -39,6 +39,7 @@ pnpm-debug.log*
 
 # Deploy / databases / local backups
 .vercel/
+.neon
 *.log
 *.sqlite
 *.sqlite3
