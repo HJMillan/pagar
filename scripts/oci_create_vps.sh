@@ -59,7 +59,7 @@ ensure_ssh_key() {
   chmod 700 "$(dirname "$SSH_KEY_PATH")"
   if [ ! -f "$SSH_KEY_PATH" ] || [ ! -f "${SSH_KEY_PATH}.pub" ]; then
     log "Generando par de llaves SSH en ${SSH_KEY_PATH}..."
-    ssh-keygen -t ed25519 -N "" -f "$SSH_KEY_PATH" -C "pagar-oracle-vps" >/dev/null
+    ssh-keygen -t rsa -b 4096 -N "" -f "$SSH_KEY_PATH" -C "pagar-oracle-vps" >/dev/null
     chmod 600 "$SSH_KEY_PATH"
     chmod 644 "${SSH_KEY_PATH}.pub"
   else
@@ -174,27 +174,27 @@ ensure_security_list_ports() {
     .
     + (if has_tcp(80) then [] else [{
         "description": "pag.ar HTTP (Let'\''s Encrypt / Caddy)",
-        "isStateless": false,
+        "is-stateless": false,
         "protocol": "6",
         "source": "0.0.0.0/0",
-        "sourceType": "CIDR_BLOCK",
-        "tcpOptions": {"destinationPortRange": {"min": 80, "max": 80}}
+        "source-type": "CIDR_BLOCK",
+        "tcp-options": {"destination-port-range": {"min": 80, "max": 80}}
       }] end)
     + (if has_tcp(443) then [] else [{
         "description": "pag.ar HTTPS (Caddy)",
-        "isStateless": false,
+        "is-stateless": false,
         "protocol": "6",
         "source": "0.0.0.0/0",
-        "sourceType": "CIDR_BLOCK",
-        "tcpOptions": {"destinationPortRange": {"min": 443, "max": 443}}
+        "source-type": "CIDR_BLOCK",
+        "tcp-options": {"destination-port-range": {"min": 443, "max": 443}}
       }] end)
     + (if has_udp(443) then [] else [{
         "description": "pag.ar HTTP/3 (Caddy)",
-        "isStateless": false,
+        "is-stateless": false,
         "protocol": "17",
         "source": "0.0.0.0/0",
-        "sourceType": "CIDR_BLOCK",
-        "udpOptions": {"destinationPortRange": {"min": 443, "max": 443}}
+        "source-type": "CIDR_BLOCK",
+        "udp-options": {"destination-port-range": {"min": 443, "max": 443}}
       }] end)
   ')"
 
@@ -259,7 +259,7 @@ try_launch() {
     --availability-domain "$ad" \
     --display-name "$VM_NAME" \
     --shape "$shape" \
-    "${shape_args[@]}" \
+    ${shape_args[@]+"${shape_args[@]}"} \
     --image-id "$image_id" \
     --subnet-id "$SUBNET_ID" \
     --assign-public-ip true \
