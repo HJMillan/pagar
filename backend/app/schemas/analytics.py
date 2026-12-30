@@ -1,8 +1,9 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from app.schemas.budget import BudgetStatusResponse
 from app.schemas.expense import ExpenseOrigin, ExpenseResponse
 
 ViewMode = Literal["accrual", "cash"]
@@ -54,6 +55,14 @@ class MonthlyEvolutionPoint(BaseModel):
     expense_count: int
 
 
+class MonthlyBalanceSummary(BaseModel):
+    total_income_ars: str
+    total_expenses_ars: str
+    net_balance_ars: str
+    savings_rate_pct: str | None
+    income_count: int
+
+
 class DashboardSummaryResponse(BaseModel):
     period: DashboardPeriod
     totals: DashboardTotals
@@ -62,6 +71,8 @@ class DashboardSummaryResponse(BaseModel):
     daily_evolution: list[DailyEvolutionPoint]
     monthly_evolution: list[MonthlyEvolutionPoint]
     recent_expenses: list[ExpenseResponse]
+    balance: MonthlyBalanceSummary | None = None
+    budget_alerts: list[BudgetStatusResponse] = Field(default_factory=list)
 
 
 class OriginBreakdownItem(BaseModel):

@@ -98,4 +98,65 @@ describe("DashboardPage", () => {
       screen.getByRole("button", { name: /registrar mi primer gasto/i }),
     ).toBeInTheDocument();
   });
+
+  it("renders monthly balance and budget alerts when present", async () => {
+    server.use(
+      http.get("*/api/v1/dashboard/summary", () =>
+        HttpResponse.json({
+          period: { year: 2026, month: 12, view_mode: "accrual" },
+          totals: {
+            total_equivalent_ars: "105000.00",
+            ars_only_expenses_ars: "105000.00",
+            usd_capital_usd: "0.00",
+            usd_taxes_ars: "0.00",
+            usd_equivalent_ars: "0.00",
+            expense_count: 1,
+          },
+          previous_period_comparison: {
+            previous_total_equivalent_ars: "0.00",
+            delta_ars: "105000.00",
+            delta_percentage: null,
+          },
+          by_category: [],
+          daily_evolution: [],
+          monthly_evolution: [],
+          recent_expenses: [],
+          balance: {
+            total_income_ars: "500000.00",
+            total_expenses_ars: "105000.00",
+            net_balance_ars: "395000.00",
+            savings_rate_pct: "79.00",
+            income_count: 1,
+          },
+          budget_alerts: [
+            {
+              id: "b-alert",
+              category_id: null,
+              category: null,
+              period_year: 2026,
+              period_month: 12,
+              limit_ars: "100000.00",
+              alert_threshold_pct: "80.00",
+              spent_ars: "105000.00",
+              remaining_ars: "-5000.00",
+              spent_pct: "105.00",
+              status: "exceeded",
+              notes: null,
+              created_at: "2026-12-01T00:00:00Z",
+              updated_at: "2026-12-01T00:00:00Z",
+            },
+          ],
+        }),
+      ),
+    );
+
+    renderDashboard();
+
+    expect(await screen.findByText("Balance mensual")).toBeInTheDocument();
+    expect(screen.getByText("$ 500.000,00")).toBeInTheDocument();
+    expect(screen.getByText("$ 395.000,00")).toBeInTheDocument();
+    expect(screen.getByText("79.00%")).toBeInTheDocument();
+    expect(screen.getByText("Alertas de presupuesto")).toBeInTheDocument();
+    expect(screen.getByText("Excedido (105.00%)")).toBeInTheDocument();
+  });
 });

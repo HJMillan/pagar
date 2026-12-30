@@ -88,3 +88,18 @@ export const CALCULATION_BASE_LABELS: Record<string, string> = {
   BASE_AMOUNT: "Base sin impuestos",
   AMOUNT_WITH_TAX: "Base + impuestos previos",
 };
+
+export const INCOME_SOURCE_LABELS: Record<string, string> = {
+  salary: "Sueldo",
+  freelance: "Freelance",
+  investment: "Inversiones",
+  rental: "Alquiler",
+  gift: "Regalo",
+  other: "Otros",
+};
+
+export const BUDGET_STATUS_LABELS: Record<string, string> = {
+  ok: "En regla",
+  warning: "Alerta",
+  exceeded: "Excedido",
+};

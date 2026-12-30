@@ -33,6 +33,7 @@
 | [06-ui-flujos.md](docs/06-ui-flujos.md) | Sitemap, detalle de pantallas v1.0, diagramas de flujos críticos, estándar de animaciones y lineamientos del sistema de diseño basado en tokens CSS. |
 | [07-estrategia-testing.md](docs/07-estrategia-testing.md) | Pirámide integral de testing (6 niveles): unitarios, integración en PostgreSQL real, contrato OpenAPI, Vitest, Playwright y calidad estática/operativa. |
 | [08-deploy-vps-oracle.md](docs/08-deploy-vps-oracle.md) | Guía paso a paso para desplegar **pag.ar** en Oracle Cloud Free Tier (Docker Compose + Caddy HTTPS automático + cron + backups). |
+| [09-v15-presupuestos-ingresos.md](docs/09-v15-presupuestos-ingresos.md) | Especificación v1.5 (Etapa 8): presupuestos mensuales en ARS con alertas, ingresos ARS/USD sin impuestos y balance mensual (`devengado` vs. `caja`). |
 
 ---
 

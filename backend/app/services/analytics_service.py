@@ -15,7 +15,9 @@ from app.core.money import (
     today_ar,
 )
 from app.models.expense import Expense
+from app.repositories.budget_repository import BudgetRepository
 from app.repositories.expense_repository import ExpenseRepository
+from app.repositories.income_repository import IncomeRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.analytics import (
     CategoryBreakdownItem,
@@ -23,12 +25,16 @@ from app.schemas.analytics import (
     DashboardPeriod,
     DashboardSummaryResponse,
     DashboardTotals,
+    MonthlyBalanceSummary,
     MonthlyEvolutionPoint,
     OriginBreakdownItem,
     PreviousPeriodComparison,
     StatisticsResponse,
     ViewMode,
 )
+from app.schemas.budget import BudgetStatusResponse
+from app.services.budget_income_calculator import calculate_monthly_balance
+from app.services.budget_service import _to_budget_status_response
 from app.services.card_calculator import add_months
 from app.services.expense_service import _to_expense_response
 
@@ -198,6 +204,8 @@ class AnalyticsService:
         self._db = db
         self._expenses = ExpenseRepository(db)
         self._users = UserRepository(db)
+        self._budgets = BudgetRepository(db)
+        self._incomes = IncomeRepository(db)
 
     async def _resolve_view_mode(self, user_id: UUID, view_mode: ViewMode | None) -> ViewMode:
         if view_mode is not None:
@@ -271,6 +279,51 @@ class AnalyticsService:
         monthly_evolution = _compute_monthly_buckets(rows, periods=periods)
         recent = [_to_expense_response(exp) for exp in current_expenses[:8]]
 
+        # Monthly balance (incomes vs. expenses in active view_mode)
+        incomes = await self._incomes.list_for_period(
+            user_id=user_id,
+            year=target_year,
+            month=target_month,
+        )
+        total_income_ars = round_money(sum((inc.amount_ars for inc in incomes), Decimal("0.00")))
+        total_expenses_ars = Decimal(totals.total_equivalent_ars)
+        net_balance, savings_rate = calculate_monthly_balance(
+            total_income_ars=total_income_ars,
+            total_expenses_ars=total_expenses_ars,
+        )
+        balance_summary = MonthlyBalanceSummary(
+            total_income_ars=format_decimal_str(total_income_ars, MONEY_QUANT),
+            total_expenses_ars=format_decimal_str(total_expenses_ars, MONEY_QUANT),
+            net_balance_ars=format_decimal_str(net_balance, MONEY_QUANT),
+            savings_rate_pct=(
+                format_decimal_str(savings_rate, PERCENTAGE_QUANT)
+                if savings_rate is not None
+                else None
+            ),
+            income_count=len(incomes),
+        )
+
+        # Active budget alerts (warning / exceeded)
+        budgets = await self._budgets.list_for_period(
+            user_id=user_id,
+            period_year=target_year,
+            period_month=target_month,
+        )
+        by_category_spent: dict[UUID | None, Decimal] = defaultdict(lambda: Decimal("0.00"))
+        for exp in current_expenses:
+            by_category_spent[exp.category_id] += exp.total_ars
+        budget_alerts: list[BudgetStatusResponse] = []
+        for budget in budgets:
+            spent = (
+                total_expenses_ars
+                if budget.category_id is None
+                else round_money(by_category_spent.get(budget.category_id, Decimal("0.00")))
+            )
+            evaluated = _to_budget_status_response(budget, spent)
+            if evaluated.status in ("warning", "exceeded"):
+                budget_alerts.append(evaluated)
+        budget_alerts.sort(key=lambda item: Decimal(item.spent_pct), reverse=True)
+
         return DashboardSummaryResponse(
             period=DashboardPeriod(
                 year=target_year, month=target_month, view_mode=effective_mode
@@ -281,6 +334,8 @@ class AnalyticsService:
             daily_evolution=daily_evolution,
             monthly_evolution=monthly_evolution,
             recent_expenses=recent,
+            balance=balance_summary,
+            budget_alerts=budget_alerts,
         )
 
     async def get_statistics(

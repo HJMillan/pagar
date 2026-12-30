@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Plus, ReceiptText } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Plus, ReceiptText, Target, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   Bar,
@@ -26,6 +26,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { ROUTES } from "@/config/routes";
 import {
+  BUDGET_STATUS_LABELS,
   EXPENSE_STATUS_LABELS,
   getColorBadgeClass,
   getColorDotClass,
@@ -196,6 +197,113 @@ export function DashboardPage() {
               </CardContent>
             </Card>
           </div>
+
+          {/* Monthly Balance & Budget Alerts (v1.5) */}
+          {summary.balance &&
+          (summary.balance.income_count > 0 || summary.totals.expense_count > 0) ? (
+            <Card>
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
+                <div className="flex items-center gap-2">
+                  <Wallet className="size-4 text-muted-foreground" />
+                  <div>
+                    <CardTitle className="text-base">Balance mensual</CardTitle>
+                    <CardDescription>
+                      Ingresos menos gastos ({viewMode === "accrual" ? "Devengado" : "Caja"}).
+                    </CardDescription>
+                  </div>
+                </div>
+                <Link to={ROUTES.incomes}>
+                  <Button variant="ghost" size="sm">
+                    Gestionar ingresos
+                  </Button>
+                </Link>
+              </CardHeader>
+              <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <p className="text-xs text-muted-foreground">Ingresos</p>
+                  <p className="text-lg font-semibold text-success">
+                    <NumberOdometer value={formatArs(summary.balance.total_income_ars)} />
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Gastos</p>
+                  <p className="text-lg font-semibold">
+                    <NumberOdometer value={formatArs(summary.balance.total_expenses_ars)} />
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Balance neto</p>
+                  <p
+                    className={cn(
+                      "text-lg font-semibold",
+                      Number(summary.balance.net_balance_ars) < 0
+                        ? "text-destructive"
+                        : "text-success",
+                    )}
+                  >
+                    <NumberOdometer value={formatArs(summary.balance.net_balance_ars)} />
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Tasa de ahorro</p>
+                  <p className="text-lg font-semibold">
+                    <NumberOdometer
+                      value={
+                        summary.balance.savings_rate_pct !== null
+                          ? `${summary.balance.savings_rate_pct}%`
+                          : "—"
+                      }
+                    />
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {summary.budget_alerts && summary.budget_alerts.length > 0 ? (
+            <Card>
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="size-4 text-destructive" />
+                  <div>
+                    <CardTitle className="text-base">Alertas de presupuesto</CardTitle>
+                    <CardDescription>
+                      Presupuestos que alcanzaron o superaron su umbral de aviso.
+                    </CardDescription>
+                  </div>
+                </div>
+                <Link to={ROUTES.budgets}>
+                  <Button variant="ghost" size="sm">
+                    <Target data-icon="inline-start" />
+                    Ver presupuestos
+                  </Button>
+                </Link>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2">
+                {summary.budget_alerts.map((alertItem) => (
+                  <div
+                    key={alertItem.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 px-3 py-2 text-sm"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">
+                        {alertItem.category ? alertItem.category.name : "Presupuesto general"}
+                      </span>
+                      <Badge
+                        variant={alertItem.status === "exceeded" ? "destructive" : "secondary"}
+                      >
+                        {BUDGET_STATUS_LABELS[alertItem.status] ?? alertItem.status} (
+                        {alertItem.spent_pct}%)
+                      </Badge>
+                    </div>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {formatArs(alertItem.spent_ars)} / {formatArs(alertItem.limit_ars)}
+                    </span>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          ) : null}
 
           {summary.totals.expense_count === 0 ? (
             <Card>

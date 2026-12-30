@@ -562,6 +562,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Budgets */
+        get: operations["listBudgets"];
+        put?: never;
+        /** Create Budget */
+        post: operations["createBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budgets/copy-previous": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy Previous Budgets */
+        post: operations["copyPreviousBudgets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budgets/{budget_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Budget */
+        put: operations["updateBudget"];
+        post?: never;
+        /** Delete Budget */
+        delete: operations["deleteBudget"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incomes/balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Monthly Balance */
+        get: operations["getMonthlyBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incomes/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Income */
+        post: operations["previewIncome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incomes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Incomes */
+        get: operations["listIncomes"];
+        put?: never;
+        /** Create Income */
+        post: operations["createIncome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incomes/{income_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Income */
+        put: operations["updateIncome"];
+        post?: never;
+        /** Delete Income */
+        delete: operations["deleteIncome"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/charge-rules/provinces": {
         parameters: {
             query?: never;
@@ -717,6 +840,106 @@ export interface components {
              * Format: binary
              */
             file: string;
+        };
+        /** BudgetCopyPreviousRequest */
+        BudgetCopyPreviousRequest: {
+            /** Target Year */
+            target_year: number;
+            /** Target Month */
+            target_month: number;
+        };
+        /** BudgetCopyPreviousResponse */
+        BudgetCopyPreviousResponse: {
+            /** Copied Count */
+            copied_count: number;
+            /** Skipped Count */
+            skipped_count: number;
+        };
+        /** BudgetCreateRequest */
+        BudgetCreateRequest: {
+            /** Category Id */
+            category_id?: string | null;
+            /** Period Year */
+            period_year: number;
+            /** Period Month */
+            period_month: number;
+            /** Limit Ars */
+            limit_ars: number | string;
+            /**
+             * Alert Threshold Pct
+             * @default 80.00
+             */
+            alert_threshold_pct: number | string;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** BudgetStatusResponse */
+        BudgetStatusResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Category Id */
+            category_id: string | null;
+            category: components["schemas"]["ExpenseCategorySummary"] | null;
+            /** Period Year */
+            period_year: number;
+            /** Period Month */
+            period_month: number;
+            /** Limit Ars */
+            limit_ars: string;
+            /** Alert Threshold Pct */
+            alert_threshold_pct: string;
+            /** Spent Ars */
+            spent_ars: string;
+            /** Remaining Ars */
+            remaining_ars: string;
+            /** Spent Pct */
+            spent_pct: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "warning" | "exceeded";
+            /** Notes */
+            notes: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** BudgetUpdateRequest */
+        BudgetUpdateRequest: {
+            /** Limit Ars */
+            limit_ars: number | string;
+            /** Alert Threshold Pct */
+            alert_threshold_pct: number | string;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** BudgetsPeriodResponse */
+        BudgetsPeriodResponse: {
+            /** Period Year */
+            period_year: number;
+            /** Period Month */
+            period_month: number;
+            /**
+             * View Mode
+             * @enum {string}
+             */
+            view_mode: "accrual" | "cash";
+            general_budget: components["schemas"]["BudgetStatusResponse"] | null;
+            /** Category Budgets */
+            category_budgets: components["schemas"]["BudgetStatusResponse"][];
+            /** Alerts Count */
+            alerts_count: number;
         };
         /** CardCreateRequest */
         CardCreateRequest: {
@@ -1127,6 +1350,9 @@ export interface components {
             monthly_evolution: components["schemas"]["MonthlyEvolutionPoint"][];
             /** Recent Expenses */
             recent_expenses: components["schemas"]["ExpenseResponse"][];
+            balance?: components["schemas"]["MonthlyBalanceSummary"] | null;
+            /** Budget Alerts */
+            budget_alerts?: components["schemas"]["BudgetStatusResponse"][];
         };
         /** DashboardTotals */
         DashboardTotals: {
@@ -1608,6 +1834,170 @@ export interface components {
             /** Environment */
             environment: string;
         };
+        /** IncomeCreateRequest */
+        IncomeCreateRequest: {
+            /** Concept */
+            concept: string;
+            /**
+             * Source Type
+             * @default salary
+             * @enum {string}
+             */
+            source_type: "salary" | "freelance" | "investment" | "rental" | "gift" | "other";
+            /** Amount */
+            amount: number | string;
+            /**
+             * Currency
+             * @default ARS
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /**
+             * Income Date
+             * Format: date
+             */
+            income_date: string;
+            /** Quote Kind */
+            quote_kind?: ("billete" | "divisa") | null;
+            /** Rate Side */
+            rate_side?: ("buy" | "sell") | null;
+            /** Manual Exchange Rate */
+            manual_exchange_rate?: number | string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** IncomePreviewRequest */
+        IncomePreviewRequest: {
+            /** Amount */
+            amount: number | string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /**
+             * Income Date
+             * Format: date
+             */
+            income_date: string;
+            /** Quote Kind */
+            quote_kind?: ("billete" | "divisa") | null;
+            /** Rate Side */
+            rate_side?: ("buy" | "sell") | null;
+            /** Manual Exchange Rate */
+            manual_exchange_rate?: number | string | null;
+        };
+        /** IncomePreviewResponse */
+        IncomePreviewResponse: {
+            /** Amount */
+            amount: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /** Exchange Rate */
+            exchange_rate: string | null;
+            /** Quote Kind */
+            quote_kind: ("billete" | "divisa") | null;
+            /** Rate Side */
+            rate_side: ("buy" | "sell") | null;
+            /** Rate Source */
+            rate_source: string | null;
+            /** Rate Date */
+            rate_date: string | null;
+            /** Is Fallback Date */
+            is_fallback_date: boolean;
+            /** Is Manual Rate */
+            is_manual_rate: boolean;
+            /** Amount Ars */
+            amount_ars: string;
+        };
+        /** IncomeResponse */
+        IncomeResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Concept */
+            concept: string;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "salary" | "freelance" | "investment" | "rental" | "gift" | "other";
+            /** Amount */
+            amount: string;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /**
+             * Income Date
+             * Format: date
+             */
+            income_date: string;
+            /** Exchange Rate */
+            exchange_rate: string | null;
+            /** Quote Kind */
+            quote_kind: ("billete" | "divisa") | null;
+            /** Rate Side */
+            rate_side: ("buy" | "sell") | null;
+            /** Rate Source */
+            rate_source: string | null;
+            /** Rate Date */
+            rate_date: string | null;
+            /** Is Manual Rate */
+            is_manual_rate: boolean;
+            /** Amount Ars */
+            amount_ars: string;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** IncomeUpdateRequest */
+        IncomeUpdateRequest: {
+            /** Concept */
+            concept: string;
+            /**
+             * Source Type
+             * @default salary
+             * @enum {string}
+             */
+            source_type: "salary" | "freelance" | "investment" | "rental" | "gift" | "other";
+            /** Amount */
+            amount: number | string;
+            /**
+             * Currency
+             * @default ARS
+             * @enum {string}
+             */
+            currency: "ARS" | "USD";
+            /**
+             * Income Date
+             * Format: date
+             */
+            income_date: string;
+            /** Quote Kind */
+            quote_kind?: ("billete" | "divisa") | null;
+            /** Rate Side */
+            rate_side?: ("buy" | "sell") | null;
+            /** Manual Exchange Rate */
+            manual_exchange_rate?: number | string | null;
+            /** Notes */
+            notes?: string | null;
+        };
         /** InstallmentPlanCreateRequest */
         InstallmentPlanCreateRequest: {
             /**
@@ -1882,6 +2272,47 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** MonthlyBalanceResponse */
+        MonthlyBalanceResponse: {
+            /** Period Year */
+            period_year: number;
+            /** Period Month */
+            period_month: number;
+            /**
+             * View Mode
+             * @enum {string}
+             */
+            view_mode: "accrual" | "cash";
+            /** Total Income Ars */
+            total_income_ars: string;
+            /** Ars Income Ars */
+            ars_income_ars: string;
+            /** Usd Income Usd */
+            usd_income_usd: string;
+            /** Usd Income Ars */
+            usd_income_ars: string;
+            /** Income Count */
+            income_count: number;
+            /** Total Expenses Ars */
+            total_expenses_ars: string;
+            /** Net Balance Ars */
+            net_balance_ars: string;
+            /** Savings Rate Pct */
+            savings_rate_pct: string | null;
+        };
+        /** MonthlyBalanceSummary */
+        MonthlyBalanceSummary: {
+            /** Total Income Ars */
+            total_income_ars: string;
+            /** Total Expenses Ars */
+            total_expenses_ars: string;
+            /** Net Balance Ars */
+            net_balance_ars: string;
+            /** Savings Rate Pct */
+            savings_rate_pct: string | null;
+            /** Income Count */
+            income_count: number;
+        };
         /** MonthlyCommitmentResponse */
         MonthlyCommitmentResponse: {
             /** Year */
@@ -1945,6 +2376,19 @@ export interface components {
         PaginatedExpensesResponse: {
             /** Items */
             items: components["schemas"]["ExpenseResponse"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+            /** Total Pages */
+            total_pages: number;
+        };
+        /** PaginatedIncomesResponse */
+        PaginatedIncomesResponse: {
+            /** Items */
+            items: components["schemas"]["IncomeResponse"][];
             /** Page */
             page: number;
             /** Page Size */
@@ -3497,6 +3941,375 @@ export interface operations {
             header?: never;
             path: {
                 template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listBudgets: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+                view_mode?: ("accrual" | "cash") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetsPeriodResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createBudget: {
+        parameters: {
+            query?: {
+                view_mode?: ("accrual" | "cash") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copyPreviousBudgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetCopyPreviousRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetCopyPreviousResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateBudget: {
+        parameters: {
+            query?: {
+                view_mode?: ("accrual" | "cash") | null;
+            };
+            header?: never;
+            path: {
+                budget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                budget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getMonthlyBalance: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+                view_mode?: ("accrual" | "cash") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyBalanceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previewIncome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncomePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomePreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listIncomes: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                date_from?: string | null;
+                date_to?: string | null;
+                year?: number | null;
+                month?: number | null;
+                currency?: ("ARS" | "USD") | null;
+                source_type?: ("salary" | "freelance" | "investment" | "rental" | "gift" | "other") | null;
+                search?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedIncomesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createIncome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncomeCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateIncome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                income_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncomeUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteIncome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                income_id: string;
             };
             cookie?: never;
         };

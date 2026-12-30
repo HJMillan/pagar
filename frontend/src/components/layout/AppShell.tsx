@@ -10,6 +10,8 @@ import {
   ReceiptText,
   Settings,
   Sun,
+  Target,
+  Wallet,
 } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 
@@ -28,6 +30,8 @@ import {
 const NAV_ITEMS = [
   { to: ROUTES.dashboard, label: "Dashboard", icon: LayoutDashboard },
   { to: ROUTES.expenses, label: "Gastos", icon: ReceiptText },
+  { to: ROUTES.incomes, label: "Ingresos", icon: Wallet },
+  { to: ROUTES.budgets, label: "Presupuestos", icon: Target },
   { to: ROUTES.cards, label: "Tarjetas", icon: CreditCard },
   { to: ROUTES.exchangeRates, label: "Cambio", icon: ArrowLeftRight },
   { to: ROUTES.statistics, label: "Estadísticas", icon: BarChart3 },
@@ -93,12 +97,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-40 border-b border-border bg-surface-glass/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <div className="flex items-center gap-6">
-            <Link to={ROUTES.dashboard} className="text-lg font-semibold tracking-tight">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
+          <div className="flex min-w-0 items-center gap-4">
+            <Link to={ROUTES.dashboard} className="shrink-0 text-lg font-semibold tracking-tight">
               pag<span className="text-muted-foreground">.ar</span>
             </Link>
-            <nav className="flex items-center gap-1" aria-label="Navegación principal">
+            <nav
+              className="flex items-center gap-1 overflow-x-auto"
+              aria-label="Navegación principal"
+            >
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -107,7 +114,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     to={item.to}
                     className={({ isActive }) =>
                       cn(
-                        "inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                        "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
                         isActive
                           ? "bg-secondary text-secondary-foreground"
                           : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
@@ -121,7 +128,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               })}
             </nav>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2.5">
             {user ? (
               <span className="hidden text-sm text-muted-foreground sm:inline">{user.email}</span>
             ) : null}
