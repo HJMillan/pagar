@@ -86,9 +86,33 @@ class OriginBreakdownItem(BaseModel):
     expense_count: int
 
 
+class YearOverYearComparison(BaseModel):
+    current_period_label: str
+    previous_period_label: str
+    current_total_ars: str
+    previous_year_total_ars: str
+    delta_ars: str
+    delta_percentage: str | None
+
+
+class UnusualIncreaseItem(BaseModel):
+    category_id: UUID | None
+    category_name: str
+    color_token: str
+    current_ars: str
+    baseline_avg_ars: str
+    delta_ars: str
+    increase_pct: str
+
+
 class StatisticsResponse(BaseModel):
     view_mode: ViewMode
     totals: DashboardTotals
     by_category: list[CategoryBreakdownItem]
     by_origin: list[OriginBreakdownItem]
     monthly_evolution: list[MonthlyEvolutionPoint]
+    daily_average_ars: str = "0.00"
+    active_days: int = 0
+    top_categories: list[CategoryBreakdownItem] = Field(default_factory=list)
+    year_over_year: YearOverYearComparison | None = None
+    unusual_increases: list[UnusualIncreaseItem] = Field(default_factory=list)

@@ -981,6 +981,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/expenses.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Expenses Csv */
+        get: operations["exportExpensesCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/monthly.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Monthly Excel */
+        get: operations["exportMonthlyExcel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/monthly.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Monthly Pdf */
+        get: operations["exportMonthlyPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/internal/sync-rates": {
         parameters: {
             query?: never;
@@ -3111,6 +3162,21 @@ export interface components {
             by_origin: components["schemas"]["OriginBreakdownItem"][];
             /** Monthly Evolution */
             monthly_evolution: components["schemas"]["MonthlyEvolutionPoint"][];
+            /**
+             * Daily Average Ars
+             * @default 0.00
+             */
+            daily_average_ars: string;
+            /**
+             * Active Days
+             * @default 0
+             */
+            active_days: number;
+            /** Top Categories */
+            top_categories?: components["schemas"]["CategoryBreakdownItem"][];
+            year_over_year?: components["schemas"]["YearOverYearComparison"] | null;
+            /** Unusual Increases */
+            unusual_increases?: components["schemas"]["UnusualIncreaseItem"][];
         };
         /** SyncRatesResponse */
         SyncRatesResponse: {
@@ -3160,6 +3226,23 @@ export interface components {
             color_token?: string | null;
             /** Icon */
             icon?: string | null;
+        };
+        /** UnusualIncreaseItem */
+        UnusualIncreaseItem: {
+            /** Category Id */
+            category_id: string | null;
+            /** Category Name */
+            category_name: string;
+            /** Color Token */
+            color_token: string;
+            /** Current Ars */
+            current_ars: string;
+            /** Baseline Avg Ars */
+            baseline_avg_ars: string;
+            /** Delta Ars */
+            delta_ars: string;
+            /** Increase Pct */
+            increase_pct: string;
         };
         /** UpdateUserSettingsRequest */
         UpdateUserSettingsRequest: {
@@ -3256,6 +3339,21 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** YearOverYearComparison */
+        YearOverYearComparison: {
+            /** Current Period Label */
+            current_period_label: string;
+            /** Previous Period Label */
+            previous_period_label: string;
+            /** Current Total Ars */
+            current_total_ars: string;
+            /** Previous Year Total Ars */
+            previous_year_total_ars: string;
+            /** Delta Ars */
+            delta_ars: string;
+            /** Delta Percentage */
+            delta_percentage: string | null;
         };
     };
     responses: never;
@@ -5735,6 +5833,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatisticsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exportExpensesCsv: {
+        parameters: {
+            query?: {
+                date_from?: string | null;
+                date_to?: string | null;
+                category_id?: string | null;
+                currency?: ("ARS" | "USD") | null;
+                payment_method?: ("cash" | "debit" | "transfer_wallet" | "credit_card") | null;
+                expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+                card_id?: string | null;
+                search?: string | null;
+                view_mode?: ("accrual" | "cash") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exportMonthlyExcel: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+                view_mode?: ("accrual" | "cash") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exportMonthlyPdf: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+                view_mode?: ("accrual" | "cash") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             /** @description Validation Error */

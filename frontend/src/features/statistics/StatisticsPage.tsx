@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AlertTriangle, Download, FileSpreadsheet, FileText, TrendingDown, TrendingUp } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -12,6 +13,7 @@ import {
 import { NumberOdometer } from "@/components/motion/NumberOdometer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -21,6 +23,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/components/ui/toast";
 import {
   EXPENSE_ORIGIN_LABELS,
   getColorDotClass,
@@ -29,11 +32,21 @@ import {
 import { useCards } from "@/features/cards/useCards";
 import { useStatistics, type ViewMode } from "@/features/dashboard/useAnalytics";
 import { useCategories } from "@/features/expenses/useExpenses";
+import {
+  useExportExpensesCsvMutation,
+  useExportMonthlyExcelMutation,
+  useExportMonthlyPdfMutation,
+} from "@/features/reports/useReports";
 import { cn } from "@/lib/utils";
 import { formatArs, formatUsd } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function getCurrentMonthValue(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
 
 export function StatisticsPage() {
   const [dateFrom, setDateFrom] = useState("");
@@ -49,6 +62,11 @@ export function StatisticsPage() {
   const [cardId, setCardId] = useState("");
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>("accrual");
+  const [reportMonth, setReportMonth] = useState(getCurrentMonthValue);
+
+  const [reportYearStr, reportMonthStr] = reportMonth.split("-");
+  const reportYear = Number(reportYearStr) || new Date().getFullYear();
+  const reportMonthNum = Number(reportMonthStr) || new Date().getMonth() + 1;
 
   const categoriesQuery = useCategories();
   const cardsQuery = useCards();
@@ -64,6 +82,10 @@ export function StatisticsPage() {
     viewMode,
   });
 
+  const exportCsv = useExportExpensesCsvMutation();
+  const exportExcel = useExportMonthlyExcelMutation();
+  const exportPdf = useExportMonthlyPdfMutation();
+
   const stats = statsQuery.data;
   const monthlyData = (stats?.monthly_evolution ?? []).map((p) => ({
     label: `${String(p.month).padStart(2, "0")}/${String(p.year).slice(-2)}`,
@@ -71,13 +93,58 @@ export function StatisticsPage() {
     usd: Number(p.usd_equivalent_ars),
   }));
 
+  const yoy = stats?.year_over_year ?? null;
+  const yoyDeltaNum = yoy ? Number(yoy.delta_ars) : 0;
+  const topCategories = stats?.top_categories ?? [];
+  const unusualIncreases = stats?.unusual_increases ?? [];
+
+  const handleExportCsv = () => {
+    exportCsv.mutate(
+      {
+        dateFrom: dateFrom || undefined,
+        dateTo: dateTo || undefined,
+        categoryId: categoryId || undefined,
+        currency,
+        paymentMethod,
+        expenseOrigin,
+        cardId: cardId || undefined,
+        search: search.trim() || undefined,
+        viewMode,
+      },
+      {
+        onSuccess: (res) => toast.success(`CSV descargado: ${res.filename}`),
+        onError: (err) => toast.error(err.message),
+      },
+    );
+  };
+
+  const handleExportExcel = () => {
+    exportExcel.mutate(
+      { year: reportYear, month: reportMonthNum, viewMode },
+      {
+        onSuccess: (res) => toast.success(`Excel descargado: ${res.filename}`),
+        onError: (err) => toast.error(err.message),
+      },
+    );
+  };
+
+  const handleExportPdf = () => {
+    exportPdf.mutate(
+      { year: reportYear, month: reportMonthNum, viewMode },
+      {
+        onSuccess: (res) => toast.success(`PDF descargado: ${res.filename}`),
+        onError: (err) => toast.error(err.message),
+      },
+    );
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Estadísticas</h1>
           <p className="text-sm text-muted-foreground">
-            Análisis histórico filtrable por fecha, categoría, moneda, origen USD y tarjeta.
+            Análisis histórico, comparación interanual, alertas de aumento y exportación de informes.
           </p>
         </div>
 
@@ -110,6 +177,59 @@ export function StatisticsPage() {
           ))}
         </div>
       </div>
+
+      {/* Reports & Export Card */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Informes y exportación</CardTitle>
+          <CardDescription>
+            Descargá tus gastos filtrados en CSV o el informe mensual completo en Excel (.xlsx) o
+            PDF respetando el modo {viewMode === "cash" ? "Caja" : "Devengado"}.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="report-month">Período del informe mensual</Label>
+              <Input
+                id="report-month"
+                type="month"
+                className="w-44"
+                value={reportMonth}
+                onChange={(e) => {
+                  if (e.target.value) setReportMonth(e.target.value);
+                }}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={exportExcel.isPending}
+              onClick={handleExportExcel}
+            >
+              <FileSpreadsheet data-icon="inline-start" />
+              Descargar Excel (.xlsx)
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={exportPdf.isPending}
+              onClick={handleExportPdf}
+            >
+              <FileText data-icon="inline-start" />
+              Descargar PDF
+            </Button>
+          </div>
+          <Button
+            type="button"
+            disabled={exportCsv.isPending}
+            onClick={handleExportCsv}
+          >
+            <Download data-icon="inline-start" />
+            Exportar CSV filtrado
+          </Button>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -244,7 +364,7 @@ export function StatisticsPage() {
         </Alert>
       ) : stats ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Total equivalente (ARS)</CardDescription>
@@ -254,6 +374,17 @@ export function StatisticsPage() {
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
                 {stats.totals.expense_count} movimientos filtrados
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription>Promedio diario</CardDescription>
+                <CardTitle className="text-2xl">
+                  <NumberOdometer value={formatArs(stats.daily_average_ars ?? "0.00")} />
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                Sobre {stats.active_days ?? 0} días del período
               </CardContent>
             </Card>
             <Card>
@@ -276,6 +407,102 @@ export function StatisticsPage() {
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
                 Equiv. USD: {formatArs(stats.totals.usd_equivalent_ars)}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* YoY + Unusual Increases */}
+          <div className="grid gap-4 lg:grid-cols-12">
+            <Card className="lg:col-span-5">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">Comparación interanual</CardTitle>
+                <CardDescription>
+                  {yoy
+                    ? `${yoy.current_period_label} vs. ${yoy.previous_period_label}`
+                    : "Período actual vs. año anterior."}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                {yoy ? (
+                  <>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Actual ({yoy.current_period_label})</span>
+                      <span className="font-mono font-medium">
+                        {formatArs(yoy.current_total_ars)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Año anterior ({yoy.previous_period_label})</span>
+                      <span className="font-mono">
+                        {formatArs(yoy.previous_year_total_ars)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-border pt-3">
+                      <span className="text-sm font-medium">Variación YoY</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-sm">
+                          {formatArs(yoy.delta_ars)}
+                        </span>
+                        {yoy.delta_percentage !== null ? (
+                          <Badge
+                            variant={yoyDeltaNum > 0 ? "destructive" : "success"}
+                            className="inline-flex items-center gap-1"
+                          >
+                            {yoyDeltaNum > 0 ? (
+                              <TrendingUp className="size-3" />
+                            ) : (
+                              <TrendingDown className="size-3" />
+                            )}
+                            {yoy.delta_percentage}%
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline">Sin base previa</Badge>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Sin datos suficientes para comparar.</p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-7">
+              <CardHeader className="pb-3">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="size-4 text-warning" />
+                  <div>
+                    <CardTitle className="text-base">Detección de aumentos inusuales</CardTitle>
+                    <CardDescription>
+                      Categorías con suba de 25% o más respecto al promedio de los 3 meses previos.
+                    </CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2">
+                {unusualIncreases.length === 0 ? (
+                  <p className="py-2 text-sm text-muted-foreground">
+                    Sin aumentos inusuales detectados para el período seleccionado.
+                  </p>
+                ) : (
+                  unusualIncreases.map((item) => (
+                    <div
+                      key={item.category_name}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 px-3 py-2 text-sm"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={cn("size-2 rounded-full", getColorDotClass(item.color_token))}
+                        />
+                        <span className="font-medium">{item.category_name}</span>
+                        <Badge variant="destructive">+{item.increase_pct}%</Badge>
+                      </div>
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {formatArs(item.current_ars)} vs. prom. {formatArs(item.baseline_avg_ars)}
+                      </span>
+                    </div>
+                  ))
+                )}
               </CardContent>
             </Card>
           </div>
@@ -326,23 +553,38 @@ export function StatisticsPage() {
 
             <Card className="lg:col-span-5">
               <CardHeader>
-                <CardTitle className="text-base">Desglose por categoría y origen USD</CardTitle>
+                <CardTitle className="text-base">Top categorías y origen USD</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-5 text-sm">
-                <div className="flex flex-col gap-2">
-                  <span className="text-xs font-medium text-muted-foreground">Categorías</span>
-                  {stats.by_category.length === 0 ? (
+                <div className="flex flex-col gap-3">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Top 5 categorías
+                  </span>
+                  {topCategories.length === 0 ? (
                     <span className="text-xs text-muted-foreground">Sin registros.</span>
                   ) : (
-                    stats.by_category.map((cat) => (
-                      <div key={cat.category_name} className="flex items-center justify-between gap-2 text-xs">
-                        <span className="inline-flex items-center gap-2">
-                          <span className={cn("size-2 rounded-full", getColorDotClass(cat.color_token))} />
-                          {cat.category_name}
-                        </span>
-                        <span className="font-mono">
-                          {formatArs(cat.total_ars)} ({cat.percentage}%)
-                        </span>
+                    topCategories.map((cat) => (
+                      <div key={cat.category_name} className="flex flex-col gap-1 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-2">
+                            <span
+                              className={cn(
+                                "size-2 rounded-full",
+                                getColorDotClass(cat.color_token),
+                              )}
+                            />
+                            {cat.category_name}
+                          </span>
+                          <span className="font-mono">
+                            {formatArs(cat.total_ars)} ({cat.percentage}%)
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                          <div
+                            className={cn("h-full rounded-full", getColorDotClass(cat.color_token))}
+                            style={{ width: `${Math.min(100, Number(cat.percentage))}%` }}
+                          />
+                        </div>
                       </div>
                     ))
                   )}

@@ -30,7 +30,9 @@ from app.schemas.analytics import (
     OriginBreakdownItem,
     PreviousPeriodComparison,
     StatisticsResponse,
+    UnusualIncreaseItem,
     ViewMode,
+    YearOverYearComparison,
 )
 from app.schemas.budget import BudgetStatusResponse
 from app.services.budget_income_calculator import calculate_monthly_balance
@@ -38,6 +40,14 @@ from app.services.budget_service import _to_budget_status_response
 from app.services.card_calculator import add_months
 from app.services.due_calendar_service import DueCalendarService
 from app.services.expense_service import _to_expense_response
+from app.services.statistics_calculator import (
+    CategoryCurrentMetric,
+    compute_active_days,
+    compute_daily_average,
+    compute_year_over_year,
+    detect_unusual_increases,
+    subtract_one_year,
+)
 
 
 def compute_totals(expenses: list[Expense]) -> DashboardTotals:
@@ -373,10 +383,160 @@ class AnalyticsService:
             search=search,
         )
         expenses = [exp for exp, _ in rows]
+        totals = compute_totals(expenses)
+        by_category = compute_category_breakdown(expenses)
+        by_origin = compute_origin_breakdown(expenses)
+        monthly_evolution = _compute_monthly_buckets(rows, periods=None)
+
+        eff_dates = [eff_date for _, eff_date in rows]
+        active_days = compute_active_days(
+            eff_dates, date_from=date_from, date_to=date_to
+        )
+        daily_avg = compute_daily_average(
+            Decimal(totals.total_equivalent_ars), active_days
+        )
+        top_categories = by_category[:5]
+
+        # Year-over-Year (YoY) comparison
+        if date_from is not None and date_to is not None:
+            yoy_cur_start, yoy_cur_end = date_from, date_to
+            yoy_prev_start = subtract_one_year(date_from)
+            yoy_prev_end = subtract_one_year(date_to)
+            cur_label = f"{yoy_cur_start.strftime('%d/%m/%Y')} - {yoy_cur_end.strftime('%d/%m/%Y')}"
+            prev_label = (
+                f"{yoy_prev_start.strftime('%d/%m/%Y')} - {yoy_prev_end.strftime('%d/%m/%Y')}"
+            )
+            yoy_cur_total = Decimal(totals.total_equivalent_ars)
+        else:
+            ref_date = date_to or today_ar()
+            ref_year, ref_month = ref_date.year, ref_date.month
+            ref_last = calendar.monthrange(ref_year, ref_month)[1]
+            yoy_cur_start = date(ref_year, ref_month, 1)
+            yoy_cur_end = date(ref_year, ref_month, ref_last)
+            prev_y = ref_year - 1
+            prev_last = calendar.monthrange(prev_y, ref_month)[1]
+            yoy_prev_start = date(prev_y, ref_month, 1)
+            yoy_prev_end = date(prev_y, ref_month, prev_last)
+            cur_label = f"{ref_month:02d}/{ref_year}"
+            prev_label = f"{ref_month:02d}/{prev_y}"
+            yoy_cur_rows = [
+                exp
+                for exp, eff_date in rows
+                if yoy_cur_start <= eff_date <= yoy_cur_end
+            ]
+            yoy_cur_total = round_money(
+                sum((exp.total_ars for exp in yoy_cur_rows), Decimal("0.00"))
+            )
+
+        yoy_prev_rows = await self._expenses.list_for_analytics(
+            user_id=user_id,
+            view_mode=effective_mode,
+            date_from=yoy_prev_start,
+            date_to=yoy_prev_end,
+            category_id=category_id,
+            currency=currency,
+            payment_method=payment_method,
+            expense_origin=expense_origin,
+            card_id=card_id,
+            search=search,
+        )
+        yoy_prev_total = round_money(
+            sum((exp.total_ars for exp, _ in yoy_prev_rows), Decimal("0.00"))
+        )
+        yoy_res = compute_year_over_year(
+            current_total=yoy_cur_total,
+            previous_year_total=yoy_prev_total,
+            current_label=cur_label,
+            previous_label=prev_label,
+        )
+        yoy_schema = YearOverYearComparison(
+            current_period_label=yoy_res.current_period_label,
+            previous_period_label=yoy_res.previous_period_label,
+            current_total_ars=format_decimal_str(yoy_res.current_total_ars, MONEY_QUANT),
+            previous_year_total_ars=format_decimal_str(
+                yoy_res.previous_year_total_ars, MONEY_QUANT
+            ),
+            delta_ars=format_decimal_str(yoy_res.delta_ars, MONEY_QUANT),
+            delta_percentage=(
+                format_decimal_str(yoy_res.delta_percentage, PERCENTAGE_QUANT)
+                if yoy_res.delta_percentage is not None
+                else None
+            ),
+        )
+
+        # Unusual increases vs. previous 3 months average per category
+        ref_for_inc = date_to or today_ar()
+        inc_year, inc_month = ref_for_inc.year, ref_for_inc.month
+        b_start_y, b_start_m = add_months(inc_year, inc_month, -3)
+        inc_last = calendar.monthrange(inc_year, inc_month)[1]
+        inc_range_start = date(b_start_y, b_start_m, 1)
+        inc_range_end = date(inc_year, inc_month, inc_last)
+        inc_rows = await self._expenses.list_for_analytics(
+            user_id=user_id,
+            view_mode=effective_mode,
+            date_from=inc_range_start,
+            date_to=inc_range_end,
+            category_id=category_id,
+            currency=currency,
+            payment_method=payment_method,
+            expense_origin=expense_origin,
+            card_id=card_id,
+            search=search,
+        )
+        cur_cat_map: dict[UUID | None, tuple[str, str, Decimal]] = {}
+        baseline_totals: dict[UUID | None, Decimal] = defaultdict(lambda: Decimal("0.00"))
+        for exp, eff_date in inc_rows:
+            if eff_date.year == inc_year and eff_date.month == inc_month:
+                cat_name = exp.category.name if exp.category is not None else "Sin categoría"
+                cat_color = (
+                    exp.category.color_token if exp.category is not None else "category-10"
+                )
+                prev_name, prev_color, prev_amt = cur_cat_map.get(
+                    exp.category_id, (cat_name, cat_color, Decimal("0.00"))
+                )
+                cur_cat_map[exp.category_id] = (
+                    prev_name,
+                    prev_color,
+                    prev_amt + exp.total_ars,
+                )
+            else:
+                baseline_totals[exp.category_id] += exp.total_ars
+
+        current_metrics = [
+            CategoryCurrentMetric(
+                category_id=cat_id,
+                category_name=name,
+                color_token=color,
+                current_ars=amount,
+            )
+            for cat_id, (name, color, amount) in cur_cat_map.items()
+        ]
+        detected_increases = detect_unusual_increases(
+            current_categories=current_metrics,
+            baseline_3m_totals=dict(baseline_totals),
+        )
+        unusual_items = [
+            UnusualIncreaseItem(
+                category_id=it.category_id,
+                category_name=it.category_name,
+                color_token=it.color_token,
+                current_ars=format_decimal_str(it.current_ars, MONEY_QUANT),
+                baseline_avg_ars=format_decimal_str(it.baseline_avg_ars, MONEY_QUANT),
+                delta_ars=format_decimal_str(it.delta_ars, MONEY_QUANT),
+                increase_pct=format_decimal_str(it.increase_pct, PERCENTAGE_QUANT),
+            )
+            for it in detected_increases
+        ]
+
         return StatisticsResponse(
             view_mode=effective_mode,
-            totals=compute_totals(expenses),
-            by_category=compute_category_breakdown(expenses),
-            by_origin=compute_origin_breakdown(expenses),
-            monthly_evolution=_compute_monthly_buckets(rows, periods=None),
+            totals=totals,
+            by_category=by_category,
+            by_origin=by_origin,
+            monthly_evolution=monthly_evolution,
+            daily_average_ars=format_decimal_str(daily_avg, MONEY_QUANT),
+            active_days=active_days,
+            top_categories=top_categories,
+            year_over_year=yoy_schema,
+            unusual_increases=unusual_items,
         )

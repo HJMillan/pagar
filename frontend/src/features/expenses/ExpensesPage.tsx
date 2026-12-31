@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Download,
   Pencil,
   Plus,
   Search,
@@ -36,6 +37,7 @@ import {
 } from "@/config/tokens";
 import { useCards } from "@/features/cards/useCards";
 import { CsvImportPanel } from "@/features/expenses/CsvImportPanel";
+import { useExportExpensesCsvMutation } from "@/features/reports/useReports";
 import { ExpenseFormPanel } from "@/features/expenses/ExpenseFormPanel";
 import { TemplatesPanel } from "@/features/expenses/TemplatesPanel";
 import {
@@ -94,6 +96,31 @@ export function ExpensesPage() {
 
   const deleteMutation = useDeleteExpenseMutation();
   const repeatMutation = useRepeatExpenseMutation();
+  const exportCsvMutation = useExportExpensesCsvMutation();
+
+  const handleExportCsv = () => {
+    const dateFrom = year && month ? `${year}-${String(month).padStart(2, "0")}-01` : undefined;
+    const dateTo =
+      year && month
+        ? `${year}-${String(month).padStart(2, "0")}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`
+        : undefined;
+    exportCsvMutation.mutate(
+      {
+        dateFrom,
+        dateTo,
+        categoryId: categoryId || undefined,
+        currency: currencyFilter,
+        paymentMethod,
+        cardId: cardId || undefined,
+        search: search.trim() || undefined,
+        viewMode: "accrual",
+      },
+      {
+        onSuccess: (res) => toast.success(`CSV descargado: ${res.filename}`),
+        onError: (err) => toast.error(err.message),
+      },
+    );
+  };
 
   const openNewForm = () => {
     setEditingExpense(null);
@@ -145,6 +172,14 @@ export function ExpensesPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            disabled={exportCsvMutation.isPending}
+            onClick={handleExportCsv}
+          >
+            <Download data-icon="inline-start" />
+            Exportar CSV
+          </Button>
           <Button
             variant="outline"
             onClick={() => {

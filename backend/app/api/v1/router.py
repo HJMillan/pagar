@@ -18,6 +18,7 @@ from app.api.v1.routes import (
     internal,
     recurring_expenses,
     reminders,
+    reports,
     settings,
     statistics,
     tags,
@@ -43,4 +44,5 @@ api_router.include_router(charge_rules.router)
 api_router.include_router(exchange_rates.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(statistics.router)
+api_router.include_router(reports.router)
 api_router.include_router(internal.router)
