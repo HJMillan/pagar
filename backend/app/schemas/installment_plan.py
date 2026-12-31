@@ -11,6 +11,7 @@ from app.schemas.expense import (
     MAX_LIST_ITEMS,
     MAX_MONEY_AMOUNT,
     MAX_NOTES_LENGTH,
+    Concept,
     Currency,
     ExpenseCategorySummary,
     ExpenseOrigin,
@@ -26,7 +27,7 @@ class InstallmentPlanCreateRequest(BaseModel):
     card_id: UUID
     category_id: UUID | None = None
     tag_ids: list[UUID] = Field(default_factory=list, max_length=MAX_LIST_ITEMS)
-    concept: str = Field(min_length=1, max_length=160)
+    concept: Concept
     purchase_date: date
     currency: Currency = "ARS"
     input_mode: InstallmentInputMode = "total"

@@ -8,6 +8,7 @@ from app.schemas.expense import (
     MAX_LIST_ITEMS,
     MAX_MONEY_AMOUNT,
     MAX_NOTES_LENGTH,
+    Concept,
     Currency,
     ExpenseOrigin,
     PaymentMethod,
@@ -17,7 +18,7 @@ from app.schemas.expense import (
 
 class ExpenseTemplateCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    concept: str = Field(min_length=1, max_length=160)
+    concept: Concept
     amount: Decimal | None = Field(
         default=None, gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False
     )
@@ -33,7 +34,7 @@ class ExpenseTemplateCreateRequest(BaseModel):
 
 class ExpenseTemplateUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
-    concept: str | None = Field(default=None, min_length=1, max_length=160)
+    concept: Concept | None = None
     amount: Decimal | None = Field(
         default=None, gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False
     )

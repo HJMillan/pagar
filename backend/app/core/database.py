@@ -22,6 +22,8 @@ def create_engine_for_settings(settings: Settings) -> AsyncEngine:
     engine_kwargs: dict[str, Any] = {
         "echo": False,
         "future": True,
+        # Keeps amounts and concepts out of error messages (logs and Sentry)
+        "hide_parameters": True,
     }
     if settings.database_pool_mode == "null_pool":
         engine_kwargs["poolclass"] = NullPool

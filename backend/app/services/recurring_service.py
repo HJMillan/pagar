@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import utc_now
 from app.core.errors import AppError, ErrorCode
 from app.core.money import MONEY_QUANT, format_decimal_str, round_money, today_ar
+from app.core.observability import capture_exception
 from app.models.recurring_expense import RecurringExpense
 from app.repositories.card_repository import CardRepository
 from app.repositories.category_repository import CategoryRepository
@@ -449,6 +450,8 @@ class RecurringService:
         errors: list[ProcessRecurringErrorItem] = []
 
         for rule in due_rules:
+            # Read up front: a rolled back savepoint can expire the rule's attributes.
+            rule_id, rule_concept = rule.id, rule.concept
             for _ in range(max_cycles_per_rule):
                 if not rule.active or rule.next_due_date > target_date:
                     break
@@ -476,10 +479,23 @@ class RecurringService:
                     failed_count += 1
                     errors.append(
                         ProcessRecurringErrorItem(
-                            recurring_id=rule.id,
-                            concept=rule.concept,
+                            recurring_id=rule_id,
+                            concept=rule_concept,
                             error_code=exc.code.value,
                             message=exc.message,
+                        )
+                    )
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    # One user's rule must never stop everybody else's.
+                    capture_exception(exc, tags={"job": "process_recurring_rule"})
+                    failed_count += 1
+                    errors.append(
+                        ProcessRecurringErrorItem(
+                            recurring_id=rule_id,
+                            concept=rule_concept,
+                            error_code=ErrorCode.COMMON_INTERNAL_ERROR.value,
+                            message="No se pudo generar el gasto por un error interno.",
                         )
                     )
                     break

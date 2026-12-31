@@ -1,9 +1,9 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 Currency = Literal["ARS", "USD"]
 EntryType = Literal["expense", "refund"]
@@ -28,6 +28,11 @@ MAX_MONEY_AMOUNT = Decimal("999999999999.99")
 MAX_EXCHANGE_RATE = Decimal("9999999999.9999")
 MAX_NOTES_LENGTH = 1000
 MAX_LIST_ITEMS = 100
+
+# Trimmed before measuring, so a concept made only of spaces is rejected.
+Concept = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)
+]
 
 
 class ExpenseCategorySummary(BaseModel):
@@ -103,7 +108,7 @@ class ExpensePreviewResponse(BaseModel):
 
 
 class ExpenseCreateRequest(BaseModel):
-    concept: str = Field(min_length=1, max_length=160)
+    concept: Concept
     amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency = "ARS"
     entry_type: EntryType = "expense"
@@ -125,7 +130,7 @@ class ExpenseCreateRequest(BaseModel):
 
 
 class ExpenseUpdateRequest(BaseModel):
-    concept: str = Field(min_length=1, max_length=160)
+    concept: Concept
     amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency = "ARS"
     entry_type: EntryType = "expense"

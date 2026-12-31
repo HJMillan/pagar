@@ -9,6 +9,7 @@ from app.schemas.expense import (
     MAX_EXCHANGE_RATE,
     MAX_MONEY_AMOUNT,
     MAX_NOTES_LENGTH,
+    Concept,
     Currency,
 )
 
@@ -48,7 +49,7 @@ class IncomePreviewResponse(BaseModel):
 
 
 class IncomeCreateRequest(BaseModel):
-    concept: str = Field(min_length=1, max_length=160)
+    concept: Concept
     source_type: IncomeSourceType = "salary"
     amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency = "ARS"
@@ -62,7 +63,7 @@ class IncomeCreateRequest(BaseModel):
 
 
 class IncomeUpdateRequest(BaseModel):
-    concept: str = Field(min_length=1, max_length=160)
+    concept: Concept
     source_type: IncomeSourceType = "salary"
     amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency = "ARS"

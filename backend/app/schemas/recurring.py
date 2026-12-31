@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from app.schemas.expense import (
     MAX_EXCHANGE_RATE,
     MAX_MONEY_AMOUNT,
+    Concept,
     Currency,
     ExpenseCategorySummary,
     ExpenseOrigin,
@@ -28,7 +29,7 @@ ReminderStatus = Literal["pending", "completed", "dismissed"]
 
 
 class RecurringExpenseCreateRequest(BaseModel):
-    concept: str = Field(min_length=1, max_length=160)
+    concept: Concept
     kind: RecurringKind = "recurring"
     amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency = "ARS"
@@ -49,7 +50,7 @@ class RecurringExpenseCreateRequest(BaseModel):
 
 
 class RecurringExpenseUpdateRequest(BaseModel):
-    concept: str = Field(min_length=1, max_length=160)
+    concept: Concept
     kind: RecurringKind = "recurring"
     amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency = "ARS"

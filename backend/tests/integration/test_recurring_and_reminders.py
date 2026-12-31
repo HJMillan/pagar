@@ -217,6 +217,93 @@ async def test_auto_create_ignores_manual_rules_and_idempotency(
     assert cron_resp.json()["created_count"] == 0
 
 
+async def test_one_failing_rule_does_not_stop_the_others(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    csrf = await _create_and_login(client, db_session, email="rec_isolated@pag.ar", role="admin")
+    today = today_ar()
+    rate_resp = await client.post(
+        "/api/v1/exchange-rates",
+        headers={"X-CSRF-Token": csrf},
+        json={
+            "quote_kind": "billete",
+            "buy": "950.0000",
+            "sell": "1000.0000",
+            "rate_date": today.isoformat(),
+        },
+    )
+    assert rate_resp.status_code == 201
+
+    common = {
+        "kind": "recurring",
+        "payment_method": "debit",
+        "frequency": "monthly",
+        "start_date": today.isoformat(),
+        "next_due_date": today.isoformat(),
+        "auto_create": True,
+    }
+    # Fits in the rule, but its ARS equivalent overflows NUMERIC(14, 2)
+    overflow_resp = await client.post(
+        "/api/v1/recurring-expenses",
+        headers={"X-CSRF-Token": csrf},
+        json={
+            **common,
+            "concept": "Monto imposible",
+            "amount": "999999999999.99",
+            "currency": "USD",
+            "expense_origin": "exempt",
+            "usd_settlement": "own_usd",
+        },
+    )
+    assert overflow_resp.status_code == 201
+
+    # A different user must still get their expense
+    other_csrf = await _create_and_login(client, db_session, email="rec_healthy@pag.ar")
+    healthy_resp = await client.post(
+        "/api/v1/recurring-expenses",
+        headers={"X-CSRF-Token": other_csrf},
+        json={**common, "concept": "Alquiler", "amount": "350000.00", "currency": "ARS"},
+    )
+    assert healthy_resp.status_code == 201
+
+    cron_resp = await client.post(
+        "/api/v1/internal/process-recurring",
+        headers={"X-Cron-Secret": get_settings().cron_secret},
+    )
+    assert cron_resp.status_code == 200
+    cron_data = cron_resp.json()
+    assert cron_data["created_count"] == 1
+    assert cron_data["failed_count"] == 1
+    assert cron_data["errors"][0]["recurring_id"] == overflow_resp.json()["id"]
+    assert cron_data["errors"][0]["error_code"] == "COMMON_INTERNAL_ERROR"
+
+    items = (await client.get("/api/v1/expenses")).json()["items"]
+    assert [item["concept"] for item in items] == ["Alquiler"]
+
+
+async def test_recurring_rejects_blank_concept(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    csrf = await _create_and_login(client, db_session, email="rec_blank@pag.ar")
+    today = today_ar()
+    resp = await client.post(
+        "/api/v1/recurring-expenses",
+        headers={"X-CSRF-Token": csrf},
+        json={
+            "concept": "   ",
+            "kind": "recurring",
+            "amount": "1000.00",
+            "currency": "ARS",
+            "payment_method": "debit",
+            "frequency": "monthly",
+            "start_date": today.isoformat(),
+        },
+    )
+    assert resp.status_code == 422
+
+
 async def test_unified_calendar_alerts_reminders_and_dashboard(
     client: AsyncClient,
     db_session: AsyncSession,
