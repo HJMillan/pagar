@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
@@ -29,6 +30,7 @@ import {
   getCurrentMonthAr,
   getTodayArIso,
   isValidPositiveDecimal,
+  normalizeDecimalInput,
 } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
@@ -47,6 +49,7 @@ export function InstallmentsTab() {
   const commitmentsQuery = useInstallmentCommitments();
   const createMutation = useCreateInstallmentPlanMutation();
   const cancelMutation = useCancelInstallmentPlanMutation();
+  const { confirm, confirmDialog } = useConfirm();
 
   const [cardId, setCardId] = useState("");
   const [concept, setConcept] = useState("");
@@ -101,7 +104,7 @@ export function InstallmentsTab() {
       return;
     }
 
-    const normalizedAmount = amountValue.trim().replace(",", ".");
+    const normalizedAmount = normalizeDecimalInput(amountValue);
     try {
       await createMutation.mutateAsync({
         card_id: effectiveCardId,
@@ -127,6 +130,12 @@ export function InstallmentsTab() {
   };
 
   const handleCancelPlan = async (id: string, name: string) => {
+    const accepted = await confirm({
+      title: `¿Anular las cuotas pendientes de «${name}»?`,
+      description: "Las cuotas ya pagadas se conservan. Un plan anulado no se puede reactivar.",
+      confirmLabel: "Anular cuotas",
+    });
+    if (!accepted) return;
     try {
       await cancelMutation.mutateAsync(id);
       toast.success(`Cuotas pendientes de «${name}» anuladas.`);
@@ -229,7 +238,7 @@ export function InstallmentsTab() {
                 <Input
                   id="plan-amount"
                   inputMode="decimal"
-                  placeholder="1200.00"
+                  placeholder="1.200,00"
                   value={amountValue}
                   onChange={(e) => setAmountValue(e.target.value)}
                 />
@@ -464,6 +473,7 @@ export function InstallmentsTab() {
           )}
         </CardContent>
       </Card>
+      {confirmDialog}
     </div>
   );
 }

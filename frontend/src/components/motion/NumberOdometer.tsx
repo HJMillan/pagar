@@ -4,6 +4,9 @@ import { cn } from "@/lib/utils";
 
 const DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 
+/** Height of one digit cell; must match the `1.15em` classes below. */
+const DIGIT_HEIGHT_EM = 1.15;
+
 interface NumberOdometerProps {
   value: string;
   className?: string;
@@ -29,7 +32,9 @@ export function NumberOdometer({ value, className }: NumberOdometerProps) {
                 <motion.span
                   className="flex flex-col items-center leading-[1.15em]"
                   initial={false}
-                  animate={{ y: `-${digit * 10}%` }}
+                  // Offset in em, not %: the strip is stretched to the cell height, so a
+                  // percentage would move a fraction of one digit and show the wrong number.
+                  animate={{ y: `${-digit * DIGIT_HEIGHT_EM}em` }}
                   transition={
                     prefersReduced
                       ? { duration: 0 }

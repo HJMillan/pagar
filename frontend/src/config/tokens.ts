@@ -162,3 +162,8 @@ export const ENTRY_TYPE_LABELS: Record<string, string> = {
   expense: "Gasto",
   refund: "Reintegro",
 };
+
+export const VIEW_MODE_TABS = [
+  { id: "accrual", label: "Devengado" },
+  { id: "cash", label: "Caja" },
+] as const;

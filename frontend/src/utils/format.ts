@@ -31,6 +31,11 @@ export function formatUsd(amount: string): string {
     : `USD ${arsFormatter.format(num)}`;
 }
 
+/** Formats a backend percentage string ("17.99") as "17,99%". */
+export function formatPercentAr(value: string): string {
+  return `${arsFormatter.format(parseDecimalString(value))}%`;
+}
+
 export function formatRateAr(rate: string): string {
   return `$ ${rateFormatter.format(parseDecimalString(rate))}`;
 }
@@ -64,13 +69,40 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 export const MAX_MONEY_AMOUNT = 999_999_999_999.99;
 export const MAX_EXCHANGE_RATE = 9_999_999_999.9999;
 
+const THOUSANDS_ONLY_REGEX = /^[1-9]\d{0,2}(\.\d{3}){2,}$/;
+const AMBIGUOUS_DOT_REGEX = /^[1-9]\d{0,2}\.\d{3}$/;
+const AR_DECIMAL_REGEX = /^(\d+|[1-9]\d{0,2}(?:\.\d{3})+),(\d+)$/;
+
+/**
+ * Converts what the user typed to the decimal string the API expects, without going through
+ * a float. Accepts es-AR ("1.234,56", "1.234.567", "1234,56") and plain decimals
+ * ("1234.56"). Anything else is returned trimmed, so validators reject it.
+ */
+export function normalizeDecimalInput(raw: string): string {
+  const trimmed = raw.trim();
+  const arDecimal = AR_DECIMAL_REGEX.exec(trimmed);
+  if (arDecimal?.[1] && arDecimal[2]) {
+    return `${arDecimal[1].replaceAll(".", "")}.${arDecimal[2]}`;
+  }
+  if (THOUSANDS_ONLY_REGEX.test(trimmed)) {
+    return trimmed.replaceAll(".", "");
+  }
+  return trimmed;
+}
+
+/** Shows a backend decimal string ("12500.50") in an editable field as "12500,50". */
+export function toDecimalInput(value: string): string {
+  return value.replace(".", ",");
+}
+
+/** Rejects "1.050": it could mean 1050 or 1,05, and guessing wrong is a 1000x error. */
 export function isValidPositiveDecimal(
   raw: string,
   maxDecimals = 2,
   maxValue = MAX_MONEY_AMOUNT,
 ): boolean {
-  const normalized = raw.trim().replace(",", ".");
-  if (!normalized) {
+  const normalized = normalizeDecimalInput(raw);
+  if (!normalized || AMBIGUOUS_DOT_REGEX.test(raw.trim())) {
     return false;
   }
   const intDigits = maxDecimals === 4 ? 10 : 12;

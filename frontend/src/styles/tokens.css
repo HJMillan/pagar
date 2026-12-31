@@ -14,27 +14,27 @@
   --muted-foreground: oklch(0.5 0.015 260);
   --accent: oklch(0.945 0.008 260);
   --accent-foreground: oklch(0.205 0.016 260);
-  --destructive: oklch(0.577 0.215 27.3);
+  --destructive: oklch(0.502 0.215 27.3);
   --destructive-foreground: oklch(0.985 0 0);
   --success: oklch(0.48 0.15 150);
   --success-foreground: oklch(0.985 0 0);
-  --warning: oklch(0.55 0.15 70);
+  --warning: oklch(0.505 0.15 70);
   --warning-foreground: oklch(0.985 0 0);
   --border: oklch(0.91 0.006 260);
-  --input: oklch(0.91 0.006 260);
+  --input: oklch(0.65 0.006 260);
   --ring: oklch(0.55 0.02 260);
 
-  --card-neutral: oklch(0.52 0.02 260);
-  --category-1: oklch(0.62 0.17 255);
-  --category-2: oklch(0.64 0.16 155);
-  --category-3: oklch(0.56 0.15 65);
-  --category-4: oklch(0.6 0.19 20);
-  --category-5: oklch(0.58 0.18 300);
-  --category-6: oklch(0.66 0.14 200);
-  --category-7: oklch(0.52 0.15 120);
-  --category-8: oklch(0.62 0.18 345);
-  --category-9: oklch(0.55 0.12 230);
-  --category-10: oklch(0.54 0.02 260);
+  --card-neutral: oklch(0.5 0.02 260);
+  --category-1: oklch(0.5 0.17 255);
+  --category-2: oklch(0.47 0.16 155);
+  --category-3: oklch(0.505 0.15 65);
+  --category-4: oklch(0.515 0.19 20);
+  --category-5: oklch(0.52 0.18 300);
+  --category-6: oklch(0.465 0.14 200);
+  --category-7: oklch(0.49 0.15 120);
+  --category-8: oklch(0.52 0.18 345);
+  --category-9: oklch(0.485 0.12 230);
+  --category-10: oklch(0.5 0.02 260);
 
   --surface-elevated: oklch(1 0 0);
   --surface-glass: oklch(0.985 0.002 247 / 0.8);
@@ -59,13 +59,13 @@
   --accent: oklch(0.25 0.022 265);
   --accent-foreground: oklch(0.96 0.005 260);
   --destructive: oklch(0.65 0.2 25);
-  --destructive-foreground: oklch(0.98 0 0);
+  --destructive-foreground: oklch(0.13 0.03 25);
   --success: oklch(0.7 0.16 152);
   --success-foreground: oklch(0.13 0.03 152);
   --warning: oklch(0.78 0.15 78);
   --warning-foreground: oklch(0.18 0.04 78);
   --border: oklch(0.255 0.018 265);
-  --input: oklch(0.255 0.018 265);
+  --input: oklch(0.49 0.018 265);
   --ring: oklch(0.62 0.03 260);
 
   --card-neutral: oklch(0.68 0.02 260);

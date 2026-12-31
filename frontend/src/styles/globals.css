@@ -168,7 +168,8 @@
   opacity: 1;
 }
 
-body:has(dialog.mobile-nav-drawer[open]) {
+body:has(dialog.mobile-nav-drawer[open]),
+body:has(dialog.confirm-dialog[open]) {
   overflow: hidden;
 }
 
@@ -202,6 +203,37 @@ body:has(dialog.mobile-nav-drawer[open]) {
 @media (prefers-reduced-motion: reduce) {
   .mobile-nav-drawer,
   .mobile-nav-drawer::backdrop {
+    transition: none;
+  }
+}
+
+.confirm-dialog {
+  margin: auto;
+  width: min(26rem, calc(100vw - 2rem));
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  padding: 0;
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease;
+}
+
+.confirm-dialog::backdrop {
+  background: color-mix(in oklch, var(--background) 68%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+@starting-style {
+  .confirm-dialog[open] {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confirm-dialog {
     transition: none;
   }
 }

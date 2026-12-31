@@ -88,7 +88,7 @@ describe("RegisterPage", () => {
 
     renderRegister();
 
-    await screen.findByRole("option", { name: /Santa Fe \(3\.00%\)/i });
+    await screen.findByRole("option", { name: /Santa Fe \(3,00%\)/i });
     await user.type(screen.getByLabelText("Nombre"), "Ana");
     await user.type(screen.getByLabelText("Email"), "ana@pag.ar");
     await user.type(screen.getByLabelText("Contraseña"), "Password123!");

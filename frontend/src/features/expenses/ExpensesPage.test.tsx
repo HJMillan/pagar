@@ -167,6 +167,78 @@ describe("ExpensesPage", () => {
     });
   });
 
+  it("asks for confirmation before deleting an expense", async () => {
+    let deleteCalls = 0;
+    server.use(
+      http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
+      http.get("*/api/v1/tags", () => HttpResponse.json([])),
+      http.get("*/api/v1/cards", () => HttpResponse.json([])),
+      http.get("*/api/v1/expense-templates", () => HttpResponse.json([])),
+      http.get("*/api/v1/expenses", () =>
+        HttpResponse.json({
+          items: deleteCalls === 0 ? [SAMPLE_EXPENSE] : [],
+          page: 1,
+          page_size: 10,
+          total: deleteCalls === 0 ? 1 : 0,
+          total_pages: deleteCalls === 0 ? 1 : 0,
+        }),
+      ),
+      http.delete("*/api/v1/expenses/:id", () => {
+        deleteCalls += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderExpenses();
+
+    await user.click(await screen.findByRole("button", { name: "Eliminar Supermercado Día" }));
+    expect(
+      screen.getByRole("alertdialog", { name: "¿Eliminar «Supermercado Día»?" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(deleteCalls).toBe(0);
+
+    await user.click(screen.getByRole("button", { name: "Eliminar Supermercado Día" }));
+    await user.click(screen.getByRole("button", { name: "Eliminar" }));
+    await waitFor(() => expect(deleteCalls).toBe(1));
+  });
+
+  it("accepts es-AR amounts and links field errors to their control", async () => {
+    let previewAmount: unknown = null;
+    server.use(
+      http.get("*/api/v1/categories", () => HttpResponse.json([])),
+      http.get("*/api/v1/tags", () => HttpResponse.json([])),
+      http.get("*/api/v1/cards", () => HttpResponse.json([])),
+      http.get("*/api/v1/expense-templates", () => HttpResponse.json([])),
+      http.get("*/api/v1/expenses", () =>
+        HttpResponse.json({ items: [], page: 1, page_size: 10, total: 0, total_pages: 0 }),
+      ),
+      http.post("*/api/v1/expenses/preview", async ({ request }) => {
+        previewAmount = ((await request.json()) as { amount: string }).amount;
+        return HttpResponse.json(
+          { error: { code: "COMMON_ERROR", message: "x", details: null, request_id: "1" } },
+          { status: 400 },
+        );
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderExpenses();
+    await user.click(await screen.findByRole("button", { name: /nuevo gasto/i }));
+    await user.click(screen.getByRole("button", { name: /guardar gasto/i }));
+
+    const amount = screen.getByLabelText("Monto (ARS)");
+    await waitFor(() => expect(amount).toHaveAccessibleDescription("Ingresá un monto."));
+
+    await user.type(amount, "1.234,56");
+    await waitFor(() => expect(amount).not.toHaveAttribute("aria-describedby"));
+    await user.click(screen.getByRole("button", { name: /vista previa/i }));
+    await waitFor(() => expect(previewAmount).toBe("1234.56"));
+  });
+
   it("applies a template to prefill the new expense form", async () => {
     const template = {
       id: "55555555-5555-5555-5555-555555555555",
@@ -202,7 +274,7 @@ describe("ExpensesPage", () => {
     await user.click(await screen.findByRole("button", { name: /^usar$/i }));
 
     expect(await screen.findByLabelText("Concepto")).toHaveValue("Café espresso");
-    expect(screen.getByLabelText("Monto (ARS)")).toHaveValue("3500.00");
+    expect(screen.getByLabelText("Monto (ARS)")).toHaveValue("3500,00");
   });
 
   it("previews USD foreign_digital_service with own_usd and allows toggling taxes", async () => {

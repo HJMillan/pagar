@@ -53,6 +53,7 @@ test("expenses flow: create with preview, edit, repeat, template, delete, reload
 
   // Delete one expense and confirm persistence after reload
   await page.getByRole("button", { name: "Eliminar Café espresso" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar" }).click();
   await expect(page.getByText("2 gastos encontrados")).toBeVisible();
 
   await page.reload();

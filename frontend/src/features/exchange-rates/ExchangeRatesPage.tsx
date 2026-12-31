@@ -22,6 +22,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageSectionSkeleton, Skeleton } from "@/components/ui/skeleton";
@@ -41,6 +42,7 @@ import {
   getTodayArIso,
   isValidPositiveDecimal,
   MAX_EXCHANGE_RATE,
+  normalizeDecimalInput,
 } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
@@ -177,8 +179,8 @@ export function ExchangeRatesPage() {
     try {
       await createManualMutation.mutateAsync({
         quote_kind: values.quote_kind,
-        buy: values.buy.replace(",", "."),
-        sell: values.sell.replace(",", "."),
+        buy: normalizeDecimalInput(values.buy),
+        sell: normalizeDecimalInput(values.sell),
         rate_date: values.rate_date,
       });
       reset({
@@ -262,13 +264,11 @@ export function ExchangeRatesPage() {
                   <Input
                     id="rate-buy"
                     inputMode="decimal"
-                    placeholder="980.0000"
-                    aria-invalid={Boolean(errors.buy)}
+                    placeholder="980,0000"
+                    {...fieldErrorProps("rate-buy", errors.buy)}
                     {...register("buy")}
                   />
-                  {errors.buy ? (
-                    <p className="text-xs text-destructive">{errors.buy.message}</p>
-                  ) : null}
+                  <FieldError fieldId="rate-buy" message={errors.buy?.message} />
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -276,13 +276,11 @@ export function ExchangeRatesPage() {
                   <Input
                     id="rate-sell"
                     inputMode="decimal"
-                    placeholder="1000.0000"
-                    aria-invalid={Boolean(errors.sell)}
+                    placeholder="1.000,0000"
+                    {...fieldErrorProps("rate-sell", errors.sell)}
                     {...register("sell")}
                   />
-                  {errors.sell ? (
-                    <p className="text-xs text-destructive">{errors.sell.message}</p>
-                  ) : null}
+                  <FieldError fieldId="rate-sell" message={errors.sell?.message} />
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -290,12 +288,10 @@ export function ExchangeRatesPage() {
                   <Input
                     id="rate-date"
                     type="date"
-                    aria-invalid={Boolean(errors.rate_date)}
+                    {...fieldErrorProps("rate-date", errors.rate_date)}
                     {...register("rate_date")}
                   />
-                  {errors.rate_date ? (
-                    <p className="text-xs text-destructive">{errors.rate_date.message}</p>
-                  ) : null}
+                  <FieldError fieldId="rate-date" message={errors.rate_date?.message} />
                 </div>
               </div>
             </CardContent>

@@ -25,7 +25,9 @@ import { NumberOdometer } from "@/components/motion/NumberOdometer";
 import { SwipeActionRow } from "@/components/motion/SwipeActionRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import {
   Card,
@@ -36,6 +38,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TabList, TabPanel } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { ROUTES } from "@/config/routes";
 import {
@@ -80,6 +83,9 @@ import {
   getCurrentMonthAr,
   getTodayArIso,
   isValidPositiveDecimal,
+  MAX_EXCHANGE_RATE,
+  normalizeDecimalInput,
+  toDecimalInput,
 } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
@@ -171,10 +177,6 @@ const reminderSchema = z.object({
 
 type ReminderFormValues = z.infer<typeof reminderSchema>;
 
-function normalizeNumeric(raw: string): string {
-  return raw.trim().replace(",", ".");
-}
-
 function getDueBadgeVariant(status: DueStatus) {
   if (status === "overdue") return "destructive" as const;
   if (status === "due_today" || status === "due_soon") return "secondary" as const;
@@ -222,6 +224,12 @@ function buildMonthGridCells(year: number, month: number): Array<string | null> 
   }
   return cells;
 }
+
+const DUE_TABS = [
+  { id: "calendar", label: "Calendario" },
+  { id: "recurring", label: "Recurrentes y suscripciones" },
+  { id: "reminders", label: "Recordatorios" },
+] as const;
 
 export function DueDatesPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("calendar");
@@ -281,6 +289,7 @@ export function DueDatesPage() {
   const createRecurring = useCreateRecurringMutation();
   const updateRecurring = useUpdateRecurringMutation();
   const deleteRecurring = useDeleteRecurringMutation();
+  const { confirm, confirmDialog } = useConfirm();
   const generateRecurring = useGenerateRecurringMutation();
   const skipRecurring = useSkipRecurringMutation();
 
@@ -392,7 +401,7 @@ export function DueDatesPage() {
     recurringForm.reset({
       concept: rec.concept,
       kind: rec.kind,
-      amount: rec.amount,
+      amount: toDecimalInput(rec.amount),
       currency: rec.currency,
       payment_method: rec.payment_method,
       category_id: rec.category_id ?? "",
@@ -431,7 +440,7 @@ export function DueDatesPage() {
     reminderForm.reset({
       title: rem.title,
       due_date: rem.due_date,
-      amount: rem.amount ?? "",
+      amount: toDecimalInput(rem.amount ?? ""),
       currency: rem.currency,
       category_id: rem.category_id ?? "",
       remind_days_before: String(rem.remind_days_before),
@@ -449,7 +458,7 @@ export function DueDatesPage() {
     dueDate: string;
   }) => {
     setGenerateTarget(target);
-    setGenAmount(target.amount);
+    setGenAmount(toDecimalInput(target.amount));
     setGenDate(target.dueDate);
     setGenManualRate("");
   };
@@ -458,7 +467,7 @@ export function DueDatesPage() {
     const commonBody = {
       concept: values.concept.trim(),
       kind: values.kind as RecurringKind,
-      amount: normalizeNumeric(values.amount),
+      amount: normalizeDecimalInput(values.amount),
       currency: values.currency,
       payment_method: values.payment_method,
       category_id: values.category_id || null,
@@ -502,7 +511,7 @@ export function DueDatesPage() {
     const body = {
       title: values.title.trim(),
       due_date: values.due_date,
-      amount: values.amount.trim() ? normalizeNumeric(values.amount) : null,
+      amount: values.amount.trim() ? normalizeDecimalInput(values.amount) : null,
       currency: values.currency,
       category_id: values.category_id || null,
       remind_days_before: Number(values.remind_days_before),
@@ -526,15 +535,15 @@ export function DueDatesPage() {
 
   const handleConfirmGenerate = async () => {
     if (!generateTarget) return;
-    const normalizedAmount = normalizeNumeric(genAmount);
-    if (Number.isNaN(Number(normalizedAmount)) || Number(normalizedAmount) <= 0) {
+    const normalizedAmount = normalizeDecimalInput(genAmount);
+    if (!isValidPositiveDecimal(genAmount, 2)) {
       toast.error("Ingresá un monto válido mayor a 0.");
       return;
     }
-    const normalizedRate = genManualRate.trim() ? normalizeNumeric(genManualRate) : undefined;
+    const normalizedRate = genManualRate.trim() ? normalizeDecimalInput(genManualRate) : undefined;
     if (
       normalizedRate !== undefined &&
-      (Number.isNaN(Number(normalizedRate)) || Number(normalizedRate) <= 0)
+      !isValidPositiveDecimal(genManualRate, 4, MAX_EXCHANGE_RATE)
     ) {
       toast.error("La cotización manual debe ser mayor a 0.");
       return;
@@ -569,6 +578,12 @@ export function DueDatesPage() {
   };
 
   const handleDeleteRecurring = async (rec: RecurringExpenseResponse) => {
+    const accepted = await confirm({
+      title: `¿Eliminar «${rec.concept}»?`,
+      description: "No se van a generar más vencimientos. Los gastos ya registrados se conservan.",
+      confirmLabel: "Eliminar",
+    });
+    if (!accepted) return;
     try {
       await deleteRecurring.mutateAsync(rec.id);
       toast.success(`"${rec.concept}" eliminado.`);
@@ -597,6 +612,12 @@ export function DueDatesPage() {
   };
 
   const handleDeleteReminder = async (rem: ReminderResponse) => {
+    const accepted = await confirm({
+      title: `¿Eliminar «${rem.title}»?`,
+      description: "El recordatorio se quita de tu agenda y no vas a poder recuperarlo.",
+      confirmLabel: "Eliminar",
+    });
+    if (!accepted) return;
     try {
       await deleteReminder.mutateAsync(rem.id);
       toast.success(`"${rem.title}" eliminado.`);
@@ -764,39 +785,19 @@ export function DueDatesPage() {
       </AnimatePresence>
 
       {/* Tabs */}
-      <div
-        role="tablist"
-        aria-label="Secciones de vencimientos"
-        className="inline-flex w-fit flex-wrap rounded-lg border border-border bg-secondary/40 p-1"
-      >
-        {(
-          [
-            { id: "calendar", label: "Calendario" },
-            { id: "recurring", label: "Recurrentes y suscripciones" },
-            { id: "reminders", label: "Recordatorios" },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-              activeTab === tab.id
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <TabList
+        ariaLabel="Secciones de vencimientos"
+        items={DUE_TABS}
+        value={activeTab}
+        onValueChange={setActiveTab}
+        panelId="due-dates-panel"
+        className="w-fit flex-wrap"
+        tabClassName="text-sm"
+      />
 
       {/* Calendar Tab */}
       {activeTab === "calendar" ? (
-        <div className="flex flex-col gap-4">
+        <TabPanel id="due-dates-panel" value={activeTab} className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <Input
@@ -1026,11 +1027,12 @@ export function DueDatesPage() {
                           )
                         ) : null}
                         {isCardSource ? (
-                          <Link to={ROUTES.cards}>
-                            <Button type="button" size="sm" variant="outline">
-                              <CreditCard data-icon="inline-start" />
-                              Ver tarjetas
-                            </Button>
+                          <Link
+                            to={ROUTES.cards}
+                            className={buttonVariants({ variant: "outline", size: "sm" })}
+                          >
+                            <CreditCard data-icon="inline-start" />
+                            Ver tarjetas
                           </Link>
                         ) : null}
                       </div>
@@ -1040,12 +1042,12 @@ export function DueDatesPage() {
               )}
             </CardContent>
           </Card>
-        </div>
+        </TabPanel>
       ) : null}
 
       {/* Recurring Tab */}
       {activeTab === "recurring" ? (
-        <div className="flex flex-col gap-4">
+        <TabPanel id="due-dates-panel" value={activeTab} className="flex flex-col gap-4">
           <AnimatePresence initial={false}>
             {showRecurringForm ? (
               <DeleteCollapseItem key="recurring-form">
@@ -1081,13 +1083,10 @@ export function DueDatesPage() {
                         <Input
                           id="rec-concept"
                           placeholder="Ej. Netflix, Alquiler, Luz"
+                          {...fieldErrorProps("rec-concept", recurringForm.formState.errors.concept)}
                           {...recurringForm.register("concept")}
                         />
-                        {recurringForm.formState.errors.concept ? (
-                          <p className="text-xs text-destructive">
-                            {recurringForm.formState.errors.concept.message}
-                          </p>
-                        ) : null}
+                        <FieldError fieldId="rec-concept" message={recurringForm.formState.errors.concept?.message} />
                       </div>
 
                       <div className="flex flex-col gap-1.5">
@@ -1110,14 +1109,11 @@ export function DueDatesPage() {
                         <Input
                           id="rec-amount"
                           inputMode="decimal"
-                          placeholder="0.00"
+                          placeholder="0,00"
+                          {...fieldErrorProps("rec-amount", recurringForm.formState.errors.amount)}
                           {...recurringForm.register("amount")}
                         />
-                        {recurringForm.formState.errors.amount ? (
-                          <p className="text-xs text-destructive">
-                            {recurringForm.formState.errors.amount.message}
-                          </p>
-                        ) : null}
+                        <FieldError fieldId="rec-amount" message={recurringForm.formState.errors.amount?.message} />
                       </div>
 
                       <div className="flex flex-col gap-1.5">
@@ -1169,6 +1165,7 @@ export function DueDatesPage() {
                           <select
                             id="rec-card"
                             className={SELECT_CLASS_NAME}
+                            {...fieldErrorProps("rec-card", recurringForm.formState.errors.card_id)}
                             {...recurringForm.register("card_id")}
                           >
                             <option value="">Seleccionar tarjeta</option>
@@ -1178,11 +1175,7 @@ export function DueDatesPage() {
                               </option>
                             ))}
                           </select>
-                          {recurringForm.formState.errors.card_id ? (
-                            <p className="text-xs text-destructive">
-                              {recurringForm.formState.errors.card_id.message}
-                            </p>
-                          ) : null}
+                          <FieldError fieldId="rec-card" message={recurringForm.formState.errors.card_id?.message} />
                         </div>
                       ) : null}
 
@@ -1239,14 +1232,10 @@ export function DueDatesPage() {
                         <Input
                           id="rec-start-date"
                           type="date"
-                          aria-invalid={Boolean(recurringForm.formState.errors.start_date)}
+                          {...fieldErrorProps("rec-start-date", recurringForm.formState.errors.start_date)}
                           {...recurringForm.register("start_date")}
                         />
-                        {recurringForm.formState.errors.start_date ? (
-                          <p className="text-xs text-destructive">
-                            {recurringForm.formState.errors.start_date.message}
-                          </p>
-                        ) : null}
+                        <FieldError fieldId="rec-start-date" message={recurringForm.formState.errors.start_date?.message} />
                       </div>
 
                       <div className="flex flex-col gap-1.5">
@@ -1254,14 +1243,10 @@ export function DueDatesPage() {
                         <Input
                           id="rec-next-due"
                           type="date"
-                          aria-invalid={Boolean(recurringForm.formState.errors.next_due_date)}
+                          {...fieldErrorProps("rec-next-due", recurringForm.formState.errors.next_due_date)}
                           {...recurringForm.register("next_due_date")}
                         />
-                        {recurringForm.formState.errors.next_due_date ? (
-                          <p className="text-xs text-destructive">
-                            {recurringForm.formState.errors.next_due_date.message}
-                          </p>
-                        ) : null}
+                        <FieldError fieldId="rec-next-due" message={recurringForm.formState.errors.next_due_date?.message} />
                       </div>
 
                       <div className="flex flex-col gap-1.5">
@@ -1269,14 +1254,10 @@ export function DueDatesPage() {
                         <Input
                           id="rec-end-date"
                           type="date"
-                          aria-invalid={Boolean(recurringForm.formState.errors.end_date)}
+                          {...fieldErrorProps("rec-end-date", recurringForm.formState.errors.end_date)}
                           {...recurringForm.register("end_date")}
                         />
-                        {recurringForm.formState.errors.end_date ? (
-                          <p className="text-xs text-destructive">
-                            {recurringForm.formState.errors.end_date.message}
-                          </p>
-                        ) : null}
+                        <FieldError fieldId="rec-end-date" message={recurringForm.formState.errors.end_date?.message} />
                       </div>
 
                       <div className="flex flex-col gap-1.5">
@@ -1286,28 +1267,20 @@ export function DueDatesPage() {
                           type="number"
                           min={0}
                           max={60}
-                          aria-invalid={Boolean(recurringForm.formState.errors.remind_days_before)}
+                          {...fieldErrorProps("rec-remind", recurringForm.formState.errors.remind_days_before)}
                           {...recurringForm.register("remind_days_before")}
                         />
-                        {recurringForm.formState.errors.remind_days_before ? (
-                          <p className="text-xs text-destructive">
-                            {recurringForm.formState.errors.remind_days_before.message}
-                          </p>
-                        ) : null}
+                        <FieldError fieldId="rec-remind" message={recurringForm.formState.errors.remind_days_before?.message} />
                       </div>
 
                       <div className="flex flex-col gap-1.5">
                         <Label htmlFor="rec-notes">Notas (opcional)</Label>
                         <Input
                           id="rec-notes"
-                          aria-invalid={Boolean(recurringForm.formState.errors.notes)}
+                          {...fieldErrorProps("rec-notes", recurringForm.formState.errors.notes)}
                           {...recurringForm.register("notes")}
                         />
-                        {recurringForm.formState.errors.notes ? (
-                          <p className="text-xs text-destructive">
-                            {recurringForm.formState.errors.notes.message}
-                          </p>
-                        ) : null}
+                        <FieldError fieldId="rec-notes" message={recurringForm.formState.errors.notes?.message} />
                       </div>
 
                       <div className="flex flex-wrap items-center gap-6 sm:col-span-2 lg:col-span-3">
@@ -1386,7 +1359,7 @@ export function DueDatesPage() {
                             label: "Eliminar",
                             icon: <Trash2 className="size-4" />,
                             variant: "destructive",
-                            onClick: () => handleDeleteRecurring(rec),
+                            onClick: () => void handleDeleteRecurring(rec),
                           },
                         ]}
                       >
@@ -1469,7 +1442,7 @@ export function DueDatesPage() {
                               size="icon"
                               variant="ghost"
                               aria-label={`Eliminar ${rec.concept}`}
-                              onClick={() => handleDeleteRecurring(rec)}
+                              onClick={() => void handleDeleteRecurring(rec)}
                             >
                               <Trash2 className="size-4" />
                             </Button>
@@ -1482,12 +1455,12 @@ export function DueDatesPage() {
               )}
             </CardContent>
           </Card>
-        </div>
+        </TabPanel>
       ) : null}
 
       {/* Reminders Tab */}
       {activeTab === "reminders" ? (
-        <div className="flex flex-col gap-4">
+        <TabPanel id="due-dates-panel" value={activeTab} className="flex flex-col gap-4">
           <AnimatePresence initial={false}>
             {showReminderForm ? (
               <DeleteCollapseItem key="reminder-form">
@@ -1521,13 +1494,10 @@ export function DueDatesPage() {
                         <Input
                           id="rem-title"
                           placeholder="Ej. Pagar patente"
+                          {...fieldErrorProps("rem-title", reminderForm.formState.errors.title)}
                           {...reminderForm.register("title")}
                         />
-                        {reminderForm.formState.errors.title ? (
-                          <p className="text-xs text-destructive">
-                            {reminderForm.formState.errors.title.message}
-                          </p>
-                        ) : null}
+                        <FieldError fieldId="rem-title" message={reminderForm.formState.errors.title?.message} />
                       </div>
 
                       <div className="flex flex-col gap-1.5">
@@ -1535,14 +1505,10 @@ export function DueDatesPage() {
                         <Input
                           id="rem-due-date"
                           type="date"
-                          aria-invalid={Boolean(reminderForm.formState.errors.due_date)}
+                          {...fieldErrorProps("rem-due-date", reminderForm.formState.errors.due_date)}
                           {...reminderForm.register("due_date")}
                         />
-                        {reminderForm.formState.errors.due_date ? (
-                          <p className="text-xs text-destructive">
-                            {reminderForm.formState.errors.due_date.message}
-                          </p>
-                        ) : null}
+                        <FieldError fieldId="rem-due-date" message={reminderForm.formState.errors.due_date?.message} />
                       </div>
 
                       <div className="flex flex-col gap-1.5">
@@ -1551,14 +1517,10 @@ export function DueDatesPage() {
                           id="rem-amount"
                           inputMode="decimal"
                           placeholder="Opcional"
-                          aria-invalid={Boolean(reminderForm.formState.errors.amount)}
+                          {...fieldErrorProps("rem-amount", reminderForm.formState.errors.amount)}
                           {...reminderForm.register("amount")}
                         />
-                        {reminderForm.formState.errors.amount ? (
-                          <p className="text-xs text-destructive">
-                            {reminderForm.formState.errors.amount.message}
-                          </p>
-                        ) : null}
+                        <FieldError fieldId="rem-amount" message={reminderForm.formState.errors.amount?.message} />
                       </div>
 
                       <div className="flex flex-col gap-1.5">
@@ -1596,28 +1558,20 @@ export function DueDatesPage() {
                           type="number"
                           min={0}
                           max={60}
-                          aria-invalid={Boolean(reminderForm.formState.errors.remind_days_before)}
+                          {...fieldErrorProps("rem-remind", reminderForm.formState.errors.remind_days_before)}
                           {...reminderForm.register("remind_days_before")}
                         />
-                        {reminderForm.formState.errors.remind_days_before ? (
-                          <p className="text-xs text-destructive">
-                            {reminderForm.formState.errors.remind_days_before.message}
-                          </p>
-                        ) : null}
+                        <FieldError fieldId="rem-remind" message={reminderForm.formState.errors.remind_days_before?.message} />
                       </div>
 
                       <div className="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-3">
                         <Label htmlFor="rem-notes">Notas (opcional)</Label>
                         <Input
                           id="rem-notes"
-                          aria-invalid={Boolean(reminderForm.formState.errors.notes)}
+                          {...fieldErrorProps("rem-notes", reminderForm.formState.errors.notes)}
                           {...reminderForm.register("notes")}
                         />
-                        {reminderForm.formState.errors.notes ? (
-                          <p className="text-xs text-destructive">
-                            {reminderForm.formState.errors.notes.message}
-                          </p>
-                        ) : null}
+                        <FieldError fieldId="rem-notes" message={reminderForm.formState.errors.notes?.message} />
                       </div>
 
                       <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-3">
@@ -1677,7 +1631,7 @@ export function DueDatesPage() {
                             label: "Eliminar",
                             icon: <Trash2 className="size-4" />,
                             variant: "destructive",
-                            onClick: () => handleDeleteReminder(rem),
+                            onClick: () => void handleDeleteReminder(rem),
                           },
                         ]}
                       >
@@ -1750,7 +1704,7 @@ export function DueDatesPage() {
                               size="icon"
                               variant="ghost"
                               aria-label={`Eliminar ${rem.title}`}
-                              onClick={() => handleDeleteReminder(rem)}
+                              onClick={() => void handleDeleteReminder(rem)}
                             >
                               <Trash2 className="size-4" />
                             </Button>
@@ -1763,8 +1717,9 @@ export function DueDatesPage() {
               )}
             </CardContent>
           </Card>
-        </div>
+        </TabPanel>
       ) : null}
+      {confirmDialog}
     </div>
   );
 }

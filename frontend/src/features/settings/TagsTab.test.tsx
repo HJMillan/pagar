@@ -72,6 +72,7 @@ describe("TagsTab", () => {
     expect(createCsrf).toBe("test-csrf-token");
 
     await user.click(screen.getByRole("button", { name: "Eliminar etiqueta Viaje" }));
+    await user.click(screen.getByRole("button", { name: "Eliminar" }));
 
     await waitFor(() => {
       expect(screen.queryByText("Viaje")).not.toBeInTheDocument();

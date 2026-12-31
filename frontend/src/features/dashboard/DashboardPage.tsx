@@ -24,7 +24,7 @@ import {
 import { NumberOdometer } from "@/components/motion/NumberOdometer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
 import {
   Card,
@@ -34,6 +34,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { TabList } from "@/components/ui/tabs";
 import { ROUTES } from "@/config/routes";
 import {
   BUDGET_STATUS_LABELS,
@@ -44,11 +45,18 @@ import {
   getColorBadgeClass,
   getColorCssVar,
   getColorDotClass,
+  VIEW_MODE_TABS,
 } from "@/config/tokens";
 import { useUserSettings } from "@/features/auth/useAuth";
 import { useDashboardSummary, type ViewMode } from "@/features/dashboard/useAnalytics";
 import { cn } from "@/lib/utils";
-import { formatArs, formatDateAr, formatUsd, getCurrentMonthAr } from "@/utils/format";
+import {
+  formatArs,
+  formatDateAr,
+  formatPercentAr,
+  formatUsd,
+  getCurrentMonthAr,
+} from "@/utils/format";
 
 export function DashboardPage() {
   const [monthValue, setMonthValue] = useState(getCurrentMonthAr);
@@ -112,37 +120,15 @@ export function DashboardPage() {
             }}
           />
 
-          <div
-            role="tablist"
-            aria-label="Modo de imputación del dashboard"
-            className="inline-flex rounded-lg border border-border bg-secondary/40 p-1"
-          >
-            {(
-              [
-                { id: "accrual", label: "Devengado" },
-                { id: "cash", label: "Caja" },
-              ] as const
-            ).map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                role="tab"
-                aria-selected={viewMode === option.id}
-                onClick={() => {
-                  setHasPickedView(true);
-                  setViewMode(option.id);
-                }}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm",
-                  viewMode === option.id
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <TabList
+            ariaLabel="Modo de imputación del dashboard"
+            items={VIEW_MODE_TABS}
+            value={viewMode}
+            onValueChange={(next) => {
+              setHasPickedView(true);
+              setViewMode(next);
+            }}
+          />
         </div>
       </div>
 
@@ -174,7 +160,7 @@ export function DashboardPage() {
                     ) : (
                       <ArrowDownRight className="size-3.5 text-success" />
                     )}
-                    {deltaPct}% vs. mes anterior
+                    {formatPercentAr(deltaPct)} vs. mes anterior
                   </span>
                 ) : (
                   <span>Sin base comparable en mes anterior</span>
@@ -234,10 +220,11 @@ export function DashboardPage() {
                     </CardDescription>
                   </div>
                 </div>
-                <Link to={ROUTES.incomes}>
-                  <Button variant="ghost" size="sm">
-                    Gestionar ingresos
-                  </Button>
+                <Link
+                  to={ROUTES.incomes}
+                  className={buttonVariants({ variant: "ghost", size: "sm" })}
+                >
+                  Gestionar ingresos
                 </Link>
               </CardHeader>
               <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -272,7 +259,7 @@ export function DashboardPage() {
                     <NumberOdometer
                       value={
                         summary.balance.savings_rate_pct !== null
-                          ? `${summary.balance.savings_rate_pct}%`
+                          ? formatPercentAr(summary.balance.savings_rate_pct)
                           : "—"
                       }
                     />
@@ -294,11 +281,12 @@ export function DashboardPage() {
                     </CardDescription>
                   </div>
                 </div>
-                <Link to={ROUTES.budgets}>
-                  <Button variant="ghost" size="sm">
-                    <Target data-icon="inline-start" />
-                    Ver presupuestos
-                  </Button>
+                <Link
+                  to={ROUTES.budgets}
+                  className={buttonVariants({ variant: "ghost", size: "sm" })}
+                >
+                  <Target data-icon="inline-start" />
+                  Ver presupuestos
                 </Link>
               </CardHeader>
               <CardContent className="flex flex-col gap-2">
@@ -315,7 +303,7 @@ export function DashboardPage() {
                         variant={alertItem.status === "exceeded" ? "destructive" : "secondary"}
                       >
                         {BUDGET_STATUS_LABELS[alertItem.status] ?? alertItem.status} (
-                        {alertItem.spent_pct}%)
+                        {formatPercentAr(alertItem.spent_pct)})
                       </Badge>
                     </div>
                     <span className="font-mono text-xs text-muted-foreground">
@@ -341,11 +329,12 @@ export function DashboardPage() {
                     </CardDescription>
                   </div>
                 </div>
-                <Link to={ROUTES.dueDates}>
-                  <Button variant="ghost" size="sm">
-                    <CalendarClock data-icon="inline-start" />
-                    Ver vencimientos
-                  </Button>
+                <Link
+                  to={ROUTES.dueDates}
+                  className={buttonVariants({ variant: "ghost", size: "sm" })}
+                >
+                  <CalendarClock data-icon="inline-start" />
+                  Ver vencimientos
                 </Link>
               </CardHeader>
               <CardContent className="flex flex-col gap-2">
@@ -397,11 +386,9 @@ export function DashboardPage() {
                     Probá cambiar el mes o alternar entre Devengado y Caja.
                   </p>
                 </div>
-                <Link to={ROUTES.expenses}>
-                  <Button>
-                    <Plus data-icon="inline-start" />
-                    Registrar mi primer gasto
-                  </Button>
+                <Link to={ROUTES.expenses} className={buttonVariants()}>
+                  <Plus data-icon="inline-start" />
+                  Registrar mi primer gasto
                 </Link>
               </CardContent>
             </Card>
@@ -456,7 +443,7 @@ export function DashboardPage() {
                           <span>{cat.category_name}</span>
                         </span>
                         <span className="font-mono text-muted-foreground">
-                          {formatArs(cat.total_ars)} ({cat.percentage}%)
+                          {formatArs(cat.total_ars)} ({formatPercentAr(cat.percentage)})
                         </span>
                       </div>
                     ))}
@@ -553,10 +540,11 @@ export function DashboardPage() {
                     <CardTitle className="text-base">Gastos recientes</CardTitle>
                     <CardDescription>Últimos movimientos del período.</CardDescription>
                   </div>
-                  <Link to={ROUTES.expenses}>
-                    <Button variant="ghost" size="sm">
-                      Ver todos
-                    </Button>
+                  <Link
+                    to={ROUTES.expenses}
+                    className={buttonVariants({ variant: "ghost", size: "sm" })}
+                  >
+                    Ver todos
                   </Link>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-2">

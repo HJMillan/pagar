@@ -65,5 +65,6 @@ test("exchange rates, USD expense preview, and historical immutability after rul
 
   // Clean up test expense so subsequent alphabetical specs see an empty ledger
   await page.getByRole("button", { name: "Eliminar Steam Digital E2E" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar" }).click();
   await expect(page.getByText("Steam Digital E2E", { exact: true })).not.toBeVisible();
 });

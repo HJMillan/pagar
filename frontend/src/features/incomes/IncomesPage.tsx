@@ -18,11 +18,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
+import { TabList } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
-import { INCOME_SOURCE_LABELS, RATE_SOURCE_LABELS } from "@/config/tokens";
+import { INCOME_SOURCE_LABELS, RATE_SOURCE_LABELS, VIEW_MODE_TABS } from "@/config/tokens";
 import { useUserSettings } from "@/features/auth/useAuth";
 import {
   useCreateIncomeMutation,
@@ -38,14 +41,17 @@ import {
 } from "@/features/incomes/useIncomes";
 import { cn } from "@/lib/utils";
 import {
-  MAX_EXCHANGE_RATE,
   formatArs,
   formatDateAr,
+  formatPercentAr,
   formatRateAr,
   formatUsd,
   getCurrentMonthAr,
   getTodayArIso,
   isValidPositiveDecimal,
+  MAX_EXCHANGE_RATE,
+  normalizeDecimalInput,
+  toDecimalInput,
 } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
@@ -74,10 +80,6 @@ const incomeSchema = z.object({
 });
 
 type IncomeFormValues = z.infer<typeof incomeSchema>;
-
-function normalizeNumericInput(raw: string): string {
-  return raw.trim().replace(",", ".");
-}
 
 export function IncomesPage() {
   const [monthValue, setMonthValue] = useState(getCurrentMonthAr);
@@ -116,6 +118,7 @@ export function IncomesPage() {
   const createMutation = useCreateIncomeMutation();
   const updateMutation = useUpdateIncomeMutation();
   const deleteMutation = useDeleteIncomeMutation();
+  const { confirm, confirmDialog } = useConfirm();
 
   const {
     register,
@@ -165,11 +168,12 @@ export function IncomesPage() {
       concept: income.concept,
       source_type: income.source_type,
       currency: income.currency,
-      amount: income.amount,
+      amount: toDecimalInput(income.amount),
       income_date: income.income_date,
       quote_kind: income.quote_kind ?? "billete",
       rate_side: income.rate_side ?? "buy",
-      manual_exchange_rate: income.is_manual_rate && income.exchange_rate ? income.exchange_rate : "",
+      manual_exchange_rate:
+        income.is_manual_rate && income.exchange_rate ? toDecimalInput(income.exchange_rate) : "",
       notes: income.notes ?? "",
     });
     setShowForm(true);
@@ -177,13 +181,21 @@ export function IncomesPage() {
 
   const handlePreview = async () => {
     const vals = getValues();
-    const amountNorm = normalizeNumericInput(vals.amount);
-    if (!amountNorm || Number(amountNorm) <= 0 || Number.isNaN(Number(amountNorm))) {
+    const amountNorm = normalizeDecimalInput(vals.amount);
+    if (!isValidPositiveDecimal(vals.amount, 2)) {
       toast.error("Ingresá un importe válido antes de calcular la vista previa.");
       return;
     }
+    if (
+      vals.currency === "USD" &&
+      vals.manual_exchange_rate.trim() &&
+      !isValidPositiveDecimal(vals.manual_exchange_rate, 4, MAX_EXCHANGE_RATE)
+    ) {
+      toast.error("La cotización manual debe ser un valor positivo con hasta 4 decimales.");
+      return;
+    }
     try {
-      const manualNorm = normalizeNumericInput(vals.manual_exchange_rate);
+      const manualNorm = normalizeDecimalInput(vals.manual_exchange_rate);
       const data = await previewMutation.mutateAsync({
         amount: amountNorm,
         currency: vals.currency,
@@ -199,12 +211,12 @@ export function IncomesPage() {
   };
 
   const onSubmit = async (values: IncomeFormValues) => {
-    const manualNorm = normalizeNumericInput(values.manual_exchange_rate);
+    const manualNorm = normalizeDecimalInput(values.manual_exchange_rate);
     const payload = {
       concept: values.concept.trim(),
       source_type: values.source_type as IncomeSourceType,
       currency: values.currency,
-      amount: normalizeNumericInput(values.amount),
+      amount: normalizeDecimalInput(values.amount),
       income_date: values.income_date,
       quote_kind: values.currency === "USD" ? values.quote_kind : null,
       rate_side: values.currency === "USD" ? values.rate_side : null,
@@ -229,6 +241,12 @@ export function IncomesPage() {
   };
 
   const handleDelete = async (income: IncomeResponse) => {
+    const accepted = await confirm({
+      title: `¿Eliminar «${income.concept}»?`,
+      description: "Deja de sumar en tu balance y no vas a poder recuperarlo.",
+      confirmLabel: "Eliminar",
+    });
+    if (!accepted) return;
     try {
       await deleteMutation.mutateAsync(income.id);
       toast.success(`«${income.concept}» eliminado.`);
@@ -262,37 +280,15 @@ export function IncomesPage() {
             }}
           />
 
-          <div
-            role="tablist"
-            aria-label="Modo de imputación de balance"
-            className="inline-flex rounded-lg border border-border bg-secondary/40 p-1"
-          >
-            {(
-              [
-                { id: "accrual", label: "Devengado" },
-                { id: "cash", label: "Caja" },
-              ] as const
-            ).map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                role="tab"
-                aria-selected={viewMode === option.id}
-                onClick={() => {
-                  setHasPickedView(true);
-                  setViewMode(option.id);
-                }}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm",
-                  viewMode === option.id
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <TabList
+            ariaLabel="Modo de imputación de balance"
+            items={VIEW_MODE_TABS}
+            value={viewMode}
+            onValueChange={(next) => {
+              setHasPickedView(true);
+              setViewMode(next);
+            }}
+          />
 
           <Button type="button" onClick={openNewForm}>
             <Plus data-icon="inline-start" />
@@ -354,7 +350,7 @@ export function IncomesPage() {
               <CardTitle className="text-2xl">
                 <NumberOdometer
                   value={
-                    balance.savings_rate_pct !== null ? `${balance.savings_rate_pct}%` : "—"
+                    balance.savings_rate_pct !== null ? formatPercentAr(balance.savings_rate_pct) : "—"
                   }
                 />
               </CardTitle>
@@ -404,12 +400,10 @@ export function IncomesPage() {
                 <Input
                   id="income-concept"
                   placeholder="Ej. Sueldo diciembre"
-                  aria-invalid={Boolean(errors.concept)}
+                  {...fieldErrorProps("income-concept", errors.concept)}
                   {...register("concept")}
                 />
-                {errors.concept ? (
-                  <p className="text-xs text-destructive">{errors.concept.message}</p>
-                ) : null}
+                <FieldError fieldId="income-concept" message={errors.concept?.message} />
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -432,12 +426,10 @@ export function IncomesPage() {
                 <Input
                   id="income-date"
                   type="date"
-                  aria-invalid={Boolean(errors.income_date)}
+                  {...fieldErrorProps("income-date", errors.income_date)}
                   {...register("income_date")}
                 />
-                {errors.income_date ? (
-                  <p className="text-xs text-destructive">{errors.income_date.message}</p>
-                ) : null}
+                <FieldError fieldId="income-date" message={errors.income_date?.message} />
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -458,13 +450,11 @@ export function IncomesPage() {
                   id="income-amount"
                   type="text"
                   inputMode="decimal"
-                  placeholder="500000.00"
-                  aria-invalid={Boolean(errors.amount)}
+                  placeholder="500.000,00"
+                  {...fieldErrorProps("income-amount", errors.amount)}
                   {...register("amount")}
                 />
-                {errors.amount ? (
-                  <p className="text-xs text-destructive">{errors.amount.message}</p>
-                ) : null}
+                <FieldError fieldId="income-amount" message={errors.amount?.message} />
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -672,6 +662,7 @@ export function IncomesPage() {
           </AnimatePresence>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

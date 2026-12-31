@@ -18,6 +18,16 @@ describe("Motion & interaction primitives", () => {
     expect(screen.getByText("$ 153.000,00")).toBeInTheDocument();
   });
 
+  it("NumberOdometer rolls each digit strip by whole cells so the visible digit matches", () => {
+    const { container } = render(<NumberOdometer value="$ 2.905,31" />);
+    const strips = Array.from(container.querySelectorAll<HTMLElement>("span.flex-col"));
+    const shown = strips.map((strip) => {
+      const offset = /translateY\((-?[\d.]+)em\)/.exec(strip.style.transform)?.[1] ?? "0";
+      return Math.round(Math.abs(Number(offset)) / 1.15);
+    });
+    expect(shown.join("")).toBe("290531");
+  });
+
   it("CheckmarkDraw renders svg circle and path", () => {
     const { container } = render(<CheckmarkDraw size={20} />);
     expect(container.querySelector("svg")).toBeInTheDocument();

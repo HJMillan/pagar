@@ -158,3 +158,6 @@ flowchart LR
      7. **`delete collapse`:** al eliminar una fila, se pliega (`height` / `opacity`) y la lista cierra el hueco suavemente.
 5. **Responsive mobile-first:** navegación adaptable (barra lateral en escritorio, navegación inferior/drawer en móvil) y tablas que colapsan a tarjetas legibles en pantallas pequeñas.
 6. **Accesibilidad y UX básica:** etiquetas claras en formularios, mensajes de error inline sincronizados con el catálogo del backend, contraste legible tanto en modo claro como oscuro y formatos regionales consistentes (`es-AR`).
+   * **Montos y porcentajes:** se muestran con coma decimal (`17,99%`). Los campos aceptan `1.234,56`, `1234,56` y `1234.56`; `1.234` (un único punto y tres dígitos) se rechaza por ambiguo.
+   * **Acciones destructivas:** eliminar un registro o anular cuotas pide confirmación en un diálogo que explica la consecuencia, con el foco inicial en «Cancelar».
+   * **Contraste mínimo:** 4,5:1 en texto y badges, 3:1 en bordes de campos (verificado en `frontend/src/styles/tokens.test.ts`).

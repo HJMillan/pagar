@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AlertCircle, Download, Upload, X } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -87,11 +87,13 @@ export function CsvImportPanel({ onClose }: CsvImportPanelProps) {
             <span className="text-muted-foreground">
               Usá la plantilla oficial con los encabezados exactos de pag.ar.
             </span>
-            <a href={templateUrl} download="pagar-plantilla-gastos.csv">
-              <Button type="button" variant="outline" size="sm">
-                <Download data-icon="inline-start" />
-                Descargar plantilla CSV
-              </Button>
+            <a
+              href={templateUrl}
+              download="pagar-plantilla-gastos.csv"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <Download data-icon="inline-start" />
+              Descargar plantilla CSV
             </a>
           </div>
 

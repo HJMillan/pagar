@@ -4,6 +4,7 @@ import { CalendarClock, Globe, ShieldCheck } from "lucide-react";
 import { CheckmarkDraw } from "@/components/motion/CheckmarkDraw";
 import { NumberOdometer } from "@/components/motion/NumberOdometer";
 import { Badge } from "@/components/ui/badge";
+import { TabList } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 type SettlementMode = "own_usd" | "ars_card";
@@ -93,6 +94,11 @@ const SCENARIOS: Record<SettlementMode, ScenarioPreset> = {
   },
 };
 
+const SETTLEMENT_TABS = [
+  { id: "own_usd", label: SCENARIOS.own_usd.tabLabel },
+  { id: "ars_card", label: SCENARIOS.ars_card.tabLabel },
+] as const;
+
 export function HeroShowcase() {
   const [mode, setMode] = useState<SettlementMode>("own_usd");
   const [hasSwitched, setHasSwitched] = useState(false);
@@ -145,35 +151,16 @@ export function HeroShowcase() {
         </div>
 
         {/* Settlement switch */}
-        <div
-          role="tablist"
-          aria-label="Modo de liquidación del ejemplo"
-          className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-background/70 p-1"
-        >
-          {(["own_usd", "ars_card"] as const).map((id) => {
-            const active = mode === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  setHasSwitched(true);
-                  setMode(id);
-                }}
-                className={cn(
-                  "rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:text-sm",
-                  active
-                    ? "bg-secondary text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {SCENARIOS[id].tabLabel}
-              </button>
-            );
-          })}
-        </div>
+        <TabList
+          variant="block"
+          ariaLabel="Modo de liquidación del ejemplo"
+          items={SETTLEMENT_TABS}
+          value={mode}
+          onValueChange={(next) => {
+            setHasSwitched(true);
+            setMode(next);
+          }}
+        />
 
         {/* Tax lines breakdown */}
         <div className="flex flex-col gap-2.5 rounded-xl border border-border/70 bg-background/45 p-4">

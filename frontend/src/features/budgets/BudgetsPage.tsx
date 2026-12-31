@@ -28,14 +28,18 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TabList } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import {
   BUDGET_STATUS_LABELS,
   getColorBadgeClass,
   getColorDotClass,
+  VIEW_MODE_TABS,
 } from "@/config/tokens";
 import { useUserSettings } from "@/features/auth/useAuth";
 import {
@@ -49,7 +53,14 @@ import {
 } from "@/features/budgets/useBudgets";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/services/api/client";
-import { formatArs, getCurrentMonthAr, isValidPositiveDecimal } from "@/utils/format";
+import {
+  formatArs,
+  formatPercentAr,
+  getCurrentMonthAr,
+  isValidPositiveDecimal,
+  normalizeDecimalInput,
+  toDecimalInput,
+} from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -67,7 +78,7 @@ const budgetSchema = z.object({
     .trim()
     .refine(
       (v) => {
-        const normalized = v.replace(",", ".");
+        const normalized = normalizeDecimalInput(v);
         const n = Number(normalized);
         return /^\d{1,3}(\.\d{1,2})?$/.test(normalized) && Number.isFinite(n) && n > 0 && n <= 100;
       },
@@ -88,10 +99,6 @@ function getProgressBarClass(status: BudgetStatusResponse["status"]) {
   if (status === "exceeded") return "bg-destructive";
   if (status === "warning") return "bg-warning";
   return "bg-success";
-}
-
-function normalizeNumericInput(raw: string): string {
-  return raw.trim().replace(",", ".");
 }
 
 export function BudgetsPage() {
@@ -127,6 +134,7 @@ export function BudgetsPage() {
   const createMutation = useCreateBudgetMutation();
   const updateMutation = useUpdateBudgetMutation();
   const deleteMutation = useDeleteBudgetMutation();
+  const { confirm, confirmDialog } = useConfirm();
   const copyPrevMutation = useCopyPreviousBudgetsMutation();
 
   const {
@@ -154,8 +162,8 @@ export function BudgetsPage() {
     setEditing(budget);
     reset({
       category_id: budget.category_id ?? "",
-      limit_ars: budget.limit_ars,
-      alert_threshold_pct: budget.alert_threshold_pct,
+      limit_ars: toDecimalInput(budget.limit_ars),
+      alert_threshold_pct: toDecimalInput(budget.alert_threshold_pct),
       notes: budget.notes ?? "",
     });
     setShowForm(true);
@@ -167,8 +175,8 @@ export function BudgetsPage() {
         await updateMutation.mutateAsync({
           budgetId: editing.id,
           payload: {
-            limit_ars: normalizeNumericInput(values.limit_ars),
-            alert_threshold_pct: normalizeNumericInput(values.alert_threshold_pct),
+            limit_ars: normalizeDecimalInput(values.limit_ars),
+            alert_threshold_pct: normalizeDecimalInput(values.alert_threshold_pct),
             notes: values.notes.trim() || null,
           },
         });
@@ -178,8 +186,8 @@ export function BudgetsPage() {
           category_id: values.category_id || null,
           period_year: year,
           period_month: month,
-          limit_ars: normalizeNumericInput(values.limit_ars),
-          alert_threshold_pct: normalizeNumericInput(values.alert_threshold_pct),
+          limit_ars: normalizeDecimalInput(values.limit_ars),
+          alert_threshold_pct: normalizeDecimalInput(values.alert_threshold_pct),
           notes: values.notes.trim() || null,
         });
         toast.success("Presupuesto creado.");
@@ -192,9 +200,15 @@ export function BudgetsPage() {
   };
 
   const handleDelete = async (budget: BudgetStatusResponse) => {
+    const label = budget.category ? budget.category.name : "Presupuesto general";
+    const accepted = await confirm({
+      title: `¿Eliminar «${label}»?`,
+      description: "Se quita el límite de este mes y sus alertas. Tus gastos no cambian.",
+      confirmLabel: "Eliminar",
+    });
+    if (!accepted) return;
     try {
       await deleteMutation.mutateAsync(budget.id);
-      const label = budget.category ? budget.category.name : "Presupuesto general";
       toast.success(`«${label}» eliminado.`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo eliminar el presupuesto.");
@@ -241,37 +255,15 @@ export function BudgetsPage() {
             }}
           />
 
-          <div
-            role="tablist"
-            aria-label="Modo de imputación de presupuestos"
-            className="inline-flex rounded-lg border border-border bg-secondary/40 p-1"
-          >
-            {(
-              [
-                { id: "accrual", label: "Devengado" },
-                { id: "cash", label: "Caja" },
-              ] as const
-            ).map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                role="tab"
-                aria-selected={viewMode === option.id}
-                onClick={() => {
-                  setHasPickedView(true);
-                  setViewMode(option.id);
-                }}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm",
-                  viewMode === option.id
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <TabList
+            ariaLabel="Modo de imputación de presupuestos"
+            items={VIEW_MODE_TABS}
+            value={viewMode}
+            onValueChange={(next) => {
+              setHasPickedView(true);
+              setViewMode(next);
+            }}
+          />
 
           <Button
             type="button"
@@ -343,13 +335,11 @@ export function BudgetsPage() {
                   id="budget-limit"
                   type="text"
                   inputMode="decimal"
-                  placeholder="250000.00"
-                  aria-invalid={Boolean(errors.limit_ars)}
+                  placeholder="250.000,00"
+                  {...fieldErrorProps("budget-limit", errors.limit_ars)}
                   {...register("limit_ars")}
                 />
-                {errors.limit_ars ? (
-                  <p className="text-xs text-destructive">{errors.limit_ars.message}</p>
-                ) : null}
+                <FieldError fieldId="budget-limit" message={errors.limit_ars?.message} />
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -359,12 +349,10 @@ export function BudgetsPage() {
                   type="text"
                   inputMode="decimal"
                   placeholder="80"
-                  aria-invalid={Boolean(errors.alert_threshold_pct)}
+                  {...fieldErrorProps("budget-threshold", errors.alert_threshold_pct)}
                   {...register("alert_threshold_pct")}
                 />
-                {errors.alert_threshold_pct ? (
-                  <p className="text-xs text-destructive">{errors.alert_threshold_pct.message}</p>
-                ) : null}
+                <FieldError fieldId="budget-threshold" message={errors.alert_threshold_pct?.message} />
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -419,7 +407,7 @@ export function BudgetsPage() {
                       </Badge>
                     </div>
                     <CardDescription>
-                      Alerta configurada al {general.alert_threshold_pct}% · Vista{" "}
+                      Alerta configurada al {formatPercentAr(general.alert_threshold_pct)} · Vista{" "}
                       {viewMode === "accrual" ? "Devengado" : "Caja"}
                     </CardDescription>
                   </div>
@@ -483,7 +471,7 @@ export function BudgetsPage() {
                       />
                     </div>
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>{general.spent_pct}% utilizado</span>
+                      <span>{formatPercentAr(general.spent_pct)} utilizado</span>
                       {general.notes ? <span>{general.notes}</span> : null}
                     </div>
                   </div>
@@ -564,7 +552,7 @@ export function BudgetsPage() {
                                     getColorBadgeClass(item.category.color_token),
                                   )}
                                 >
-                                  {item.spent_pct}%
+                                  {formatPercentAr(item.spent_pct)}
                                 </Badge>
                               ) : null}
                               <Badge variant={getStatusBadgeVariant(item.status)}>
@@ -621,7 +609,7 @@ export function BudgetsPage() {
                                 {formatArs(item.remaining_ars)}
                               </strong>
                             </span>
-                            <span>Alerta al {item.alert_threshold_pct}%</span>
+                            <span>Alerta al {formatPercentAr(item.alert_threshold_pct)}</span>
                           </div>
                         </div>
                       </SwipeActionRow>
@@ -634,6 +622,7 @@ export function BudgetsPage() {
           </div>
         </>
       )}
+      {confirmDialog}
     </div>
   );
 }

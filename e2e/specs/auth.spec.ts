@@ -7,7 +7,7 @@ test("auth flow: login, session persistence across reload, update settings, and 
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /iniciar sesión/i }).first().click();
+  await page.getByRole("link", { name: /iniciar sesión/i }).first().click();
   await expect(page).toHaveURL(/\/login$/);
 
   await page.getByLabel("Email").fill(ADMIN_EMAIL);

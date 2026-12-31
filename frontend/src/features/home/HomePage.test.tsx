@@ -62,8 +62,8 @@ describe("HomePage", () => {
 
     expect(await screen.findByText("Conectada (0.1.0)")).toBeInTheDocument();
     expect(await screen.findByText("Conectada")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /iniciar sesión/i }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: /crear cuenta/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /iniciar sesión/i }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: /crear cuenta/i })).not.toBeInTheDocument();
   });
 
   it("shows register CTA when public registration is enabled", async () => {
@@ -92,7 +92,7 @@ describe("HomePage", () => {
 
     renderHome();
 
-    expect((await screen.findAllByRole("button", { name: /crear cuenta/i })).length).toBeGreaterThan(
+    expect((await screen.findAllByRole("link", { name: /crear cuenta/i })).length).toBeGreaterThan(
       0,
     );
   });
@@ -130,7 +130,7 @@ describe("HomePage", () => {
     renderHome();
 
     expect(
-      (await screen.findAllByRole("button", { name: /ir al dashboard/i })).length,
+      (await screen.findAllByRole("link", { name: /ir al dashboard/i })).length,
     ).toBeGreaterThan(0);
   });
 

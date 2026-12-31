@@ -55,7 +55,7 @@ describe("DashboardPage", () => {
 
     expect(await screen.findByText("$ 173.000,00")).toBeInTheDocument();
     expect(screen.getByText("USD 100,00")).toBeInTheDocument();
-    expect(screen.getByText(/73\.00% vs\. mes anterior/i)).toBeInTheDocument();
+    expect(screen.getByText(/73,00% vs\. mes anterior/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: "Caja" }));
 
@@ -95,7 +95,7 @@ describe("DashboardPage", () => {
       await screen.findByText("No hay gastos registrados en este período"),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /registrar mi primer gasto/i }),
+      screen.getByRole("link", { name: /registrar mi primer gasto/i }),
     ).toBeInTheDocument();
   });
 
@@ -155,9 +155,9 @@ describe("DashboardPage", () => {
     expect(await screen.findByText("Balance mensual")).toBeInTheDocument();
     expect(screen.getByText("$ 500.000,00")).toBeInTheDocument();
     expect(screen.getByText("$ 395.000,00")).toBeInTheDocument();
-    expect(screen.getByText("79.00%")).toBeInTheDocument();
+    expect(screen.getByText("79,00%")).toBeInTheDocument();
     expect(screen.getByText("Alertas de presupuesto")).toBeInTheDocument();
-    expect(screen.getByText("Excedido (105.00%)")).toBeInTheDocument();
+    expect(screen.getByText("Excedido (105,00%)")).toBeInTheDocument();
   });
 
   it("renders upcoming due dates card when alerts exist", async () => {

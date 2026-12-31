@@ -3,11 +3,14 @@ import { describe, expect, it } from "vitest";
 import {
   formatArs,
   formatDateAr,
+  formatPercentAr,
   formatUsd,
   getCurrentMonthAr,
   getTodayArIso,
   isValidPositiveDecimal,
   isValidUuid,
+  normalizeDecimalInput,
+  toDecimalInput,
 } from "@/utils/format";
 
 describe("format utils (es-AR)", () => {
@@ -52,6 +55,45 @@ describe("format utils (es-AR)", () => {
     expect(isValidPositiveDecimal("1e999")).toBe(false);
     expect(isValidPositiveDecimal("10.123", 2)).toBe(false);
     expect(isValidPositiveDecimal("1000000000000.00", 2)).toBe(false);
+  });
+
+  it("formats percentages with decimal comma", () => {
+    expect(formatPercentAr("17.99")).toBe("17,99%");
+    expect(formatPercentAr("30.00")).toBe("30,00%");
+    expect(formatPercentAr("-50.00")).toBe("-50,00%");
+    expect(formatPercentAr("1234.50")).toBe("1.234,50%");
+  });
+
+  it.each([
+    ["1.234,56", "1234.56"],
+    ["1.234.567,8", "1234567.8"],
+    ["1234,56", "1234.56"],
+    ["1234.56", "1234.56"],
+    ["1.234.567", "1234567"],
+    ["0,5", "0.5"],
+    ["0.123", "0.123"],
+    ["1050.0000", "1050.0000"],
+    [" 80 ", "80"],
+  ])("normalizes typed amount %s to %s", (raw, expected) => {
+    expect(normalizeDecimalInput(raw)).toBe(expected);
+  });
+
+  it("rejects ambiguous or malformed amounts instead of guessing", () => {
+    for (const raw of ["1,234.56", "1.23,4", "12.34.56", "1,2,3", "100,", "1.2345,00", "abc"]) {
+      expect(isValidPositiveDecimal(raw, 2)).toBe(false);
+    }
+    // One dot + three digits: 1050 or 1,05? Rejected for amounts and for 4-decimal rates.
+    expect(isValidPositiveDecimal("12.500", 2)).toBe(false);
+    expect(isValidPositiveDecimal("1.050", 4)).toBe(false);
+    expect(isValidPositiveDecimal("0.125", 4)).toBe(true);
+    expect(isValidPositiveDecimal("1.234,56", 2)).toBe(true);
+    expect(isValidPositiveDecimal("1.050,1234", 4)).toBe(true);
+  });
+
+  it("round-trips backend decimals through an editable field", () => {
+    for (const value of ["12500.50", "1050.0000", "1.2340", "80"]) {
+      expect(normalizeDecimalInput(toDecimalInput(value))).toBe(value);
+    }
   });
 
   it("validates UUID strings", () => {

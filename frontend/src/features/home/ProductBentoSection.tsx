@@ -18,6 +18,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { TabList } from "@/components/ui/tabs";
+import { VIEW_MODE_TABS } from "@/config/tokens";
 import { cn } from "@/lib/utils";
 
 type ViewMode = "accrual" | "cash";
@@ -225,32 +227,14 @@ export function ProductBentoSection() {
               </span>
               <CardTitle>Devengado vs. Caja</CardTitle>
             </div>
-            <div
-              role="tablist"
-              aria-label="Comparar vista devengado o caja"
-              className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-background/70 p-1"
-            >
-              {(["accrual", "cash"] as const).map((id) => {
-                const active = viewMode === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setViewMode(id)}
-                    className={cn(
-                      "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
-                      active
-                        ? "bg-secondary text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {VIEW_MODE_DATA[id].label}
-                  </button>
-                );
-              })}
-            </div>
+            <TabList
+              variant="block"
+              ariaLabel="Comparar vista devengado o caja"
+              items={VIEW_MODE_TABS}
+              value={viewMode}
+              onValueChange={setViewMode}
+              tabClassName="py-1.5 sm:text-xs"
+            />
             <CardDescription>{currentView.description}</CardDescription>
           </CardHeader>
           <CardContent>

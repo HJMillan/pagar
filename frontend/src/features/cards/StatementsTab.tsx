@@ -29,12 +29,14 @@ import {
 } from "@/features/cards/useCards";
 import { ENTRY_TYPE_LABELS, EXPENSE_STATUS_LABELS } from "@/config/tokens";
 import {
-  MAX_EXCHANGE_RATE,
   formatArs,
   formatDateAr,
   formatRateAr,
   formatUsd,
   isValidPositiveDecimal,
+  MAX_EXCHANGE_RATE,
+  normalizeDecimalInput,
+  toDecimalInput,
 } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
@@ -71,7 +73,9 @@ function StatementExpensesList({
     defaultRate: string | null,
     defaultSettlement: "own_usd" | "ars_card" | null,
   ) => {
-    const rawRate = (rates[expenseId] ?? defaultRate ?? "").replace(",", ".").trim();
+    const rawRate = normalizeDecimalInput(
+      rates[expenseId] ?? toDecimalInput(defaultRate ?? ""),
+    );
     if (!isValidPositiveDecimal(rawRate, 4, MAX_EXCHANGE_RATE)) {
       toast.error("Ingresá una cotización oficial válida mayor a 0.");
       return;
@@ -137,7 +141,7 @@ function StatementExpensesList({
                   inputMode="decimal"
                   placeholder="TC oficial"
                   className="h-8 w-28 text-xs"
-                  value={rates[exp.id] ?? exp.exchange_rate ?? ""}
+                  value={rates[exp.id] ?? toDecimalInput(exp.exchange_rate ?? "")}
                   onChange={(e) =>
                     setRates((prev) => ({ ...prev, [exp.id]: e.target.value }))
                   }
@@ -178,11 +182,11 @@ function StatementExpensesList({
 }
 
 function StatementCard({ statement }: { statement: CardStatement }) {
-  const [rateInput, setRateInput] = useState(statement.official_exchange_rate ?? "");
+  const [rateInput, setRateInput] = useState(toDecimalInput(statement.official_exchange_rate ?? ""));
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
-    setRateInput(statement.official_exchange_rate ?? "");
+    setRateInput(toDecimalInput(statement.official_exchange_rate ?? ""));
   }, [statement.official_exchange_rate]);
 
   const confirmMutation = useConfirmStatementMutation();
@@ -192,8 +196,8 @@ function StatementCard({ statement }: { statement: CardStatement }) {
   const periodLabel = `${String(statement.statement_month).padStart(2, "0")}/${statement.statement_year}`;
 
   const handleConfirm = async () => {
-    const normalized = rateInput.replace(",", ".").trim();
-    if (normalized && !isValidPositiveDecimal(normalized, 4, MAX_EXCHANGE_RATE)) {
+    const normalized = normalizeDecimalInput(rateInput);
+    if (normalized && !isValidPositiveDecimal(rateInput, 4, MAX_EXCHANGE_RATE)) {
       toast.error("Ingresá una cotización oficial válida mayor a 0.");
       return;
     }
@@ -297,7 +301,7 @@ function StatementCard({ statement }: { statement: CardStatement }) {
               <Input
                 id={`stmt-rate-${statement.id}`}
                 inputMode="decimal"
-                placeholder="Ej. 1050.0000"
+                placeholder="Ej. 1.050,0000"
                 className="w-48"
                 value={rateInput}
                 onChange={(e) => setRateInput(e.target.value)}

@@ -27,6 +27,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
@@ -145,6 +146,7 @@ export function ExpensesPage() {
   };
 
   const deleteMutation = useDeleteExpenseMutation();
+  const { confirm, confirmDialog } = useConfirm();
   const repeatMutation = useRepeatExpenseMutation();
   const exportCsvMutation = useExportExpensesCsvMutation();
 
@@ -193,7 +195,13 @@ export function ExpensesPage() {
     setShowForm(true);
   };
 
-  const handleDelete = (expense: Expense) => {
+  const handleDelete = async (expense: Expense) => {
+    const accepted = await confirm({
+      title: `¿Eliminar «${expense.concept}»?`,
+      description: "Deja de sumar en tus totales y no vas a poder recuperarlo.",
+      confirmLabel: "Eliminar",
+    });
+    if (!accepted) return;
     deleteMutation.mutate(expense.id, {
       onSuccess: () => toast.success(`«${expense.concept}» eliminado.`),
       onError: (err) => toast.error(err.message),
@@ -493,7 +501,7 @@ export function ExpensesPage() {
                           label: "Borrar",
                           icon: <Trash2 className="size-4" />,
                           variant: "destructive",
-                          onClick: () => handleDelete(expense),
+                          onClick: () => void handleDelete(expense),
                           disabled: deleteMutation.isPending,
                         },
                       ]}
@@ -607,7 +615,7 @@ export function ExpensesPage() {
                             aria-label={`Eliminar ${expense.concept}`}
                             title="Eliminar"
                             disabled={deleteMutation.isPending}
-                            onClick={() => handleDelete(expense)}
+                            onClick={() => void handleDelete(expense)}
                           >
                             <Trash2 />
                           </Button>
@@ -649,6 +657,7 @@ export function ExpensesPage() {
           ) : null}
         </CardContent>
       </Card>
+      {confirmDialog}
     </div>
   );
 }

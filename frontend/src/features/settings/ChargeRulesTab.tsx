@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
@@ -25,7 +26,7 @@ import {
   useDeleteChargeRuleMutation,
   useUpdateChargeRuleMutation,
 } from "@/features/exchange-rates/useExchangeRates";
-import { formatDateAr } from "@/utils/format";
+import { formatDateAr, normalizeDecimalInput, toDecimalInput } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -39,7 +40,7 @@ interface RuleRowProps {
 }
 
 function isValidPercentage(raw: string): boolean {
-  const normalized = raw.trim().replace(",", ".");
+  const normalized = normalizeDecimalInput(raw);
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(normalized)) {
     return false;
   }
@@ -48,11 +49,11 @@ function isValidPercentage(raw: string): boolean {
 }
 
 function ChargeRuleRow({ rule, onUpdate, onDelete, isUpdating, isDeleting }: RuleRowProps) {
-  const [percentage, setPercentage] = useState(rule.percentage);
+  const [percentage, setPercentage] = useState(toDecimalInput(rule.percentage));
 
   const handleSave = async () => {
-    const normalized = percentage.trim().replace(",", ".");
-    if (!isValidPercentage(normalized)) {
+    const normalized = normalizeDecimalInput(percentage);
+    if (!isValidPercentage(percentage)) {
       toast.error("El porcentaje debe ser un número entre 0 y 100 (hasta 2 decimales).");
       return;
     }
@@ -133,6 +134,7 @@ export function ChargeRulesTab() {
   const createMutation = useCreateChargeRuleMutation();
   const updateMutation = useUpdateChargeRuleMutation();
   const deleteMutation = useDeleteChargeRuleMutation();
+  const { confirm, confirmDialog } = useConfirm();
 
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -180,7 +182,7 @@ export function ChargeRulesTab() {
       await createMutation.mutateAsync({
         code: trimmedCode,
         name: trimmedName,
-        percentage: percentage.trim().replace(",", "."),
+        percentage: normalizeDecimalInput(percentage),
         applies_to_currency: currency,
         calculation_base: calculationBase,
         valid_from: validFrom || null,
@@ -199,7 +201,13 @@ export function ChargeRulesTab() {
     }
   };
 
-  const handleDelete = (rule: ChargeRule) => {
+  const handleDelete = async (rule: ChargeRule) => {
+    const accepted = await confirm({
+      title: `¿Eliminar la regla «${rule.name}»?`,
+      description: "Deja de aplicarse en gastos nuevos. Los ya guardados no cambian.",
+      confirmLabel: "Eliminar",
+    });
+    if (!accepted) return;
     deleteMutation.mutate(rule.id, {
       onSuccess: () => toast.success(`Regla «${rule.name}» eliminada.`),
       onError: (err) => toast.error(err.message),
@@ -250,7 +258,7 @@ export function ChargeRulesTab() {
                     key={`${rule.id}-${rule.percentage}-${rule.active}`}
                     rule={rule}
                     onUpdate={handleUpdate}
-                    onDelete={() => handleDelete(rule)}
+                    onDelete={() => void handleDelete(rule)}
                     isUpdating={updateMutation.isPending}
                     isDeleting={deleteMutation.isPending}
                   />
@@ -297,7 +305,7 @@ export function ChargeRulesTab() {
               <Input
                 id="new-rule-pct"
                 inputMode="decimal"
-                placeholder="1.20"
+                placeholder="1,20"
                 value={percentage}
                 onChange={(e) => setPercentage(e.target.value)}
               />
@@ -360,6 +368,7 @@ export function ChargeRulesTab() {
           </div>
         </form>
       </CardContent>
+      {confirmDialog}
     </Card>
   );
 }

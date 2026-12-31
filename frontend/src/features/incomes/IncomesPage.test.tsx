@@ -117,7 +117,7 @@ describe("IncomesPage", () => {
 
     expect(await screen.findByText("$ 1.000.000,00")).toBeInTheDocument();
     expect(screen.getByText("$ 750.000,00")).toBeInTheDocument();
-    expect(screen.getByText("75.00%")).toBeInTheDocument();
+    expect(screen.getByText("75,00%")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /nuevo ingreso/i }));
     await user.type(screen.getByLabelText("Concepto"), "Freelance USD");

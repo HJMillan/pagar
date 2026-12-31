@@ -14,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
@@ -71,6 +72,18 @@ export function TagsTab() {
   });
 
   const errorMessage = createMutation.error?.message ?? deleteMutation.error?.message;
+
+  const { confirm, confirmDialog } = useConfirm();
+
+  const handleDelete = async (id: string, name: string) => {
+    const accepted = await confirm({
+      title: `¿Eliminar la etiqueta «${name}»?`,
+      description: "Se oculta en los próximos gastos. Los que ya la usan la conservan.",
+      confirmLabel: "Eliminar",
+    });
+    if (!accepted) return;
+    deleteMutation.mutate(id);
+  };
 
   return (
     <Card className="max-w-2xl">
@@ -150,7 +163,7 @@ export function TagsTab() {
                       variant="ghost"
                       size="icon"
                       aria-label={`Eliminar etiqueta ${tag.name}`}
-                      onClick={() => deleteMutation.mutate(tag.id)}
+                      onClick={() => void handleDelete(tag.id, tag.name)}
                       disabled={deleteMutation.isPending}
                     >
                       <Trash2 />
@@ -162,6 +175,7 @@ export function TagsTab() {
           </div>
         )}
       </CardContent>
+      {confirmDialog}
     </Card>
   );
 }

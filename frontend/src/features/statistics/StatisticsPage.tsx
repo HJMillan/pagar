@@ -24,11 +24,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
+import { TabList } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import {
   EXPENSE_ORIGIN_LABELS,
   getColorDotClass,
   PAYMENT_METHOD_LABELS,
+  VIEW_MODE_TABS,
 } from "@/config/tokens";
 import { useUserSettings } from "@/features/auth/useAuth";
 import { useCards } from "@/features/cards/useCards";
@@ -40,7 +42,7 @@ import {
   useExportMonthlyPdfMutation,
 } from "@/features/reports/useReports";
 import { cn } from "@/lib/utils";
-import { formatArs, formatUsd, getCurrentMonthAr } from "@/utils/format";
+import { formatArs, formatPercentAr, formatUsd, getCurrentMonthAr } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -175,37 +177,15 @@ export function StatisticsPage() {
           </p>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Modo de imputación de estadísticas"
-          className="inline-flex rounded-lg border border-border bg-secondary/40 p-1"
-        >
-          {(
-            [
-              { id: "accrual", label: "Devengado" },
-              { id: "cash", label: "Caja" },
-            ] as const
-          ).map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              role="tab"
-              aria-selected={viewMode === option.id}
-              onClick={() => {
-                setHasPickedView(true);
-                setViewMode(option.id);
-              }}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm",
-                viewMode === option.id
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        <TabList
+          ariaLabel="Modo de imputación de estadísticas"
+          items={VIEW_MODE_TABS}
+          value={viewMode}
+          onValueChange={(next) => {
+            setHasPickedView(true);
+            setViewMode(next);
+          }}
+        />
       </div>
 
       {/* Reports & Export Card */}
@@ -493,7 +473,7 @@ export function StatisticsPage() {
                             ) : (
                               <TrendingDown className="size-3" />
                             )}
-                            {yoy.delta_percentage}%
+                            {formatPercentAr(yoy.delta_percentage)}
                           </Badge>
                         ) : (
                           <Badge variant="outline">Sin base previa</Badge>
@@ -535,7 +515,7 @@ export function StatisticsPage() {
                           className={cn("size-2 rounded-full", getColorDotClass(item.color_token))}
                         />
                         <span className="font-medium">{item.category_name}</span>
-                        <Badge variant="destructive">+{item.increase_pct}%</Badge>
+                        <Badge variant="destructive">+{formatPercentAr(item.increase_pct)}</Badge>
                       </div>
                       <span className="font-mono text-xs text-muted-foreground">
                         {formatArs(item.current_ars)} vs. prom. {formatArs(item.baseline_avg_ars)}
@@ -619,7 +599,7 @@ export function StatisticsPage() {
                             {cat.category_name}
                           </span>
                           <span className="font-mono">
-                            {formatArs(cat.total_ars)} ({cat.percentage}%)
+                            {formatArs(cat.total_ars)} ({formatPercentAr(cat.percentage)})
                           </span>
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">

@@ -15,15 +15,17 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TabList, TabPanel } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { AUTH_QUERY_KEYS, useProvinces } from "@/features/auth/useAuth";
 import { CategoriesTab } from "@/features/settings/CategoriesTab";
 import { ChargeRulesTab } from "@/features/settings/ChargeRulesTab";
 import { TagsTab } from "@/features/settings/TagsTab";
-import { cn } from "@/lib/utils";
 import { apiClient, extractApiErrorMessage } from "@/services/api/client";
+import { formatPercentAr } from "@/utils/format";
 import { applyThemeWithWipe } from "@/utils/theme";
 
 const settingsSchema = z.object({
@@ -40,6 +42,13 @@ type SettingsFormValues = z.infer<typeof settingsSchema>;
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+const SETTINGS_TABS = [
+  { id: "preferences", label: "Preferencias" },
+  { id: "categories", label: "Categorías" },
+  { id: "tags", label: "Etiquetas" },
+  { id: "charge-rules", label: "Reglas fiscales" },
+] as const;
 
 export function SettingsPage() {
   const queryClient = useQueryClient();
@@ -129,33 +138,16 @@ export function SettingsPage() {
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist">
-        {(
-          [
-            { id: "preferences", label: "Preferencias" },
-            { id: "categories", label: "Categorías" },
-            { id: "tags", label: "Etiquetas" },
-            { id: "charge-rules", label: "Reglas fiscales" },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-              activeTab === tab.id
-                ? "bg-secondary text-secondary-foreground"
-                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <TabList
+        ariaLabel="Secciones de ajustes"
+        items={SETTINGS_TABS}
+        value={activeTab}
+        onValueChange={setActiveTab}
+        panelId="settings-panel"
+        variant="pills"
+      />
 
+      <TabPanel id="settings-panel" value={activeTab}>
       {activeTab === "categories" ? (
         <CategoriesTab />
       ) : activeTab === "tags" ? (
@@ -186,12 +178,10 @@ export function SettingsPage() {
               <Input
                 id="settings-name"
                 type="text"
-                aria-invalid={Boolean(errors.name)}
+                {...fieldErrorProps("settings-name", errors.name)}
                 {...register("name")}
               />
-              {errors.name ? (
-                <p className="text-xs text-destructive">{errors.name.message}</p>
-              ) : null}
+              <FieldError fieldId="settings-name" message={errors.name?.message} />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -216,7 +206,7 @@ export function SettingsPage() {
                 >
                   {(provincesQuery.data ?? []).map((province) => (
                     <option key={province.code} value={province.code}>
-                      {province.name} ({province.default_iibb_percentage}%)
+                      {province.name} ({formatPercentAr(province.default_iibb_percentage)})
                     </option>
                   ))}
                 </select>
@@ -281,6 +271,7 @@ export function SettingsPage() {
         </form>
       </Card>
       )}
+      </TabPanel>
     </div>
   );
 }

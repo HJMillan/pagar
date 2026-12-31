@@ -6,7 +6,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { z } from "zod";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -15,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ROUTES } from "@/config/routes";
@@ -73,11 +74,9 @@ export function LoginPage() {
           <Link to={ROUTES.home} className="text-lg font-semibold tracking-tight">
             pag<span className="text-muted-foreground">.ar</span>
           </Link>
-          <Link to={ROUTES.home}>
-            <Button variant="ghost" size="sm">
-              <ArrowLeft data-icon="inline-start" />
-              Inicio
-            </Button>
+          <Link to={ROUTES.home} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            <ArrowLeft data-icon="inline-start" />
+            Inicio
           </Link>
         </div>
 
@@ -106,12 +105,10 @@ export function LoginPage() {
                   type="email"
                   autoComplete="email"
                   placeholder="tu@email.com"
-                  aria-invalid={Boolean(errors.email)}
+                  {...fieldErrorProps("login-email", errors.email)}
                   {...register("email")}
                 />
-                {errors.email ? (
-                  <p className="text-xs text-destructive">{errors.email.message}</p>
-                ) : null}
+                <FieldError fieldId="login-email" message={errors.email?.message} />
               </div>
 
               <div className="flex flex-col gap-2">
@@ -120,12 +117,10 @@ export function LoginPage() {
                   id="login-password"
                   type="password"
                   autoComplete="current-password"
-                  aria-invalid={Boolean(errors.password)}
+                  {...fieldErrorProps("login-password", errors.password)}
                   {...register("password")}
                 />
-                {errors.password ? (
-                  <p className="text-xs text-destructive">{errors.password.message}</p>
-                ) : null}
+                <FieldError fieldId="login-password" message={errors.password?.message} />
               </div>
             </CardContent>
             <CardFooter className="flex flex-col gap-3">

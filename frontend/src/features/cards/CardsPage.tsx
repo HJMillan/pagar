@@ -1,11 +1,17 @@
 import { useState } from "react";
 
+import { TabList, TabPanel } from "@/components/ui/tabs";
 import { CardsTab } from "@/features/cards/CardsTab";
 import { InstallmentsTab } from "@/features/cards/InstallmentsTab";
 import { StatementsTab } from "@/features/cards/StatementsTab";
-import { cn } from "@/lib/utils";
 
 type CardsSectionTab = "cards" | "statements" | "installments";
+
+const CARD_TABS = [
+  { id: "cards", label: "Tarjetas" },
+  { id: "statements", label: "Resúmenes" },
+  { id: "installments", label: "Cuotas y compromisos" },
+] as const;
 
 export function CardsPage() {
   const [activeTab, setActiveTab] = useState<CardsSectionTab>("cards");
@@ -19,39 +25,24 @@ export function CardsPage() {
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist">
-        {(
-          [
-            { id: "cards", label: "Tarjetas" },
-            { id: "statements", label: "Resúmenes" },
-            { id: "installments", label: "Cuotas y compromisos" },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-              activeTab === tab.id
-                ? "bg-secondary text-secondary-foreground"
-                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <TabList
+        ariaLabel="Secciones de tarjetas"
+        items={CARD_TABS}
+        value={activeTab}
+        onValueChange={setActiveTab}
+        panelId="cards-panel"
+        variant="pills"
+      />
 
-      {activeTab === "cards" ? (
-        <CardsTab />
-      ) : activeTab === "statements" ? (
-        <StatementsTab />
-      ) : (
-        <InstallmentsTab />
-      )}
+      <TabPanel id="cards-panel" value={activeTab}>
+        {activeTab === "cards" ? (
+          <CardsTab />
+        ) : activeTab === "statements" ? (
+          <StatementsTab />
+        ) : (
+          <InstallmentsTab />
+        )}
+      </TabPanel>
     </div>
   );
 }

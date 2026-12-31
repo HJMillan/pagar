@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
@@ -69,6 +70,7 @@ export function CardsTab() {
   const cardsQuery = useCards();
   const createMutation = useCreateCardMutation();
   const deleteMutation = useDeleteCardMutation();
+  const { confirm, confirmDialog } = useConfirm();
 
   const [name, setName] = useState("");
   const [closingDay, setClosingDay] = useState("24");
@@ -109,7 +111,13 @@ export function CardsTab() {
     }
   };
 
-  const handleDelete = (card: CreditCard) => {
+  const handleDelete = async (card: CreditCard) => {
+    const accepted = await confirm({
+      title: `¿Eliminar la tarjeta «${card.name}»?`,
+      description: "No vas a poder usarla en gastos nuevos. Los movimientos ya cargados se conservan.",
+      confirmLabel: "Eliminar",
+    });
+    if (!accepted) return;
     deleteMutation.mutate(card.id, {
       onSuccess: () => toast.success(`Tarjeta «${card.name}» eliminada.`),
       onError: (err) => toast.error(err.message),
@@ -235,7 +243,7 @@ export function CardsTab() {
                         size="icon"
                         aria-label={`Eliminar tarjeta ${card.name}`}
                         disabled={deleteMutation.isPending}
-                        onClick={() => handleDelete(card)}
+                        onClick={() => void handleDelete(card)}
                       >
                         <Trash2 />
                       </Button>
@@ -247,6 +255,7 @@ export function CardsTab() {
           )}
         </CardContent>
       </Card>
+      {confirmDialog}
     </div>
   );
 }

@@ -12,6 +12,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
@@ -22,7 +24,12 @@ import {
   useCreateTemplateMutation,
   useDeleteTemplateMutation,
 } from "@/features/expenses/useExpenses";
-import { formatArs, formatUsd, isValidPositiveDecimal } from "@/utils/format";
+import {
+  formatArs,
+  formatUsd,
+  isValidPositiveDecimal,
+  normalizeDecimalInput,
+} from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -58,6 +65,7 @@ export function TemplatesPanel({
 }: TemplatesPanelProps) {
   const createMutation = useCreateTemplateMutation();
   const deleteMutation = useDeleteTemplateMutation();
+  const { confirm, confirmDialog } = useConfirm();
 
   const {
     register,
@@ -76,7 +84,7 @@ export function TemplatesPanel({
   });
 
   const onSubmit = async (values: TemplateFormValues) => {
-    const cleanAmount = values.amount?.trim().replace(",", ".");
+    const cleanAmount = normalizeDecimalInput(values.amount ?? "");
     try {
       await createMutation.mutateAsync({
         name: values.name,
@@ -92,6 +100,19 @@ export function TemplatesPanel({
     } catch {
       // Displayed via createMutation.error
     }
+  };
+
+  const handleDelete = async (template: ExpenseTemplate) => {
+    const accepted = await confirm({
+      title: `¿Eliminar la plantilla «${template.name}»?`,
+      description: "Los gastos que cargaste con ella se conservan.",
+      confirmLabel: "Eliminar",
+    });
+    if (!accepted) return;
+    deleteMutation.mutate(template.id, {
+      onSuccess: () => toast.success(`Plantilla «${template.name}» eliminada.`),
+      onError: (err) => toast.error(err.message),
+    });
   };
 
   return (
@@ -135,12 +156,7 @@ export function TemplatesPanel({
                     size="icon"
                     variant="ghost"
                     aria-label={`Eliminar plantilla ${tpl.name}`}
-                    onClick={() =>
-                      deleteMutation.mutate(tpl.id, {
-                        onSuccess: () => toast.success(`Plantilla «${tpl.name}» eliminada.`),
-                        onError: (err) => toast.error(err.message),
-                      })
-                    }
+                    onClick={() => void handleDelete(tpl)}
                   >
                     <Trash2 />
                   </Button>
@@ -163,22 +179,18 @@ export function TemplatesPanel({
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="tpl-name">Nombre</Label>
-              <Input id="tpl-name" placeholder="Ej. Café oficina" {...register("name")} />
-              {errors.name ? <p className="text-xs text-destructive">{errors.name.message}</p> : null}
+              <Input id="tpl-name" placeholder="Ej. Café oficina" {...fieldErrorProps("tpl-name", errors.name)} {...register("name")} />
+              <FieldError fieldId="tpl-name" message={errors.name?.message} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="tpl-concept">Concepto</Label>
-              <Input id="tpl-concept" placeholder="Café" {...register("concept")} />
-              {errors.concept ? (
-                <p className="text-xs text-destructive">{errors.concept.message}</p>
-              ) : null}
+              <Input id="tpl-concept" placeholder="Café" {...fieldErrorProps("tpl-concept", errors.concept)} {...register("concept")} />
+              <FieldError fieldId="tpl-concept" message={errors.concept?.message} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="tpl-amount">Monto sugerido</Label>
-              <Input id="tpl-amount" placeholder="3500.00" {...register("amount")} />
-              {errors.amount ? (
-                <p className="text-xs text-destructive">{errors.amount.message}</p>
-              ) : null}
+              <Input id="tpl-amount" placeholder="3.500,00" {...fieldErrorProps("tpl-amount", errors.amount)} {...register("amount")} />
+              <FieldError fieldId="tpl-amount" message={errors.amount?.message} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="tpl-method">Medio de pago</Label>
@@ -208,6 +220,7 @@ export function TemplatesPanel({
           </div>
         </form>
       </CardContent>
+      {confirmDialog}
     </Card>
   );
 }

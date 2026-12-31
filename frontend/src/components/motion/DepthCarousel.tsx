@@ -140,22 +140,25 @@ export function DepthCarousel({ items, ariaLabel, className }: DepthCarouselProp
             <ChevronLeft />
           </Button>
 
-          <div className="flex items-center gap-2" role="tablist" aria-label="Diapositivas">
+          <div className="flex items-center" role="group" aria-label="Diapositivas">
             {items.map((item, index) => {
               const active = index === safeIndex;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
+                  aria-current={active ? "true" : undefined}
                   aria-label={item.label}
                   onClick={() => setActiveIndex(index)}
-                  className={cn(
-                    "h-2 rounded-full transition-all",
-                    active ? "w-6 bg-foreground" : "w-2 bg-border hover:bg-muted-foreground",
-                  )}
-                />
+                  className="group inline-flex h-6 min-w-6 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span
+                    className={cn(
+                      "h-2 rounded-full transition-all",
+                      active ? "w-6 bg-foreground" : "w-2 bg-input group-hover:bg-muted-foreground",
+                    )}
+                  />
+                </button>
               );
             })}
           </div>

@@ -6,7 +6,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { z } from "zod";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -15,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
@@ -25,6 +26,7 @@ import {
   useProvinces,
   useRegisterMutation,
 } from "@/features/auth/useAuth";
+import { formatPercentAr } from "@/utils/format";
 
 const registerSchema = z.object({
   name: z.string().trim().min(1, "Ingresá tu nombre.").max(120),
@@ -88,11 +90,9 @@ export function RegisterPage() {
           <Link to={ROUTES.home} className="text-lg font-semibold tracking-tight">
             pag<span className="text-muted-foreground">.ar</span>
           </Link>
-          <Link to={ROUTES.home}>
-            <Button variant="ghost" size="sm">
-              <ArrowLeft data-icon="inline-start" />
-              Inicio
-            </Button>
+          <Link to={ROUTES.home} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            <ArrowLeft data-icon="inline-start" />
+            Inicio
           </Link>
         </div>
 
@@ -114,10 +114,11 @@ export function RegisterPage() {
             </CardContent>
           ) : !publicRegistrationEnabled ? (
             <CardFooter>
-              <Link to={ROUTES.login} className="w-full">
-                <Button variant="outline" className="w-full">
-                  Ir a iniciar sesión
-                </Button>
+              <Link
+                to={ROUTES.login}
+                className={buttonVariants({ variant: "outline", className: "w-full" })}
+              >
+                Ir a iniciar sesión
               </Link>
             </CardFooter>
           ) : (
@@ -138,12 +139,10 @@ export function RegisterPage() {
                     id="register-name"
                     type="text"
                     autoComplete="name"
-                    aria-invalid={Boolean(errors.name)}
+                    {...fieldErrorProps("register-name", errors.name)}
                     {...register("name")}
                   />
-                  {errors.name ? (
-                    <p className="text-xs text-destructive">{errors.name.message}</p>
-                  ) : null}
+                  <FieldError fieldId="register-name" message={errors.name?.message} />
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -152,12 +151,10 @@ export function RegisterPage() {
                     id="register-email"
                     type="email"
                     autoComplete="email"
-                    aria-invalid={Boolean(errors.email)}
+                    {...fieldErrorProps("register-email", errors.email)}
                     {...register("email")}
                   />
-                  {errors.email ? (
-                    <p className="text-xs text-destructive">{errors.email.message}</p>
-                  ) : null}
+                  <FieldError fieldId="register-email" message={errors.email?.message} />
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -166,12 +163,10 @@ export function RegisterPage() {
                     id="register-password"
                     type="password"
                     autoComplete="new-password"
-                    aria-invalid={Boolean(errors.password)}
+                    {...fieldErrorProps("register-password", errors.password)}
                     {...register("password")}
                   />
-                  {errors.password ? (
-                    <p className="text-xs text-destructive">{errors.password.message}</p>
-                  ) : null}
+                  <FieldError fieldId="register-password" message={errors.password?.message} />
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -179,13 +174,13 @@ export function RegisterPage() {
                   <select
                     id="register-province"
                     className={SELECT_CLASS_NAME}
-                    aria-invalid={Boolean(errors.province_code)}
+                    {...fieldErrorProps("register-province", errors.province_code)}
                     {...register("province_code")}
                   >
                     {provinces.length > 0 ? (
                       provinces.map((province) => (
                         <option key={province.code} value={province.code}>
-                          {province.name} ({province.default_iibb_percentage}%)
+                          {province.name} ({formatPercentAr(province.default_iibb_percentage)})
                         </option>
                       ))
                     ) : (
@@ -198,9 +193,7 @@ export function RegisterPage() {
                     Se usa para crear tus reglas iniciales de IIBB digital; podés editarlas luego en
                     Ajustes.
                   </p>
-                  {errors.province_code ? (
-                    <p className="text-xs text-destructive">{errors.province_code.message}</p>
-                  ) : null}
+                  <FieldError fieldId="register-province" message={errors.province_code?.message} />
                 </div>
               </CardContent>
               <CardFooter className="flex flex-col gap-3">

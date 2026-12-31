@@ -16,6 +16,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
@@ -39,14 +40,17 @@ import {
 } from "@/features/expenses/useExpenses";
 import { cn } from "@/lib/utils";
 import {
-  MAX_EXCHANGE_RATE,
   formatArs,
   formatDateAr,
+  formatPercentAr,
   formatRateAr,
   formatUsd,
   getTodayArIso,
   isValidPositiveDecimal,
   isValidUuid,
+  MAX_EXCHANGE_RATE,
+  normalizeDecimalInput,
+  toDecimalInput,
 } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
@@ -131,6 +135,7 @@ export function ExpenseFormPanel({
     reset,
     watch,
     setValue,
+    trigger,
     formState: { errors },
   } = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseFormSchema),
@@ -157,7 +162,7 @@ export function ExpenseFormPanel({
     if (editingExpense) {
       reset({
         concept: editingExpense.concept,
-        amount: editingExpense.amount,
+        amount: toDecimalInput(editingExpense.amount),
         currency: editingExpense.currency,
         entry_type: editingExpense.entry_type ?? "expense",
         parent_expense_id: editingExpense.parent_expense_id ?? "",
@@ -167,7 +172,7 @@ export function ExpenseFormPanel({
         usd_settlement: editingExpense.usd_settlement ?? "own_usd",
         manual_exchange_rate:
           editingExpense.is_manual_rate && editingExpense.exchange_rate
-            ? editingExpense.exchange_rate
+            ? toDecimalInput(editingExpense.exchange_rate)
             : "",
         category_id: editingExpense.category?.id ?? "",
         expense_date: editingExpense.expense_date,
@@ -183,7 +188,7 @@ export function ExpenseFormPanel({
     if (selectedTemplate) {
       reset({
         concept: selectedTemplate.concept,
-        amount: selectedTemplate.amount ?? "",
+        amount: toDecimalInput(selectedTemplate.amount ?? ""),
         currency: selectedTemplate.currency,
         entry_type: "expense",
         parent_expense_id: "",
@@ -238,11 +243,13 @@ export function ExpenseFormPanel({
   };
 
   const runPreview = async (overrideEnabledIds?: string[] | null) => {
-    const normalized = currentAmount.replace(",", ".");
-    if (!normalized || Number(normalized) <= 0) {
+    const fieldsToCheck: Array<"amount" | "manual_exchange_rate"> =
+      currentCurrency === "USD" ? ["amount", "manual_exchange_rate"] : ["amount"];
+    if (!(await trigger(fieldsToCheck, { shouldFocus: true }))) {
       return;
     }
-    const normalizedManualRate = currentManualRate.replace(",", ".").trim();
+    const normalized = normalizeDecimalInput(currentAmount);
+    const normalizedManualRate = normalizeDecimalInput(currentManualRate);
     const effectiveEnabledIds =
       overrideEnabledIds !== undefined ? overrideEnabledIds : enabledRuleIds;
     try {
@@ -282,10 +289,10 @@ export function ExpenseFormPanel({
   };
 
   const onSubmit = async (values: ExpenseFormValues) => {
-    const normalizedManualRate = values.manual_exchange_rate.replace(",", ".").trim();
+    const normalizedManualRate = normalizeDecimalInput(values.manual_exchange_rate);
     const payload = {
       concept: values.concept,
-      amount: values.amount.replace(",", "."),
+      amount: normalizeDecimalInput(values.amount),
       currency: values.currency,
       entry_type: values.entry_type,
       parent_expense_id:
@@ -364,12 +371,10 @@ export function ExpenseFormPanel({
                 placeholder={
                   currentCurrency === "USD" ? "Ej. Steam / Spotify" : "Ej. Supermercado Día"
                 }
-                aria-invalid={Boolean(errors.concept)}
+                {...fieldErrorProps("expense-concept", errors.concept)}
                 {...register("concept")}
               />
-              {errors.concept ? (
-                <p className="text-xs text-destructive">{errors.concept.message}</p>
-              ) : null}
+              <FieldError fieldId="expense-concept" message={errors.concept?.message} />
             </div>
 
             <div className="flex flex-col gap-2">
@@ -390,12 +395,10 @@ export function ExpenseFormPanel({
                 <Input
                   id="expense-parent-id"
                   placeholder="UUID del gasto original"
-                  aria-invalid={Boolean(errors.parent_expense_id)}
+                  {...fieldErrorProps("expense-parent-id", errors.parent_expense_id)}
                   {...register("parent_expense_id")}
                 />
-                {errors.parent_expense_id ? (
-                  <p className="text-xs text-destructive">{errors.parent_expense_id.message}</p>
-                ) : null}
+                <FieldError fieldId="expense-parent-id" message={errors.parent_expense_id?.message} />
               </div>
             ) : null}
 
@@ -423,17 +426,15 @@ export function ExpenseFormPanel({
               <Input
                 id="expense-amount"
                 inputMode="decimal"
-                placeholder={currentCurrency === "USD" ? "100.00" : "12500.50"}
-                aria-invalid={Boolean(errors.amount)}
+                placeholder={currentCurrency === "USD" ? "100,00" : "12.500,50"}
+                {...fieldErrorProps("expense-amount", errors.amount)}
                 {...register("amount", {
                   onChange: () => {
                     previewMutation.reset();
                   },
                 })}
               />
-              {errors.amount ? (
-                <p className="text-xs text-destructive">{errors.amount.message}</p>
-              ) : null}
+              <FieldError fieldId="expense-amount" message={errors.amount?.message} />
             </div>
 
             {currentCurrency === "USD" ? (
@@ -486,18 +487,14 @@ export function ExpenseFormPanel({
                     id="expense-manual-rate"
                     inputMode="decimal"
                     placeholder="Dejar vacío para usar pizarra BNA"
-                    aria-invalid={Boolean(errors.manual_exchange_rate)}
+                    {...fieldErrorProps("expense-manual-rate", errors.manual_exchange_rate)}
                     {...register("manual_exchange_rate", {
                       onChange: () => {
                         previewMutation.reset();
                       },
                     })}
                   />
-                  {errors.manual_exchange_rate ? (
-                    <p className="text-xs text-destructive">
-                      {errors.manual_exchange_rate.message}
-                    </p>
-                  ) : null}
+                  <FieldError fieldId="expense-manual-rate" message={errors.manual_exchange_rate?.message} />
                 </div>
               </>
             ) : null}
@@ -507,16 +504,14 @@ export function ExpenseFormPanel({
               <Input
                 id="expense-date"
                 type="date"
-                aria-invalid={Boolean(errors.expense_date)}
+                {...fieldErrorProps("expense-date", errors.expense_date)}
                 {...register("expense_date", {
                   onChange: () => {
                     previewMutation.reset();
                   },
                 })}
               />
-              {errors.expense_date ? (
-                <p className="text-xs text-destructive">{errors.expense_date.message}</p>
-              ) : null}
+              <FieldError fieldId="expense-date" message={errors.expense_date?.message} />
             </div>
 
             <div className="flex flex-col gap-2">
@@ -543,7 +538,7 @@ export function ExpenseFormPanel({
                 <select
                   id="expense-card"
                   className={SELECT_CLASS_NAME}
-                  aria-invalid={Boolean(errors.card_id)}
+                  {...fieldErrorProps("expense-card", errors.card_id)}
                   {...register("card_id")}
                 >
                   <option value="">Seleccioná una tarjeta</option>
@@ -553,9 +548,7 @@ export function ExpenseFormPanel({
                     </option>
                   ))}
                 </select>
-                {errors.card_id ? (
-                  <p className="text-xs text-destructive">{errors.card_id.message}</p>
-                ) : null}
+                <FieldError fieldId="expense-card" message={errors.card_id?.message} />
               </div>
             ) : null}
 
@@ -586,6 +579,7 @@ export function ExpenseFormPanel({
                     <button
                       key={tag.id}
                       type="button"
+                      aria-pressed={selectedTagIds.includes(tag.id)}
                       onClick={() => toggleTag(tag.id)}
                       className={cn(
                         "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
@@ -608,12 +602,10 @@ export function ExpenseFormPanel({
             <Input
               id="expense-notes"
               placeholder="Detalle adicional"
-              aria-invalid={Boolean(errors.notes)}
+              {...fieldErrorProps("expense-notes", errors.notes)}
               {...register("notes")}
             />
-            {errors.notes ? (
-              <p className="text-xs text-destructive">{errors.notes.message}</p>
-            ) : null}
+            <FieldError fieldId="expense-notes" message={errors.notes?.message} />
           </div>
 
           {previewMutation.data ? (
@@ -662,7 +654,7 @@ export function ExpenseFormPanel({
                           }}
                         />
                         <span>
-                          {charge.name} ({charge.percentage}%)
+                          {charge.name} ({formatPercentAr(charge.percentage)})
                         </span>
                       </span>
                       <span className="font-mono font-medium tabular-nums">

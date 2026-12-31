@@ -25,7 +25,7 @@ import { Link } from "react-router-dom";
 
 import { DepthCarousel, type DepthCarouselItem } from "@/components/motion/DepthCarousel";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -353,26 +353,23 @@ export function HomePage() {
               {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </Button>
             {isAuthenticated ? (
-              <Link to={ROUTES.dashboard}>
-                <Button size="sm">
-                  Ir al Dashboard
-                  <ArrowRight data-icon="inline-end" />
-                </Button>
+              <Link to={ROUTES.dashboard} className={buttonVariants({ size: "sm" })}>
+                Ir al Dashboard
+                <ArrowRight data-icon="inline-end" />
               </Link>
             ) : (
               <>
                 {publicRegistrationEnabled ? (
-                  <Link to={ROUTES.register}>
-                    <Button variant="ghost" size="sm">
-                      Crear cuenta
-                    </Button>
+                  <Link
+                    to={ROUTES.register}
+                    className={buttonVariants({ variant: "ghost", size: "sm" })}
+                  >
+                    Crear cuenta
                   </Link>
                 ) : null}
-                <Link to={ROUTES.login}>
-                  <Button size="sm">
-                    Iniciar sesión
-                    <ArrowRight data-icon="inline-end" />
-                  </Button>
+                <Link to={ROUTES.login} className={buttonVariants({ size: "sm" })}>
+                  Iniciar sesión
+                  <ArrowRight data-icon="inline-end" />
                 </Link>
               </>
             )}
@@ -412,31 +409,29 @@ export function HomePage() {
 
             <div data-hero-reveal className="flex flex-wrap items-center gap-3">
               {isAuthenticated ? (
-                <Link to={ROUTES.dashboard}>
-                  <Button size="lg">
-                    Ir al Dashboard
-                    <ArrowRight data-icon="inline-end" />
-                  </Button>
+                <Link to={ROUTES.dashboard} className={buttonVariants({ size: "lg" })}>
+                  Ir al Dashboard
+                  <ArrowRight data-icon="inline-end" />
                 </Link>
               ) : (
                 <>
-                  <Link to={ROUTES.login}>
-                    <Button size="lg">
-                      Iniciar sesión
-                      <ArrowRight data-icon="inline-end" />
-                    </Button>
+                  <Link to={ROUTES.login} className={buttonVariants({ size: "lg" })}>
+                    Iniciar sesión
+                    <ArrowRight data-icon="inline-end" />
                   </Link>
                   {publicRegistrationEnabled ? (
-                    <Link to={ROUTES.register}>
-                      <Button variant="outline" size="lg">
-                        Crear cuenta
-                      </Button>
+                    <Link
+                      to={ROUTES.register}
+                      className={buttonVariants({ variant: "outline", size: "lg" })}
+                    >
+                      Crear cuenta
                     </Link>
                   ) : (
-                    <a href="#funcionalidades">
-                      <Button variant="outline" size="lg">
-                        Ver cómo funciona
-                      </Button>
+                    <a
+                      href="#funcionalidades"
+                      className={buttonVariants({ variant: "outline", size: "lg" })}
+                    >
+                      Ver cómo funciona
                     </a>
                   )}
                 </>
@@ -696,25 +691,22 @@ export function HomePage() {
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
               {isAuthenticated ? (
-                <Link to={ROUTES.dashboard}>
-                  <Button size="lg">
-                    Ir al Dashboard
-                    <ArrowRight data-icon="inline-end" />
-                  </Button>
+                <Link to={ROUTES.dashboard} className={buttonVariants({ size: "lg" })}>
+                  Ir al Dashboard
+                  <ArrowRight data-icon="inline-end" />
                 </Link>
               ) : (
                 <>
-                  <Link to={ROUTES.login}>
-                    <Button size="lg">
-                      Iniciar sesión
-                      <ArrowRight data-icon="inline-end" />
-                    </Button>
+                  <Link to={ROUTES.login} className={buttonVariants({ size: "lg" })}>
+                    Iniciar sesión
+                    <ArrowRight data-icon="inline-end" />
                   </Link>
                   {publicRegistrationEnabled ? (
-                    <Link to={ROUTES.register}>
-                      <Button variant="outline" size="lg">
-                        Crear cuenta
-                      </Button>
+                    <Link
+                      to={ROUTES.register}
+                      className={buttonVariants({ variant: "outline", size: "lg" })}
+                    >
+                      Crear cuenta
                     </Link>
                   ) : null}
                 </>

@@ -147,9 +147,9 @@ describe("StatisticsPage", () => {
     expect(await screen.findByText("Promedio diario")).toBeInTheDocument();
     expect(screen.getByText("$ 5.000,00")).toBeInTheDocument();
     expect(screen.getByText("Comparación interanual")).toBeInTheDocument();
-    expect(screen.getByText("50.00%")).toBeInTheDocument();
+    expect(screen.getByText("50,00%")).toBeInTheDocument();
     expect(screen.getByText("Detección de aumentos inusuales")).toBeInTheDocument();
-    expect(screen.getByText("+50.00%")).toBeInTheDocument();
+    expect(screen.getByText("+50,00%")).toBeInTheDocument();
     expect(screen.getByText("Top 5 categorías")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /exportar csv filtrado/i }));
