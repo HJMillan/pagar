@@ -31,7 +31,19 @@ def test_settings_accepts_null_pool_and_queue_pool() -> None:
     assert Settings(database_pool_mode="queue_pool").database_pool_mode == "queue_pool"
 
 
-def test_settings_production_rejects_default_or_short_secrets() -> None:
+def test_settings_production_rejects_default_or_short_secrets(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for var in (
+        "JWT_SECRET",
+        "CSRF_SECRET",
+        "CRON_SECRET",
+        "DATABASE_URL",
+        "DATABASE_POOL_MODE",
+        "FRONTEND_ORIGIN",
+        "COOKIE_SECURE",
+    ):
+        monkeypatch.delenv(var, raising=False)
     prod_db = "postgresql+psycopg://app:StrongDbPass@db.example:5432/pagar?sslmode=require"
     with pytest.raises(ValueError, match="JWT_SECRET"):
         Settings(
