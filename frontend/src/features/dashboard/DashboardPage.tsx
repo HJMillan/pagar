@@ -25,6 +25,7 @@ import { NumberOdometer } from "@/components/motion/NumberOdometer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
 import {
   Card,
   CardContent,
@@ -139,7 +140,10 @@ export function DashboardPage() {
       </div>
 
       {summaryQuery.isPending ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">Cargando resumen...</p>
+        <div className="flex flex-col gap-6">
+          <KpiGridSkeleton count={4} label="Cargando resumen..." />
+          <PageSectionSkeleton rows={4} label="Cargando movimientos..." />
+        </div>
       ) : summaryQuery.isError ? (
         <Alert variant="destructive">
           <AlertDescription>{summaryQuery.error.message}</AlertDescription>

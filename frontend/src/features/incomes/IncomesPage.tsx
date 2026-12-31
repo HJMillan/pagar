@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { INCOME_SOURCE_LABELS, RATE_SOURCE_LABELS } from "@/config/tokens";
 import {
@@ -578,7 +579,7 @@ export function IncomesPage() {
       </div>
 
       {incomesQuery.isPending ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">Cargando ingresos...</p>
+        <PageSectionSkeleton rows={4} label="Cargando ingresos..." />
       ) : incomesQuery.isError ? (
         <Alert variant="destructive">
           <AlertDescription>{incomesQuery.error.message}</AlertDescription>

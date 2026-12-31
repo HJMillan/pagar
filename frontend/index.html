@@ -21,23 +21,137 @@
         } catch (e) {}
       })();
     </script>
+    <title>pag.ar — Gestor de gastos personales en ARS y USD</title>
     <meta
       name="description"
-      content="pag.ar — Gestor de gastos personales en ARS y USD con cotización histórica del Banco Nación, impuestos configurables por provincia y análisis entre devengado y caja."
+      content="Gestor de gastos personales en pesos y dólares para Argentina. Cotización histórica del Banco Nación, impuestos configurables por provincia, tarjetas en cuotas y vista devengado vs. caja."
     />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="%VITE_SITE_URL%/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="pag.ar" />
+    <meta property="og:locale" content="es_AR" />
+    <meta property="og:title" content="pag.ar — Gestor de gastos personales en ARS y USD" />
+    <meta
+      property="og:description"
+      content="Registrá gastos en pesos y dólares con cotización histórica del Banco Nación, impuestos configurables por provincia, cuotas y análisis entre devengado y caja."
+    />
+    <meta property="og:url" content="%VITE_SITE_URL%/" />
+    <meta property="og:image" content="%VITE_SITE_URL%/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="pag.ar — Tus gastos en pesos y dólares, claros al centavo"
+    />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="pag.ar — Gestor de gastos personales en ARS y USD" />
+    <meta
+      name="twitter:description"
+      content="Cotización histórica del Banco Nación, impuestos por provincia, cuotas y análisis entre devengado y caja."
+    />
+    <meta name="twitter:image" content="%VITE_SITE_URL%/og-image.png" />
+    <meta
+      name="twitter:image:alt"
+      content="pag.ar — Tus gastos en pesos y dólares, claros al centavo"
+    />
+
+    <!-- Icons & PWA -->
     <meta name="theme-color" content="#0b1220" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <title>pag.ar — Gestor de gastos personales</title>
+
+    <!-- Structured Data (SEO & GEO) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "pag.ar",
+            "url": "%VITE_SITE_URL%/",
+            "inLanguage": "es-AR",
+            "description": "Gestor de gastos personales en ARS y USD para Argentina."
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "pag.ar",
+            "applicationCategory": "FinanceApplication",
+            "operatingSystem": "Web, PWA",
+            "inLanguage": "es-AR",
+            "url": "%VITE_SITE_URL%/",
+            "image": "%VITE_SITE_URL%/og-image.png",
+            "description": "Aplicación web progresiva para registrar y analizar gastos personales en pesos y dólares en Argentina, con cotización histórica del Banco Nación, impuestos configurables por provincia, tarjetas en cuotas y vista devengado vs. caja.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "ARS"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "¿Cómo calcula pag.ar los impuestos en compras en dólares?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "El backend aplica las reglas legales según el origen del consumo (USD local, bienes y viajes, servicio digital del exterior o exento) y la forma de pago (dólares propios o dólar tarjeta en pesos). La percepción RG 5617 (30%), el IVA digital (21%) y el IIBB provincial se calculan siempre con Decimal y redondeo comercial ROUND_HALF_UP sobre la cotización base sin impuestos, evitando el doble conteo."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿De dónde sale la cotización del Banco Nación y qué pasa en feriados?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Las cotizaciones billete y divisa (compra y venta) se actualizan mediante una tarea programada desacoplada usando la interfaz ProveedorCotizacion, nunca al cargar un gasto. En fines de semana o feriados se toma automáticamente la última pizarra hábil disponible y se muestra su fecha exacta, además de permitir carga manual."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿Puedo cargar planes de cuotas que ya están en curso?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sí. Podés registrar una compra ya empezada (por ejemplo desde la cuota 5 de 12) eligiendo el cierre y vencimiento real. El sistema genera solo las cuotas pendientes, ajusta cualquier diferencia de centavos en la última cuota y permite confirmar la cotización USD de cada resumen al recibir el banco."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿Cuál es la diferencia entre vista Devengado y Caja?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "La vista Devengado imputa cada gasto y cada cuota en su mes de compra o período de consumo para medir cuánto gastás realmente por mes. La vista Caja agrupa los consumos en el mes de vencimiento real del resumen de tarjeta para anticipar cuándo sale el dinero de tu cuenta."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿Mis datos están aislados y puedo migrar a mi propio servidor?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sí. Cada cuenta accede únicamente a sus propios registros en PostgreSQL, protegidos con cookies HttpOnly, contraseñas Argon2 y CSRF. Toda la aplicación es Docker-first y no depende de SDKs propietarios, por lo que puede desplegarse en cualquier VPS."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

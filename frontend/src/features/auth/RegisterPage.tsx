@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/config/routes";
 import {
   useAuthConfig,
@@ -108,7 +109,7 @@ export function RegisterPage() {
 
           {authConfig.isPending ? (
             <CardContent>
-              <p className="text-sm text-muted-foreground">Cargando...</p>
+              <PageSectionSkeleton rows={2} label="Verificando disponibilidad del registro..." />
             </CardContent>
           ) : !publicRegistrationEnabled ? (
             <CardFooter>

@@ -27,6 +27,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import {
@@ -386,7 +387,7 @@ export function ExpensesPage() {
           </div>
 
           {expensesQuery.isPending ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Cargando gastos...</p>
+            <PageSectionSkeleton rows={5} label="Cargando gastos..." />
           ) : expensesQuery.isError ? (
             <Alert variant="destructive">
               <AlertDescription>{expensesQuery.error.message}</AlertDescription>

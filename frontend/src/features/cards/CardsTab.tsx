@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import {
   COLOR_TOKEN_OPTIONS,
@@ -191,7 +192,7 @@ export function CardsTab() {
         </CardHeader>
         <CardContent>
           {cardsQuery.isPending ? (
-            <p className="text-sm text-muted-foreground">Cargando tarjetas...</p>
+            <PageSectionSkeleton rows={3} label="Cargando tarjetas..." />
           ) : cards.length === 0 ? (
             <p className="text-sm text-muted-foreground">Todavía no registraste tarjetas.</p>
           ) : (

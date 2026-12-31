@@ -206,7 +206,7 @@ describe("HomePage", () => {
     renderHome();
 
     expect(
-      screen.getByText(/Imputa cada gasto y cada cuota en su mes de compra/i),
+      screen.getByText(/Imputa cada gasto y cada cuota en su mes de compra o período de resumen/i),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: "Caja" }));
@@ -214,5 +214,41 @@ describe("HomePage", () => {
     expect(
       screen.getByText(/Muestra el impacto en el mes de vencimiento real del resumen/i),
     ).toBeInTheDocument();
+  });
+
+  it("toggles accessible FAQ disclosures and renders theme wipe button", async () => {
+    mockUnauthenticated();
+    server.use(
+      http.get("*/api/v1/health", () =>
+        HttpResponse.json({
+          status: "ok",
+          service: "pag.ar-api",
+          version: "0.1.0",
+          environment: "test",
+        }),
+      ),
+      http.get("*/api/v1/health/database", () =>
+        HttpResponse.json({ status: "ok", database: "connected" }),
+      ),
+      http.get("*/api/v1/auth/config", () =>
+        HttpResponse.json({ public_registration_enabled: false }),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderHome();
+
+    expect(
+      screen.getByRole("button", { name: /cambiar a tema/i }),
+    ).toBeInTheDocument();
+
+    const faqBtn = screen.getByRole("button", {
+      name: "¿Puedo cargar planes de cuotas que ya están en curso?",
+    });
+    expect(faqBtn).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(faqBtn);
+    expect(faqBtn).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText(/cuota 5 de 12/i)).toBeVisible();
   });
 });

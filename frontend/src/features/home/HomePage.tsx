@@ -1,17 +1,23 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   ArrowRight,
   BarChart3,
+  CalendarClock,
   CheckCircle2,
+  ChevronDown,
   CreditCard,
   Database,
+  FileSpreadsheet,
   Globe,
   History,
   Lock,
+  Moon,
   ShieldCheck,
   Smartphone,
+  Sun,
+  Target,
   Users,
   XCircle,
 } from "lucide-react";
@@ -29,16 +35,50 @@ import {
 } from "@/components/ui/card";
 import { ROUTES } from "@/config/routes";
 import { useAuthConfig, useCurrentUser } from "@/features/auth/useAuth";
+import { HOME_FAQ_ITEMS } from "@/features/home/faqData";
 import { HeroShowcase } from "@/features/home/HeroShowcase";
 import { ProductBentoSection } from "@/features/home/ProductBentoSection";
 import { useHomeAnimations } from "@/features/home/useHomeAnimations";
+import { cn } from "@/lib/utils";
 import { apiClient } from "@/services/api/client";
+import { applyThemeWithWipe, type ThemePreference } from "@/utils/theme";
 
 const TRUST_ITEMS = [
   "Decimal exacto (ROUND_HALF_UP)",
   "24 provincias configurables",
   "BNA histórico desacoplado",
   "Datos 100% aislados",
+] as const;
+
+const V15_HIGHLIGHTS = [
+  {
+    icon: Target,
+    title: "Presupuestos y Balance",
+    description:
+      "Límites mensuales generales y por categoría, ingresos ARS/USD sin impuestos y balance real.",
+    iconClass: "text-category-2",
+  },
+  {
+    icon: CalendarClock,
+    title: "Vencimientos y recurrentes",
+    description:
+      "Agenda unificada de tarjetas, suscripciones, gastos recurrentes y alertas dentro de la app.",
+    iconClass: "text-category-3",
+  },
+  {
+    icon: FileSpreadsheet,
+    title: "CSV, Excel y PDF",
+    description:
+      "Exportación filtrada en tres formatos, top categorías, interanual y detección de desvíos.",
+    iconClass: "text-category-1",
+  },
+  {
+    icon: Smartphone,
+    title: "Reintegros y PWA",
+    description:
+      "Reintegros vinculados sin montos negativos, confirmación USD por gasto e instalación móvil.",
+    iconClass: "text-category-5",
+  },
 ] as const;
 
 const SECURITY_CARDS = [
@@ -205,6 +245,16 @@ const CAROUSEL_SLIDES: DepthCarouselItem[] = [
 export function HomePage() {
   const pageRef = useRef<HTMLDivElement>(null);
   useHomeAnimations(pageRef);
+  const [openFaqId, setOpenFaqId] = useState<string | null>(HOME_FAQ_ITEMS[0]?.id ?? null);
+  const [isDark, setIsDark] = useState<boolean>(() =>
+    typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : true,
+  );
+
+  const handleToggleTheme = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const nextTheme: ThemePreference = isDark ? "light" : "dark";
+    applyThemeWithWipe(nextTheme, event.currentTarget);
+    setIsDark(nextTheme === "dark");
+  };
 
   const healthQuery = useQuery({
     queryKey: ["health"],
@@ -235,7 +285,14 @@ export function HomePage() {
   const isAuthenticated = Boolean(currentUserQuery.data);
 
   return (
-    <div ref={pageRef} className="dark relative min-h-screen overflow-x-clip bg-background text-foreground">
+    <div ref={pageRef} className="relative min-h-screen overflow-x-clip bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg"
+      >
+        Saltar al contenido
+      </a>
+
       {/* Ambient backdrop (CSS tokens only) */}
       <div
         aria-hidden="true"
@@ -250,10 +307,14 @@ export function HomePage() {
       {/* Sticky glass header */}
       <header className="sticky top-0 z-40 border-b border-border/60 bg-surface-glass/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
-          <Link to={ROUTES.home} className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <span className="flex size-7 items-center justify-center rounded-lg border border-border bg-secondary text-xs font-bold">
-              p
-            </span>
+          <Link to={ROUTES.home} className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
+            <img
+              src="/favicon.svg"
+              alt=""
+              width={28}
+              height={28}
+              className="size-7 rounded-lg"
+            />
             <span>
               pag<span className="text-muted-foreground">.ar</span>
             </span>
@@ -275,9 +336,22 @@ export function HomePage() {
             <a href="#seguridad" className="transition-colors hover:text-foreground">
               Seguridad
             </a>
+            <a href="#faq" className="transition-colors hover:text-foreground">
+              Preguntas
+            </a>
           </nav>
 
-          <nav aria-label="Acceso" className="flex items-center gap-2.5">
+          <nav aria-label="Acceso" className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={isDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+              title={isDark ? "Tema claro" : "Tema oscuro"}
+              onClick={handleToggleTheme}
+            >
+              {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            </Button>
             {isAuthenticated ? (
               <Link to={ROUTES.dashboard}>
                 <Button size="sm">
@@ -306,7 +380,11 @@ export function HomePage() {
         </div>
       </header>
 
-      <main className="relative mx-auto flex max-w-6xl flex-col gap-24 px-6 pb-20 pt-14 md:gap-28 md:pt-20">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative mx-auto flex max-w-6xl flex-col gap-24 px-6 pb-20 pt-14 focus:outline-none md:gap-28 md:pt-20"
+      >
         {/* Hero */}
         <section className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
           <div className="flex flex-col items-start gap-6 lg:col-span-6">
@@ -385,6 +463,38 @@ export function HomePage() {
 
         {/* Product Bento */}
         <ProductBentoSection />
+
+        {/* v1.5 Highlights */}
+        <section aria-label="Novedades incluidas" className="flex flex-col gap-8">
+          <div data-scroll-reveal className="flex max-w-2xl flex-col gap-3">
+            <Badge variant="outline" className="w-fit">
+              Incluido en v1.5
+            </Badge>
+            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+              Control completo más allá del registro diario.
+            </h2>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {V15_HIGHLIGHTS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Card
+                  key={item.title}
+                  data-scroll-reveal
+                  className="home-card-sheen border-border/80 bg-card/80"
+                >
+                  <CardHeader className="flex flex-col gap-2">
+                    <div className="flex size-9 items-center justify-center rounded-lg border border-border bg-secondary">
+                      <Icon className={cn("size-4", item.iconClass)} />
+                    </div>
+                    <CardTitle className="text-base">{item.title}</CardTitle>
+                    <CardDescription>{item.description}</CardDescription>
+                  </CardHeader>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
 
         {/* Depth Carousel showcase */}
         <section
@@ -506,6 +616,69 @@ export function HomePage() {
               </div>
             </CardContent>
           </Card>
+        </section>
+
+        {/* FAQ (matches FAQPage JSON-LD 1:1 for SEO & GEO) */}
+        <section
+          id="faq"
+          aria-labelledby="faq-heading"
+          className="scroll-mt-24 flex flex-col gap-8"
+        >
+          <div data-scroll-reveal className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
+            <Badge variant="outline">Preguntas frecuentes</Badge>
+            <h2 id="faq-heading" className="text-3xl font-semibold tracking-tight md:text-4xl">
+              Todo claro antes de empezar.
+            </h2>
+            <p className="text-sm text-muted-foreground md:text-base">
+              Respuestas concretas sobre impuestos USD, cotizaciones del Banco Nación, cuotas y privacidad.
+            </p>
+          </div>
+
+          <div
+            data-scroll-reveal
+            className="mx-auto flex w-full max-w-3xl flex-col gap-3"
+          >
+            {HOME_FAQ_ITEMS.map((item) => {
+              const isOpen = openFaqId === item.id;
+              const panelId = `${item.id}-panel`;
+              const buttonId = `${item.id}-button`;
+              return (
+                <div
+                  key={item.id}
+                  className="overflow-hidden rounded-xl border border-border/80 bg-card/80 transition-colors hover:border-ring/60"
+                >
+                  <h3 className="m-0">
+                    <button
+                      id={buttonId}
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-controls={panelId}
+                      onClick={() => setOpenFaqId(isOpen ? null : item.id)}
+                      className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm font-semibold text-foreground transition-colors hover:bg-accent/40 sm:text-base"
+                    >
+                      <span>{item.question}</span>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={cn(
+                          "size-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none",
+                          isOpen && "rotate-180",
+                        )}
+                      />
+                    </button>
+                  </h3>
+                  <div
+                    id={panelId}
+                    role="region"
+                    aria-labelledby={buttonId}
+                    hidden={!isOpen}
+                    className="border-t border-border/60 px-5 py-4 text-sm leading-relaxed text-muted-foreground"
+                  >
+                    {item.answer}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </section>
 
         {/* Closing CTA */}

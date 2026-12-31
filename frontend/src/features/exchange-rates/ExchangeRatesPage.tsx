@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageSectionSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { RATE_SOURCE_LABELS } from "@/config/tokens";
 import { useCurrentUser } from "@/features/auth/useAuth";
@@ -99,7 +100,11 @@ function QuoteCard({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {isPending ? (
-          <p className="text-sm text-muted-foreground">Cargando cotización...</p>
+          <div role="status" aria-busy="true" className="grid grid-cols-2 gap-4">
+            <span className="sr-only">Cargando cotización...</span>
+            <Skeleton className="h-20 w-full rounded-lg" />
+            <Skeleton className="h-20 w-full rounded-lg" />
+          </div>
         ) : isError ? (
           <Alert variant="destructive">
             <AlertDescription>{errorMessage ?? "Error al cargar la cotización."}</AlertDescription>
@@ -328,7 +333,7 @@ export function ExchangeRatesPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {historyQuery.isPending ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Cargando historial...</p>
+            <PageSectionSkeleton rows={4} label="Cargando historial..." />
           ) : historyQuery.isError ? (
             <Alert variant="destructive">
               <AlertDescription>{historyQuery.error.message}</AlertDescription>

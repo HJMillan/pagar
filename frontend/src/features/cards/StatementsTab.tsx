@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import {
   type CardStatement,
@@ -51,7 +52,7 @@ function StatementExpensesList({
   const [settlements, setSettlements] = useState<Record<string, "own_usd" | "ars_card">>({});
 
   if (detailQuery.isPending) {
-    return <p className="text-xs text-muted-foreground">Cargando consumos...</p>;
+    return <PageSectionSkeleton rows={2} label="Cargando consumos..." />;
   }
   const items = detailQuery.data?.expenses ?? [];
   if (items.length === 0) {
@@ -383,7 +384,7 @@ export function StatementsTab() {
       </div>
 
       {statementsQuery.isPending ? (
-        <p className="text-sm text-muted-foreground">Cargando resúmenes...</p>
+        <PageSectionSkeleton rows={3} label="Cargando resúmenes..." />
       ) : statements.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">

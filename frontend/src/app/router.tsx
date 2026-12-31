@@ -2,7 +2,9 @@ import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/config/routes";
+import { RouteMetaSync } from "@/utils/usePageMeta";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { BudgetsPage } from "@/features/budgets/BudgetsPage";
@@ -21,8 +23,9 @@ const HomePage = lazy(() =>
 
 function RouteFallback() {
   return (
-    <div className="dark flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
-      Cargando...
+    <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 bg-background px-6 py-12 text-foreground">
+      <KpiGridSkeleton count={3} label="Cargando página..." />
+      <PageSectionSkeleton rows={4} label="Cargando sección..." />
     </div>
   );
 }
@@ -30,6 +33,7 @@ function RouteFallback() {
 export function AppRouter() {
   return (
     <Suspense fallback={<RouteFallback />}>
+      <RouteMetaSync />
       <Routes>
         <Route path={ROUTES.home} element={<HomePage />} />
         <Route path={ROUTES.login} element={<LoginPage />} />

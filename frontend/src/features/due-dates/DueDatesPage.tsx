@@ -26,6 +26,7 @@ import { SwipeActionRow } from "@/components/motion/SwipeActionRow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import {
   Card,
   CardContent,
@@ -936,9 +937,7 @@ export function DueDatesPage() {
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               {calendarQuery.isPending ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  Cargando calendario...
-                </p>
+                <PageSectionSkeleton rows={4} label="Cargando calendario..." />
               ) : filteredCalendarItems.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 py-8 text-center">
                   <CalendarClock className="size-7 text-muted-foreground" />
@@ -1342,7 +1341,7 @@ export function DueDatesPage() {
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               {recurringQuery.isPending ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">Cargando...</p>
+                <PageSectionSkeleton rows={3} label="Cargando gastos recurrentes..." />
               ) : recurringList.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 py-8 text-center">
                   <Repeat className="size-7 text-muted-foreground" />
@@ -1606,7 +1605,7 @@ export function DueDatesPage() {
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               {remindersQuery.isPending ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">Cargando...</p>
+                <PageSectionSkeleton rows={3} label="Cargando recordatorios..." />
               ) : remindersList.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 py-8 text-center">
                   <Bell className="size-7 text-muted-foreground" />
