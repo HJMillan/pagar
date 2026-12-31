@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { delay, http, HttpResponse } from "msw";
+import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
@@ -64,10 +64,14 @@ describe("DashboardPage", () => {
   });
 
   it("keeps the previous figures on screen, unusable, while the other view loads", async () => {
+    let answerCash = () => {};
+    const cashAnswered = new Promise<void>((resolve) => {
+      answerCash = resolve;
+    });
     server.use(
       http.get("*/api/v1/dashboard/summary", async ({ request }) => {
         const mode = new URL(request.url).searchParams.get("view_mode") ?? "accrual";
-        if (mode === "cash") await delay(150);
+        if (mode === "cash") await cashAnswered;
         return HttpResponse.json({
           period: { year: 2026, month: 12, view_mode: mode },
           totals: {
@@ -101,6 +105,7 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Actualizando resumen...")).toBeInTheDocument();
     expect(total).toBeInTheDocument();
     expect(region).toHaveAttribute("inert");
+    answerCash();
 
     await waitFor(() => expect(total).toHaveTextContent("$ 90.000,00"));
     expect(region).not.toHaveAttribute("inert");
