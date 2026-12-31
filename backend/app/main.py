@@ -15,7 +15,7 @@ def create_app() -> FastAPI:
         title="pag.ar API",
         version=APP_VERSION,
         description="API REST para gestión de gastos personales en ARS y USD.",
-        openapi_url="/api/v1/openapi.json",
+        openapi_url="/api/v1/openapi.json" if settings.env != "production" else None,
         docs_url="/api/v1/docs" if settings.env != "production" else None,
         redoc_url=None,
     )
@@ -25,8 +25,8 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=[settings.frontend_origin],
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "X-CSRF-Token", "Authorization"],
     )
 
     register_exception_handlers(application)

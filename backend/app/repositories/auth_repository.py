@@ -1,10 +1,11 @@
-from datetime import datetime
-from uuid import UUID
+from datetime import datetime, timedelta
+from uuid import UUID, uuid4
 
-from sqlalchemy import select, update
+from sqlalchemy import case, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.auth import LoginAttempt, RefreshToken
+from app.models.auth import LoginAttempt, RateLimitBucket, RefreshToken
 
 
 class AuthRepository:
@@ -49,3 +50,38 @@ class AuthRepository:
             attempt.locked_until = None
             attempt.last_attempt_at = now
             await self._db.flush()
+
+    async def consume_rate_limit(
+        self,
+        bucket_key: str,
+        *,
+        window_seconds: int,
+        now: datetime,
+    ) -> tuple[int, datetime]:
+        window_cutoff = now - timedelta(seconds=window_seconds)
+        insert_stmt = pg_insert(RateLimitBucket).values(
+            id=uuid4(),
+            bucket_key=bucket_key,
+            hit_count=1,
+            window_started_at=now,
+            updated_at=now,
+        )
+        expired_expr = RateLimitBucket.window_started_at <= window_cutoff
+        upsert_stmt = insert_stmt.on_conflict_do_update(
+            index_elements=[RateLimitBucket.bucket_key],
+            set_={
+                "hit_count": case(
+                    (expired_expr, 1),
+                    else_=RateLimitBucket.hit_count + 1,
+                ),
+                "window_started_at": case(
+                    (expired_expr, now),
+                    else_=RateLimitBucket.window_started_at,
+                ),
+                "updated_at": now,
+            },
+        ).returning(RateLimitBucket.hit_count, RateLimitBucket.window_started_at)
+
+        row = (await self._db.execute(upsert_stmt)).one()
+        await self._db.commit()
+        return int(row.hit_count), row.window_started_at

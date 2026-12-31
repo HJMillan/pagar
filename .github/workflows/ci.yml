@@ -40,15 +40,17 @@ jobs:
           enable-cache: true
       - name: Install backend dependencies
         run: uv sync
-      - name: Lint with Ruff
+      - name: Lint with Ruff (including security and complexity)
         run: uv run ruff check .
+      - name: Audit Python dependencies (CVEs)
+        run: uv run --with pip-audit pip-audit --ignore-vuln CVE-2026-137940
       - name: Test Alembic migrations roundtrip
         run: |
           uv run alembic upgrade head
           uv run alembic downgrade base
           uv run alembic upgrade head
-      - name: Run Pytest suite (PostgreSQL real)
-        run: uv run pytest -v
+      - name: Run Pytest suite with branch coverage (PostgreSQL real)
+        run: uv run pytest --cov=app --cov-fail-under=80 -v
 
   openapi-contract:
     runs-on: ubuntu-latest
@@ -85,12 +87,14 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
         run: npm --prefix frontend ci
+      - name: Audit runtime dependencies (CVEs)
+        run: npm --prefix frontend audit --omit=dev --audit-level=high
       - name: Lint (including no literal colors)
         run: npm --prefix frontend run lint
       - name: Typecheck
         run: npm --prefix frontend run typecheck
-      - name: Run Vitest
-        run: npm --prefix frontend test -- --run
+      - name: Run Vitest with coverage
+        run: npm --prefix frontend run test:coverage
       - name: Build production bundle
         run: npm --prefix frontend run build
       - name: Enforce GSAP ScrollTrigger isolation on Home chunk only

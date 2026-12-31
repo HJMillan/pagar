@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import secrets
 from datetime import timedelta
 from typing import Any, Literal
@@ -37,14 +38,30 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def generate_csrf_token() -> str:
-    return secrets.token_urlsafe(32)
+def _sign_csrf_nonce(nonce: str, secret: str) -> str:
+    return hmac.new(secret.encode("utf-8"), nonce.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
-def verify_csrf_token(cookie_token: str | None, header_token: str | None) -> bool:
+def generate_csrf_token(secret: str) -> str:
+    nonce = secrets.token_urlsafe(24)
+    signature = _sign_csrf_nonce(nonce, secret)
+    return f"{nonce}.{signature}"
+
+
+def verify_csrf_token(
+    cookie_token: str | None,
+    header_token: str | None,
+    secret: str,
+) -> bool:
     if not cookie_token or not header_token:
         return False
-    return secrets.compare_digest(cookie_token, header_token)
+    if not secrets.compare_digest(cookie_token, header_token):
+        return False
+    nonce, sep, signature = cookie_token.partition(".")
+    if not nonce or sep != "." or not signature:
+        return False
+    expected_signature = _sign_csrf_nonce(nonce, secret)
+    return secrets.compare_digest(signature, expected_signature)
 
 
 def _create_jwt(
@@ -73,7 +90,7 @@ def _create_jwt(
 def create_access_token(user_id: UUID, role: str, settings: Settings) -> str:
     token, _ = _create_jwt(
         subject=user_id,
-        token_type="access",
+        token_type="access",  # noqa: S106
         expires_delta=timedelta(minutes=settings.access_token_expire_minutes),
         secret=settings.jwt_secret,
         role=role,
@@ -84,7 +101,7 @@ def create_access_token(user_id: UUID, role: str, settings: Settings) -> str:
 def create_refresh_token(user_id: UUID, settings: Settings) -> tuple[str, Any]:
     return _create_jwt(
         subject=user_id,
-        token_type="refresh",
+        token_type="refresh",  # noqa: S106
         expires_delta=timedelta(days=settings.refresh_token_expire_days),
         secret=settings.jwt_secret,
     )

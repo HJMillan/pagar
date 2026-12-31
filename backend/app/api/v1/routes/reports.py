@@ -6,13 +6,20 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import enforce_rate_limit, get_current_user
 from app.models.user import User
 from app.schemas.analytics import ViewMode
 from app.schemas.expense import Currency, ExpenseOrigin, PaymentMethod
 from app.services.report_service import ReportService
 
 router = APIRouter(prefix="/reports", tags=["reports"])
+
+_reports_rate_limit = enforce_rate_limit(
+    scope="reports_export",
+    max_requests_getter=lambda s: s.rate_limit_reports_max,
+    window_seconds_getter=lambda s: s.rate_limit_window_seconds,
+    by_user=True,
+)
 
 
 def _attachment_headers(filename: str) -> dict[str, str]:
@@ -25,6 +32,7 @@ def _attachment_headers(filename: str) -> dict[str, str]:
 @router.get(
     "/expenses.csv",
     response_class=Response,
+    dependencies=[Depends(_reports_rate_limit)],
     responses={200: {"content": {"text/csv": {"schema": {"type": "string", "format": "binary"}}}}},
     operation_id="exportExpensesCsv",
 )
@@ -64,6 +72,7 @@ async def export_expenses_csv(
 @router.get(
     "/monthly.xlsx",
     response_class=Response,
+    dependencies=[Depends(_reports_rate_limit)],
     responses={
         200: {
             "content": {
@@ -99,6 +108,7 @@ async def export_monthly_excel(
 @router.get(
     "/monthly.pdf",
     response_class=Response,
+    dependencies=[Depends(_reports_rate_limit)],
     responses={
         200: {"content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}}
     },

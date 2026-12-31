@@ -4,9 +4,11 @@ from uuid import uuid4
 
 import jwt
 import pytest
+from starlette.requests import Request
 
 from app.core.clock import reset_clock_provider, set_clock_provider
 from app.core.config import Settings
+from app.core.deps import extract_client_ip
 from app.core.provinces import PROVINCES, get_province
 from app.core.security import (
     create_access_token,
@@ -72,11 +74,40 @@ def test_token_hash_and_csrf_verification() -> None:
     assert hash_token(raw) == hash_token(raw)
     assert hash_token(raw) != raw
 
-    csrf = generate_csrf_token()
-    assert verify_csrf_token(csrf, csrf) is True
-    assert verify_csrf_token(csrf, "different") is False
-    assert verify_csrf_token(None, csrf) is False
-    assert verify_csrf_token(csrf, None) is False
+    secret = "unit-test-csrf-secret-value-32-bytes"
+    csrf = generate_csrf_token(secret)
+    assert "." in csrf
+    assert verify_csrf_token(csrf, csrf, secret) is True
+    assert verify_csrf_token(csrf, "different", secret) is False
+    assert verify_csrf_token(csrf, csrf, "wrong-secret-value-at-least-32-bytes") is False
+    # Forged matching unsigned token must be rejected
+    assert verify_csrf_token("forged-token", "forged-token", secret) is False
+    assert verify_csrf_token("forged.bad-sig", "forged.bad-sig", secret) is False
+    assert verify_csrf_token(None, csrf, secret) is False
+    assert verify_csrf_token(csrf, None, secret) is False
+
+
+def test_extract_client_ip_uses_trusted_rightmost_proxy_hop() -> None:
+    def make_request(xff: str | None, client_host: str = "10.0.0.1") -> Request:
+        headers = []
+        if xff is not None:
+            headers.append((b"x-forwarded-for", xff.encode("latin-1")))
+        return Request(
+            {
+                "type": "http",
+                "method": "POST",
+                "path": "/api/v1/auth/login",
+                "headers": headers,
+                "client": (client_host, 12345),
+            }
+        )
+
+    # Attacker prepends fake IP on leftmost position; trusted 1-hop proxy appends real IP rightmost
+    req_spoofed = make_request("1.2.3.4, 203.0.113.55")
+    assert extract_client_ip(req_spoofed, trusted_proxy_hops=1) == "203.0.113.55"
+    assert extract_client_ip(req_spoofed, trusted_proxy_hops=2) == "1.2.3.4"
+    assert extract_client_ip(req_spoofed, trusted_proxy_hops=0) == "10.0.0.1"
+    assert extract_client_ip(make_request(None, "192.0.2.9"), trusted_proxy_hops=1) == "192.0.2.9"
 
 
 def test_provinces_registry_has_24_jurisdictions_with_decimal_rates() -> None:

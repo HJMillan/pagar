@@ -256,3 +256,115 @@ async def test_refresh_token_rotation_reuse_detection_and_logout(
 
     me_after = await client.get("/api/v1/auth/me")
     assert me_after.status_code == 401
+
+
+async def test_forged_unsigned_csrf_token_is_rejected(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch,
+) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "frontend_origin", "http://localhost:8088")
+    service = AuthService(db_session, settings)
+    await service.create_admin_user(
+        name="Admin",
+        email="hmac@pag.ar",
+        password="AdminPassword123!",
+    )
+    login_resp = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "hmac@pag.ar", "password": "AdminPassword123!"},
+        headers={"Origin": "http://localhost:8088"},
+    )
+    assert login_resp.status_code == 200
+
+    forged = "attacker-unsigned-token"
+    client.cookies.set(CSRF_COOKIE_NAME, forged, path="/")
+    resp = await client.patch(
+        "/api/v1/settings",
+        json={"theme": "light"},
+        headers={"Origin": "http://localhost:8088", CSRF_HEADER_NAME: forged},
+    )
+    assert resp.status_code == 403
+    assert resp.json()["error"]["code"] == "AUTH_CSRF_INVALID"
+
+
+async def test_production_app_hides_docs_and_openapi_and_restricts_cors(monkeypatch) -> None:
+    from fastapi.middleware.cors import CORSMiddleware
+
+    from app.core.config import Settings
+    from app.main import create_app
+
+    prod_settings = Settings(
+        env="production",
+        jwt_secret="prod-jwt-secret-value-at-least-32-bytes",
+        csrf_secret="prod-csrf-secret-value-at-least-32-bytes",
+        cron_secret="prod-cron-secret-value-at-least-32-bytes",
+        frontend_origin="https://pag.ar",
+    )
+    monkeypatch.setattr("app.main.get_settings", lambda: prod_settings)
+    prod_app = create_app()
+
+    assert prod_app.openapi_url is None
+    assert prod_app.docs_url is None
+
+    cors_mw = next(m for m in prod_app.user_middleware if m.cls is CORSMiddleware)
+    assert cors_mw.kwargs["allow_methods"] == ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+    assert cors_mw.kwargs["allow_headers"] == ["Content-Type", "X-CSRF-Token", "Authorization"]
+    assert "*" not in cors_mw.kwargs["allow_methods"]
+    assert "*" not in cors_mw.kwargs["allow_headers"]
+
+
+async def test_postgres_rate_limit_blocks_and_resets_after_window(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch,
+) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "allow_public_registration", True)
+    monkeypatch.setattr(settings, "rate_limit_register_max", 2)
+    monkeypatch.setattr(settings, "rate_limit_register_window_seconds", 300)
+
+    t0 = datetime(2026, 12, 30, 12, 0, tzinfo=UTC)
+    set_clock_provider(lambda: t0)
+
+    for idx in range(2):
+        resp = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "name": f"Rate User {idx}",
+                "email": f"rate{idx}@pag.ar",
+                "password": "Password123!",
+                "province_code": "AR-C",
+            },
+            headers={"X-Forwarded-For": "198.51.100.10"},
+        )
+        assert resp.status_code == 201
+
+    blocked = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Rate User Blocked",
+            "email": "rate-blocked@pag.ar",
+            "password": "Password123!",
+            "province_code": "AR-C",
+        },
+        headers={"X-Forwarded-For": "198.51.100.10"},
+    )
+    assert blocked.status_code == 429
+    assert blocked.json()["error"]["code"] == "AUTH_RATE_LIMITED"
+    assert blocked.json()["error"]["details"]["retry_after_seconds"] >= 1
+
+    # Advancing clock past the window resets the PostgreSQL bucket
+    set_clock_provider(lambda: t0 + timedelta(seconds=301))
+    after_window = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Rate User After",
+            "email": "rate-after@pag.ar",
+            "password": "Password123!",
+            "province_code": "AR-C",
+        },
+        headers={"X-Forwarded-For": "198.51.100.10"},
+    )
+    assert after_window.status_code == 201

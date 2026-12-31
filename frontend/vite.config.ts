@@ -156,5 +156,19 @@ export default defineConfig({
     globals: true,
     setupFiles: "./src/test/setup.ts",
     css: false,
+    coverage: {
+      provider: "v8",
+      reporter: ["text-summary", "text"],
+      exclude: [
+        "src/services/api/schema.d.ts",
+        "src/test/**",
+        "**/*.test.{ts,tsx}",
+        "dist/**",
+      ],
+      thresholds: {
+        lines: 70,
+        statements: 70,
+      },
+    },
   },
 });

@@ -220,7 +220,12 @@ class RecurringService:
         await self._recurring.create(recurring)
         await self._db.commit()
         loaded = await self._recurring.get_by_id_for_user(recurring.id, user_id)
-        assert loaded is not None
+        if loaded is None:
+            raise AppError(
+                code=ErrorCode.COMMON_INTERNAL_ERROR,
+                message="No se pudo recargar el gasto recurrente.",
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
         return _to_recurring_response(loaded)
 
     async def update_recurring(
@@ -289,7 +294,12 @@ class RecurringService:
 
         await self._db.commit()
         loaded = await self._recurring.get_by_id_for_user(recurring.id, user_id)
-        assert loaded is not None
+        if loaded is None:
+            raise AppError(
+                code=ErrorCode.COMMON_INTERNAL_ERROR,
+                message="No se pudo recargar el gasto recurrente.",
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
         return _to_recurring_response(loaded)
 
     async def delete_recurring(self, user_id: UUID, recurring_id: UUID) -> None:
@@ -368,7 +378,12 @@ class RecurringService:
             await self._db.commit()
 
         loaded = await self._recurring.get_by_id_for_user(recurring.id, user_id)
-        assert loaded is not None
+        if loaded is None:
+            raise AppError(
+                code=ErrorCode.COMMON_INTERNAL_ERROR,
+                message="No se pudo recargar el gasto recurrente.",
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
         return RecurringGenerateResponse(
             expense=expense_response,
             recurring=_to_recurring_response(loaded),
@@ -413,7 +428,12 @@ class RecurringService:
         self._advance_cycle(recurring)
         await self._db.commit()
         loaded = await self._recurring.get_by_id_for_user(recurring.id, user_id)
-        assert loaded is not None
+        if loaded is None:
+            raise AppError(
+                code=ErrorCode.COMMON_INTERNAL_ERROR,
+                message="No se pudo recargar el gasto recurrente.",
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
         return _to_recurring_response(loaded)
 
     async def process_due_auto_recurring(

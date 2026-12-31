@@ -1,4 +1,4 @@
-from app.models.auth import LoginAttempt, RefreshToken
+from app.models.auth import LoginAttempt, RateLimitBucket, RefreshToken
 from app.models.budget import Budget
 from app.models.card import Card, CardStatement, InstallmentPlan
 from app.models.category import Category
@@ -26,6 +26,7 @@ __all__ = [
     "Income",
     "InstallmentPlan",
     "LoginAttempt",
+    "RateLimitBucket",
     "RecurringExpense",
     "RefreshToken",
     "Reminder",

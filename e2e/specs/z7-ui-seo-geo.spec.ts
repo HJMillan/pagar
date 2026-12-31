@@ -7,11 +7,25 @@ test("SEO/GEO metadata, brand assets, FAQ disclosure, and responsive AppShell na
   page,
   request,
 }) => {
-  // 1. Verify static brand, SEO & GEO assets are served
-  for (const assetPath of ["/favicon.ico", "/favicon.svg", "/og-image.png"]) {
+  // 1. Verify static brand, SEO & GEO assets + strict CSP header are served
+  const homeResp = await request.get("/");
+  expect(homeResp.status()).toBe(200);
+  const cspHeader = homeResp.headers()["content-security-policy"] ?? "";
+  expect(cspHeader).toContain("default-src 'self'");
+  expect(cspHeader).toContain("script-src 'self'");
+  expect(cspHeader).not.toContain("script-src 'self' 'unsafe-inline'");
+
+  for (const assetPath of ["/theme-init.js", "/favicon.ico", "/favicon.svg", "/og-image.png"]) {
     const resp = await request.get(assetPath);
     expect(resp.status(), assetPath).toBe(200);
   }
+
+  const cspViolations: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error" && msg.text().toLowerCase().includes("content security policy")) {
+      cspViolations.push(msg.text());
+    }
+  });
 
   const robotsResp = await request.get("/robots.txt");
   expect(robotsResp.status()).toBe(200);
@@ -87,4 +101,5 @@ test("SEO/GEO metadata, brand assets, FAQ disclosure, and responsive AppShell na
   await expect(page).toHaveURL(/\/settings$/);
   await expect(drawer).not.toBeVisible();
   await expect(page).toHaveTitle("Ajustes · pag.ar");
+  expect(cspViolations).toEqual([]);
 });

@@ -4,23 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <script>
-      (function () {
-        try {
-          var t = localStorage.getItem("pagar-theme");
-          var meta = document.querySelector('meta[name="color-scheme"]');
-          if (meta) {
-            meta.content = t === "light" || t === "dark" ? t : "light dark";
-          }
-          var isDark =
-            t === "dark" ||
-            (t !== "light" &&
-              window.matchMedia &&
-              window.matchMedia("(prefers-color-scheme: dark)").matches);
-          document.documentElement.classList.toggle("dark", Boolean(isDark));
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
     <title>pag.ar — Gestor de gastos personales en ARS y USD</title>
     <meta
       name="description"

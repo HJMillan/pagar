@@ -96,7 +96,7 @@ class AuthService:
     ) -> tuple[SessionTokens, RefreshToken]:
         access_token = create_access_token(user.id, user.role, self._settings)
         refresh_token, meta = create_refresh_token(user.id, self._settings)
-        csrf_token = generate_csrf_token()
+        csrf_token = generate_csrf_token(self._settings.csrf_secret)
         stored = RefreshToken(
             user_id=user.id,
             token_hash=hash_token(refresh_token),

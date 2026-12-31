@@ -536,7 +536,12 @@ class ExpenseService:
         else:
             await self._db.flush()
         loaded = await self._expenses.get_by_id_for_user(expense.id, user_id)
-        assert loaded is not None
+        if loaded is None:
+            raise AppError(
+                code=ErrorCode.COMMON_INTERNAL_ERROR,
+                message="No se pudo recargar el gasto guardado.",
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
         return _to_expense_response(loaded)
 
     async def get_expense(self, expense_id: UUID, user_id: UUID) -> ExpenseResponse:
@@ -706,7 +711,12 @@ class ExpenseService:
         await self._expenses.replace_charges(expense.id, charges)
         await self._db.commit()
         loaded = await self._expenses.get_by_id_for_user(expense.id, user_id)
-        assert loaded is not None
+        if loaded is None:
+            raise AppError(
+                code=ErrorCode.COMMON_INTERNAL_ERROR,
+                message="No se pudo recargar el gasto guardado.",
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
         return _to_expense_response(loaded)
 
     async def delete_expense(self, expense_id: UUID, user_id: UUID) -> None:

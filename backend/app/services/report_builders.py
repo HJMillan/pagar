@@ -242,7 +242,8 @@ def build_monthly_excel(report: MonthlyReportData) -> bytes:
 
     # Sheet 1: Resumen
     ws_sum = wb.active
-    assert ws_sum is not None
+    if ws_sum is None:
+        ws_sum = wb.create_sheet("Resumen")
     ws_sum.title = "Resumen"
     ws_sum.append(["pag.ar - Informe mensual", f"{report.month:02d}/{report.year}"])
     _bold_row(ws_sum, 1)

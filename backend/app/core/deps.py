@@ -1,10 +1,13 @@
+from collections.abc import Callable
+from datetime import timedelta
 from uuid import UUID
 
 import jwt
 from fastapi import Depends, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
+from app.core.clock import utc_now
+from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.errors import AppError, ErrorCode
 from app.core.security import (
@@ -15,7 +18,26 @@ from app.core.security import (
     verify_csrf_token,
 )
 from app.models.user import User
+from app.repositories.auth_repository import AuthRepository
 from app.repositories.user_repository import UserRepository
+
+
+def extract_client_ip(request: Request, trusted_proxy_hops: int | None = None) -> str:
+    """Resolve client IP from the trusted rightmost proxy hop to prevent XFF spoofing."""
+    hops = (
+        get_settings().trusted_proxy_hops
+        if trusted_proxy_hops is None
+        else trusted_proxy_hops
+    )
+    if hops > 0:
+        forwarded = request.headers.get("X-Forwarded-For", "")
+        parts = [part.strip() for part in forwarded.split(",") if part.strip()]
+        if parts:
+            index = max(0, len(parts) - hops)
+            return parts[index][:45]
+    if request.client and request.client.host:
+        return request.client.host[:45]
+    return "unknown"
 
 
 def _extract_access_token(request: Request) -> tuple[str | None, bool]:
@@ -41,15 +63,16 @@ def _validate_origin(request: Request) -> None:
 
 
 async def verify_csrf(request: Request) -> None:
-    """Validate Origin and double-submit CSRF token for cookie-authenticated mutations."""
+    """Validate Origin and HMAC-signed double-submit CSRF token for cookie mutations."""
     auth_header = request.headers.get("Authorization")
     if auth_header and auth_header.startswith("Bearer "):
         return
 
     _validate_origin(request)
+    settings = get_settings()
     cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
     header_token = request.headers.get(CSRF_HEADER_NAME)
-    if not verify_csrf_token(cookie_token, header_token):
+    if not verify_csrf_token(cookie_token, header_token, settings.csrf_secret):
         raise AppError(
             code=ErrorCode.AUTH_CSRF_INVALID,
             message="Token CSRF ausente o inválido.",
@@ -124,3 +147,85 @@ async def require_admin(
             status_code=status.HTTP_403_FORBIDDEN,
         )
     return current_user
+
+
+def _raise_if_rate_limited(
+    *,
+    hit_count: int,
+    max_requests: int,
+    window_started_at,
+    window_seconds: int,
+    now,
+    scope: str,
+) -> None:
+    if hit_count > max_requests:
+        expires_at = window_started_at + timedelta(seconds=window_seconds)
+        retry_after_seconds = max(1, int((expires_at - now).total_seconds()))
+        raise AppError(
+            code=ErrorCode.AUTH_RATE_LIMITED,
+            message="Demasiadas solicitudes. Intentá nuevamente en unos minutos.",
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            details={"retry_after_seconds": retry_after_seconds, "scope": scope},
+        )
+
+
+def enforce_rate_limit(
+    *,
+    scope: str,
+    max_requests_getter: Callable[[Settings], int],
+    window_seconds_getter: Callable[[Settings], int],
+    by_user: bool = True,
+):
+    """Create a FastAPI dependency enforcing PostgreSQL-backed rate limits."""
+    if by_user:
+
+        async def _user_limiter(
+            current_user: User = Depends(get_current_user),  # noqa: B008
+            db: AsyncSession = Depends(get_db),  # noqa: B008
+        ) -> None:
+            settings = get_settings()
+            max_requests = max_requests_getter(settings)
+            window_seconds = window_seconds_getter(settings)
+            now = utc_now()
+            bucket_key = f"{scope}:user:{current_user.id}"
+            hit_count, started_at = await AuthRepository(db).consume_rate_limit(
+                bucket_key,
+                window_seconds=window_seconds,
+                now=now,
+            )
+            _raise_if_rate_limited(
+                hit_count=hit_count,
+                max_requests=max_requests,
+                window_started_at=started_at,
+                window_seconds=window_seconds,
+                now=now,
+                scope=scope,
+            )
+
+        return _user_limiter
+
+    async def _ip_limiter(
+        request: Request,
+        db: AsyncSession = Depends(get_db),  # noqa: B008
+    ) -> None:
+        settings = get_settings()
+        max_requests = max_requests_getter(settings)
+        window_seconds = window_seconds_getter(settings)
+        now = utc_now()
+        client_ip = extract_client_ip(request, settings.trusted_proxy_hops)
+        bucket_key = f"{scope}:ip:{client_ip}"
+        hit_count, started_at = await AuthRepository(db).consume_rate_limit(
+            bucket_key,
+            window_seconds=window_seconds,
+            now=now,
+        )
+        _raise_if_rate_limited(
+            hit_count=hit_count,
+            max_requests=max_requests,
+            window_started_at=started_at,
+            window_seconds=window_seconds,
+            now=now,
+            scope=scope,
+        )
+
+    return _ip_limiter

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.deps import get_current_user, verify_csrf
+from app.core.deps import enforce_rate_limit, get_current_user, verify_csrf
 from app.models.user import User
 from app.schemas.analytics import ViewMode
 from app.schemas.csv_import import CsvImportResponse
@@ -29,6 +29,19 @@ from app.services.csv_import_service import CsvImportService, build_template_csv
 from app.services.expense_service import ExpenseService
 
 router = APIRouter(prefix="/expenses", tags=["expenses"])
+
+_csv_import_rate_limit = enforce_rate_limit(
+    scope="csv_import",
+    max_requests_getter=lambda s: s.rate_limit_csv_max,
+    window_seconds_getter=lambda s: s.rate_limit_window_seconds,
+    by_user=True,
+)
+_preview_rate_limit = enforce_rate_limit(
+    scope="expense_preview",
+    max_requests_getter=lambda s: s.rate_limit_preview_max,
+    window_seconds_getter=lambda s: s.rate_limit_preview_window_seconds,
+    by_user=True,
+)
 
 
 @router.get("", response_model=PaginatedExpensesResponse, operation_id="listExpenses")
@@ -96,7 +109,7 @@ async def download_expenses_csv_template(
     "/import/csv",
     response_model=CsvImportResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(verify_csrf)],
+    dependencies=[Depends(verify_csrf), Depends(_csv_import_rate_limit)],
     operation_id="importExpensesCsv",
 )
 async def import_expenses_csv(
@@ -112,7 +125,7 @@ async def import_expenses_csv(
 @router.post(
     "/preview",
     response_model=ExpensePreviewResponse,
-    dependencies=[Depends(verify_csrf)],
+    dependencies=[Depends(verify_csrf), Depends(_preview_rate_limit)],
     operation_id="previewExpense",
 )
 async def preview_expense(

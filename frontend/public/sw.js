@@ -1,6 +1,7 @@
-const CACHE_NAME = "pagar-static-v2";
+const CACHE_NAME = "pagar-static-v3";
 const PRECACHE_URLS = [
   "/",
+  "/theme-init.js",
   "/manifest.webmanifest",
   "/favicon.ico",
   "/favicon.svg",
@@ -46,6 +47,7 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/assets/") ||
     url.pathname.startsWith("/icons/") ||
+    url.pathname === "/theme-init.js" ||
     url.pathname === "/favicon.ico" ||
     url.pathname === "/favicon.svg" ||
     url.pathname === "/og-image.png" ||

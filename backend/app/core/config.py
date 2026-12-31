@@ -20,17 +20,26 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://pagar:pagar@postgres:5432/pagar"
     database_pool_mode: Literal["queue_pool", "null_pool"] = "queue_pool"
 
-    jwt_secret: str = "dev-only-jwt-secret-change-me-minimum-32-bytes"
-    csrf_secret: str = "dev-only-csrf-secret-change-me-minimum-32-bytes"
-    cron_secret: str = "dev-only-cron-secret-change-me-minimum-32-bytes"
+    jwt_secret: str = "dev-only-jwt-secret-change-me-minimum-32-bytes"  # noqa: S105
+    csrf_secret: str = "dev-only-csrf-secret-change-me-minimum-32-bytes"  # noqa: S105
+    cron_secret: str = "dev-only-cron-secret-change-me-minimum-32-bytes"  # noqa: S105
 
     allow_public_registration: bool = False
     frontend_origin: str = "http://localhost:5173"
+    trusted_proxy_hops: int = Field(default=1, ge=0, le=10)
 
     access_token_expire_minutes: int = Field(default=15, ge=1)
     refresh_token_expire_days: int = Field(default=30, ge=1)
     login_max_attempts: int = Field(default=5, ge=1)
     login_lock_minutes: int = Field(default=15, ge=1)
+
+    rate_limit_register_max: int = Field(default=15, ge=1)
+    rate_limit_register_window_seconds: int = Field(default=900, ge=1)
+    rate_limit_csv_max: int = Field(default=20, ge=1)
+    rate_limit_reports_max: int = Field(default=30, ge=1)
+    rate_limit_preview_max: int = Field(default=120, ge=1)
+    rate_limit_window_seconds: int = Field(default=900, ge=1)
+    rate_limit_preview_window_seconds: int = Field(default=60, ge=1)
 
     csv_max_rows: int = Field(default=1000, ge=1)
     csv_max_file_bytes: int = Field(default=2097152, ge=1024)

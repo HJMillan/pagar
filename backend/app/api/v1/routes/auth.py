@@ -3,7 +3,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.deps import _validate_origin, get_current_user, verify_csrf
+from app.core.deps import (
+    _validate_origin,
+    enforce_rate_limit,
+    extract_client_ip,
+    get_current_user,
+    verify_csrf,
+)
 from app.core.security import (
     REFRESH_COOKIE_NAME,
     clear_auth_cookies,
@@ -22,13 +28,16 @@ from app.services.auth_service import AuthService
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
+_register_rate_limit = enforce_rate_limit(
+    scope="auth_register",
+    max_requests_getter=lambda s: s.rate_limit_register_max,
+    window_seconds_getter=lambda s: s.rate_limit_register_window_seconds,
+    by_user=False,
+)
+
+
 def _client_ip(request: Request) -> str:
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:45]
-    if request.client and request.client.host:
-        return request.client.host[:45]
-    return "unknown"
+    return extract_client_ip(request)
 
 
 @router.get("/config", response_model=AuthConfigResponse, operation_id="getAuthConfig")
@@ -43,6 +52,7 @@ async def get_auth_config() -> AuthConfigResponse:
     "/register",
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(_register_rate_limit)],
     operation_id="registerUser",
 )
 async def register(

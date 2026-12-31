@@ -123,7 +123,12 @@ class ReminderService:
         await self._reminders.create(reminder)
         await self._db.commit()
         loaded = await self._reminders.get_by_id_for_user(reminder.id, user_id)
-        assert loaded is not None
+        if loaded is None:
+            raise AppError(
+                code=ErrorCode.COMMON_INTERNAL_ERROR,
+                message="No se pudo recargar el recordatorio.",
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
         return _to_reminder_response(loaded)
 
     async def update_reminder(
@@ -153,7 +158,12 @@ class ReminderService:
 
         await self._db.commit()
         loaded = await self._reminders.get_by_id_for_user(reminder.id, user_id)
-        assert loaded is not None
+        if loaded is None:
+            raise AppError(
+                code=ErrorCode.COMMON_INTERNAL_ERROR,
+                message="No se pudo recargar el recordatorio.",
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
         return _to_reminder_response(loaded)
 
     async def complete_reminder(
@@ -176,7 +186,12 @@ class ReminderService:
         reminder.completed_at = utc_now()
         await self._db.commit()
         loaded = await self._reminders.get_by_id_for_user(reminder.id, user_id)
-        assert loaded is not None
+        if loaded is None:
+            raise AppError(
+                code=ErrorCode.COMMON_INTERNAL_ERROR,
+                message="No se pudo recargar el recordatorio.",
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
         return _to_reminder_response(loaded)
 
     async def reopen_reminder(
@@ -199,7 +214,12 @@ class ReminderService:
         reminder.completed_at = None
         await self._db.commit()
         loaded = await self._reminders.get_by_id_for_user(reminder.id, user_id)
-        assert loaded is not None
+        if loaded is None:
+            raise AppError(
+                code=ErrorCode.COMMON_INTERNAL_ERROR,
+                message="No se pudo recargar el recordatorio.",
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
         return _to_reminder_response(loaded)
 
     async def delete_reminder(self, user_id: UUID, reminder_id: UUID) -> None:

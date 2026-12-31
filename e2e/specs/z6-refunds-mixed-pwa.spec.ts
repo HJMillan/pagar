@@ -17,7 +17,7 @@ test("v1.5 refunds, mixed USD statement confirm, and PWA manifest/sw", async ({
 
   const swResp = await request.get("/sw.js");
   expect(swResp.status()).toBe(200);
-  expect(await swResp.text()).toContain("pagar-static-v2");
+  expect(await swResp.text()).toContain("pagar-static-v3");
 
   // 2. Login
   await page.goto("/login");
