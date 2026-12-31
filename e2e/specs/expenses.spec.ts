@@ -44,7 +44,8 @@ test("expenses flow: create with preview, edit, repeat, template, delete, reload
   await page.getByLabel("Concepto", { exact: true }).fill("Café espresso");
   await page.getByLabel("Monto sugerido").fill("3500.00");
   await page.getByRole("button", { name: /guardar plantilla/i }).click();
-  await expect(page.getByText("Café oficina")).toBeVisible();
+  // exact: the success toast also mentions the template name.
+  await expect(page.getByText("Café oficina", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^usar$/i }).click();
   await expect(page.getByLabel("Concepto", { exact: true })).toHaveValue("Café espresso");
   await page.getByRole("button", { name: /guardar gasto/i }).click();
