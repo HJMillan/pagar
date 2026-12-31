@@ -6,7 +6,6 @@ import type { components } from "@/services/api/schema";
 
 export type CreditCard = components["schemas"]["CardResponse"];
 export type CardCreatePayload = components["schemas"]["CardCreateRequest"];
-export type CardUpdatePayload = components["schemas"]["CardUpdateRequest"];
 export type CardStatement = components["schemas"]["CardStatementResponse"];
 export type CardStatementDetail = components["schemas"]["CardStatementDetailResponse"];
 export type StatementStatus = components["schemas"]["CardStatementResponse"]["status"];
@@ -48,26 +47,6 @@ export function useCreateCardMutation() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: CARDS_QUERY_KEYS.cards });
-    },
-  });
-}
-
-export function useUpdateCardMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, payload }: { id: string; payload: CardUpdatePayload }) => {
-      const { data, error } = await apiClient.PUT("/api/v1/cards/{card_id}", {
-        params: { path: { card_id: id } },
-        body: payload,
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "No se pudo actualizar la tarjeta."));
-      }
-      return data;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: CARDS_QUERY_KEYS.cards });
-      void queryClient.invalidateQueries({ queryKey: CARDS_QUERY_KEYS.statements });
     },
   });
 }

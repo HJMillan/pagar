@@ -73,7 +73,7 @@ import {
 } from "@/features/due-dates/useDueDates";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/services/api/client";
-import { formatArs, formatDateAr, formatUsd } from "@/utils/format";
+import { formatArs, formatDateAr, formatUsd, isValidPositiveDecimal } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -89,8 +89,8 @@ const recurringSchema = z
     amount: z
       .string()
       .trim()
-      .refine((v) => !Number.isNaN(Number(v.replace(",", "."))) && Number(v.replace(",", ".")) > 0, {
-        message: "Ingresá un importe mayor a 0.",
+      .refine((v) => isValidPositiveDecimal(v, 2), {
+        message: "Ingresá un importe mayor a 0 con hasta 2 decimales.",
       }),
     currency: z.enum(["ARS", "USD"]),
     payment_method: z.enum(["cash", "debit", "transfer_wallet", "credit_card"]),
@@ -99,7 +99,6 @@ const recurringSchema = z
     expense_origin: z.string(),
     usd_settlement: z.string(),
     frequency: z.enum(["weekly", "biweekly", "monthly", "quarterly", "semiannual", "annual"]),
-    day_of_month: z.string(),
     start_date: z.string().min(1, "Seleccioná fecha de inicio."),
     next_due_date: z.string().min(1, "Seleccioná próximo vencimiento."),
     end_date: z.string(),
@@ -148,10 +147,7 @@ const reminderSchema = z.object({
   amount: z
     .string()
     .trim()
-    .refine(
-      (v) =>
-        v === "" ||
-        (!Number.isNaN(Number(v.replace(",", "."))) && Number(v.replace(",", ".")) > 0),
+    .refine((v) => v === "" || isValidPositiveDecimal(v, 2),
       "Ingresá un monto positivo o dejalo vacío.",
     ),
   currency: z.enum(["ARS", "USD"]),
@@ -315,7 +311,6 @@ export function DueDatesPage() {
       expense_origin: "foreign_digital_service",
       usd_settlement: "ars_card",
       frequency: "monthly",
-      day_of_month: "",
       start_date: todayIso,
       next_due_date: todayIso,
       end_date: "",
@@ -387,7 +382,6 @@ export function DueDatesPage() {
       expense_origin: "foreign_digital_service",
       usd_settlement: "ars_card",
       frequency: "monthly",
-      day_of_month: "",
       start_date: today,
       next_due_date: today,
       end_date: "",
@@ -412,7 +406,6 @@ export function DueDatesPage() {
       expense_origin: rec.expense_origin ?? "foreign_digital_service",
       usd_settlement: rec.usd_settlement ?? "ars_card",
       frequency: rec.frequency,
-      day_of_month: rec.day_of_month ? String(rec.day_of_month) : "",
       start_date: rec.start_date,
       next_due_date: rec.next_due_date,
       end_date: rec.end_date ?? "",
@@ -485,7 +478,7 @@ export function DueDatesPage() {
           ? (values.usd_settlement as RecurringExpenseResponse["usd_settlement"])
           : null,
       frequency: values.frequency as RecurringFrequency,
-      day_of_month: values.day_of_month ? Number(values.day_of_month) : null,
+      day_of_month: editingRecurring?.day_of_month ?? null,
       start_date: values.start_date,
       next_due_date: values.next_due_date,
       end_date: values.end_date || null,

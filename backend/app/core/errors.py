@@ -1,3 +1,4 @@
+import re
 from enum import StrEnum
 from typing import Any
 from uuid import uuid4
@@ -98,14 +99,39 @@ def build_error_payload(
     }
 
 
+_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
 class RequestIdMiddleware(BaseHTTPMiddleware):
     async def dispatch(
         self, request: Request, call_next: RequestResponseEndpoint
     ) -> Response:
-        request_id = request.headers.get("X-Request-ID") or f"req_{uuid4().hex}"
+        incoming = request.headers.get("X-Request-ID", "")
+        request_id = incoming if _REQUEST_ID_RE.match(incoming) else f"req_{uuid4().hex}"
         request.state.request_id = request_id
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
+        return response
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(
+        self, request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        if request.url.path.startswith("/api/"):
+            response.headers.setdefault("Cache-Control", "no-store")
+            if not request.url.path.startswith("/api/v1/docs"):
+                response.headers.setdefault(
+                    "Content-Security-Policy",
+                    "default-src 'none'; frame-ancestors 'none'",
+                )
         return response
 
 
@@ -126,12 +152,18 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def validation_error_handler(
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
+        sanitized_errors = [
+            {k: v for k, v in err.items() if k != "input"}
+            if isinstance(err, dict)
+            else err
+            for err in jsonable_encoder(exc.errors())
+        ]
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content=build_error_payload(
                 code=ErrorCode.COMMON_VALIDATION_ERROR,
                 message="Los datos enviados no son válidos.",
-                details={"errors": jsonable_encoder(exc.errors())},
+                details={"errors": sanitized_errors},
                 request_id=get_request_id(request),
             ),
         )

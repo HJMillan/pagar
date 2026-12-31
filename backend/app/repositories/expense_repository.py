@@ -84,8 +84,14 @@ class ExpenseRepository:
         if entry_type is not None:
             filters.append(Expense.entry_type == entry_type)
         if search and search.strip():
-            term = f"%{search.strip()}%"
-            filters.append(Expense.concept.ilike(term))
+            escaped = (
+                search.strip()
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+            term = f"%{escaped}%"
+            filters.append(Expense.concept.ilike(term, escape="\\"))
         if tag_id is not None:
             tag_exists = (
                 select(ExpenseTag.expense_id)
@@ -162,8 +168,14 @@ class ExpenseRepository:
         if card_id is not None:
             filters.append(Expense.card_id == card_id)
         if search and search.strip():
-            term = f"%{search.strip()}%"
-            filters.append(Expense.concept.ilike(term))
+            escaped = (
+                search.strip()
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+            term = f"%{escaped}%"
+            filters.append(Expense.concept.ilike(term, escape="\\"))
 
         stmt = select(Expense, effective_date.label("effective_date"))
         if view_mode == "cash":

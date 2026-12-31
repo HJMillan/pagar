@@ -109,3 +109,37 @@ def test_invalid_starting_installment_raises_error() -> None:
         )
     assert exc_info.value.code == ErrorCode.INSTALLMENT_INVALID_RANGE
     assert exc_info.value.status_code == 422
+
+
+@pytest.mark.parametrize("bad_total", [121, 100000])
+def test_excessive_total_installments_raises_error(bad_total: int) -> None:
+    with pytest.raises(AppError) as exc_info:
+        compute_installment_schedule(
+            closing_day=24,
+            due_day=5,
+            input_mode="total",
+            total_amount=Decimal("120000.00"),
+            installment_amount=None,
+            total_installments=bad_total,
+            starting_installment=1,
+            first_statement_year=2026,
+            first_statement_month=12,
+        )
+    assert exc_info.value.code == ErrorCode.INSTALLMENT_INVALID_RANGE
+    assert exc_info.value.status_code == 422
+
+
+def test_max_valid_total_installments_succeeds() -> None:
+    schedule = compute_installment_schedule(
+        closing_day=24,
+        due_day=5,
+        input_mode="total",
+        total_amount=Decimal("120000.00"),
+        installment_amount=None,
+        total_installments=120,
+        starting_installment=1,
+        first_statement_year=2026,
+        first_statement_month=12,
+    )
+    assert len(schedule.items) == 120
+    assert sum(item.amount for item in schedule.items) == Decimal("120000.00")

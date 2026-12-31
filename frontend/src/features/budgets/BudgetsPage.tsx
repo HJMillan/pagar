@@ -49,7 +49,7 @@ import {
 } from "@/features/budgets/useBudgets";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/services/api/client";
-import { formatArs } from "@/utils/format";
+import { formatArs, isValidPositiveDecimal } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -59,20 +59,21 @@ const budgetSchema = z.object({
   limit_ars: z
     .string()
     .trim()
-    .refine((v) => !Number.isNaN(Number(v.replace(",", "."))) && Number(v.replace(",", ".")) > 0, {
-      message: "Ingresá un límite mayor a 0.",
+    .refine((v) => isValidPositiveDecimal(v, 2), {
+      message: "Ingresá un límite mayor a 0 con hasta 2 decimales.",
     }),
   alert_threshold_pct: z
     .string()
     .trim()
     .refine(
       (v) => {
-        const n = Number(v.replace(",", "."));
-        return !Number.isNaN(n) && n > 0 && n <= 100;
+        const normalized = v.replace(",", ".");
+        const n = Number(normalized);
+        return /^\d{1,3}(\.\d{1,2})?$/.test(normalized) && Number.isFinite(n) && n > 0 && n <= 100;
       },
       { message: "El umbral debe estar entre 1 y 100%." },
     ),
-  notes: z.string().max(500),
+  notes: z.string().max(1000, "Las notas no pueden superar 1000 caracteres."),
 });
 
 type BudgetFormValues = z.infer<typeof budgetSchema>;

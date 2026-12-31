@@ -35,3 +35,30 @@ export function formatDateAr(isoDate: string): string {
   }
   return `${day}/${month}/${year}`;
 }
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const MAX_MONEY_AMOUNT = 999_999_999_999.99;
+export const MAX_EXCHANGE_RATE = 9_999_999_999.9999;
+
+export function isValidPositiveDecimal(
+  raw: string,
+  maxDecimals = 2,
+  maxValue = MAX_MONEY_AMOUNT,
+): boolean {
+  const normalized = raw.trim().replace(",", ".");
+  if (!normalized) {
+    return false;
+  }
+  const intDigits = maxDecimals === 4 ? 10 : 12;
+  const pattern = new RegExp(`^\\d{1,${intDigits}}(\\.\\d{1,${maxDecimals}})?$`);
+  if (!pattern.test(normalized)) {
+    return false;
+  }
+  const num = Number(normalized);
+  return Number.isFinite(num) && num > 0 && num <= maxValue;
+}
+
+export function isValidUuid(value: string): boolean {
+  return UUID_REGEX.test(value.trim());
+}

@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from app.schemas.expense import MAX_EXCHANGE_RATE
+
 QuoteKind = Literal["billete", "divisa"]
 RateSide = Literal["buy", "sell"]
 
@@ -35,8 +37,8 @@ class LatestExchangeRateResponse(BaseModel):
 
 class ManualExchangeRateCreateRequest(BaseModel):
     quote_kind: QuoteKind = "billete"
-    buy: Decimal = Field(gt=Decimal("0"))
-    sell: Decimal = Field(gt=Decimal("0"))
+    buy: Decimal = Field(gt=Decimal("0"), le=MAX_EXCHANGE_RATE, allow_inf_nan=False)
+    sell: Decimal = Field(gt=Decimal("0"), le=MAX_EXCHANGE_RATE, allow_inf_nan=False)
     rate_date: date
 
 

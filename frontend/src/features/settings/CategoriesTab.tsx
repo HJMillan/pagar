@@ -94,7 +94,11 @@ export function CategoriesTab() {
           className="grid gap-3 sm:grid-cols-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!name.trim()) return;
+            const trimmed = name.trim();
+            if (!trimmed || trimmed.length > 80) {
+              toast.error("El nombre de la categoría debe tener entre 1 y 80 caracteres.");
+              return;
+            }
             createMutation.mutate();
           }}
         >

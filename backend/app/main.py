@@ -3,7 +3,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
-from app.core.errors import RequestIdMiddleware, register_exception_handlers
+from app.core.errors import (
+    RequestIdMiddleware,
+    SecurityHeadersMiddleware,
+    register_exception_handlers,
+)
 from app.core.observability import APP_VERSION, init_sentry
 
 
@@ -21,6 +25,7 @@ def create_app() -> FastAPI:
     )
 
     application.add_middleware(RequestIdMiddleware)
+    application.add_middleware(SecurityHeadersMiddleware)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.frontend_origin],

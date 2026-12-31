@@ -37,7 +37,14 @@ import {
   type ViewMode,
 } from "@/features/incomes/useIncomes";
 import { cn } from "@/lib/utils";
-import { formatArs, formatDateAr, formatRateAr, formatUsd } from "@/utils/format";
+import {
+  MAX_EXCHANGE_RATE,
+  formatArs,
+  formatDateAr,
+  formatRateAr,
+  formatUsd,
+  isValidPositiveDecimal,
+} from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -49,14 +56,19 @@ const incomeSchema = z.object({
   amount: z
     .string()
     .trim()
-    .refine((v) => !Number.isNaN(Number(v.replace(",", "."))) && Number(v.replace(",", ".")) > 0, {
-      message: "Ingresá un importe mayor a 0.",
+    .refine((v) => isValidPositiveDecimal(v, 2), {
+      message: "Ingresá un importe mayor a 0 con hasta 2 decimales.",
     }),
   income_date: z.string().min(10, "Elegí una fecha válida."),
   quote_kind: z.enum(["billete", "divisa"]),
   rate_side: z.enum(["buy", "sell"]),
-  manual_exchange_rate: z.string().trim(),
-  notes: z.string().max(500),
+  manual_exchange_rate: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || isValidPositiveDecimal(v, 4, MAX_EXCHANGE_RATE), {
+      message: "Ingresá una cotización válida mayor a 0 (hasta 4 decimales).",
+    }),
+  notes: z.string().max(1000, "Las notas no pueden superar 1000 caracteres."),
 });
 
 type IncomeFormValues = z.infer<typeof incomeSchema>;

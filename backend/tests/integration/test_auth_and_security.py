@@ -300,6 +300,7 @@ async def test_production_app_hides_docs_and_openapi_and_restricts_cors(monkeypa
         jwt_secret="prod-jwt-secret-value-at-least-32-bytes",
         csrf_secret="prod-csrf-secret-value-at-least-32-bytes",
         cron_secret="prod-cron-secret-value-at-least-32-bytes",
+        database_url="postgresql+psycopg://app:StrongDbPass@db.example:5432/pagar?sslmode=require",
         frontend_origin="https://pag.ar",
     )
     monkeypatch.setattr("app.main.get_settings", lambda: prod_settings)
@@ -368,3 +369,209 @@ async def test_postgres_rate_limit_blocks_and_resets_after_window(
         headers={"X-Forwarded-For": "198.51.100.10"},
     )
     assert after_window.status_code == 201
+
+
+async def test_refresh_blocks_bearer_csrf_bypass_and_logout_works_after_access_expiry(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    settings = get_settings()
+    service = AuthService(db_session, settings)
+    await service.create_admin_user(
+        name="Admin",
+        email="cookie_csrf@pag.ar",
+        password="AdminPassword123!",
+    )
+
+    t0 = datetime(2026, 12, 30, 14, 0, tzinfo=UTC)
+    set_clock_provider(lambda: t0)
+    login_resp = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "cookie_csrf@pag.ar", "password": "AdminPassword123!"},
+    )
+    assert login_resp.status_code == 200
+    csrf = login_resp.cookies[CSRF_COOKIE_NAME]
+
+    # Dummy Bearer header must NOT bypass CSRF on cookie-only /auth/refresh
+    bypass_resp = await client.post(
+        "/api/v1/auth/refresh",
+        headers={"Authorization": "Bearer dummy-token"},
+    )
+    assert bypass_resp.status_code == 403
+    assert bypass_resp.json()["error"]["code"] == "AUTH_CSRF_INVALID"
+
+    # Advance past 15-min access token expiry; /auth/logout must still revoke refresh token
+    set_clock_provider(lambda: t0 + timedelta(minutes=20))
+    logout_resp = await client.post(
+        "/api/v1/auth/logout",
+        headers={CSRF_HEADER_NAME: csrf},
+    )
+    assert logout_resp.status_code == 200
+
+    active_tokens = (
+        await db_session.execute(select(RefreshToken).where(RefreshToken.revoked_at.is_(None)))
+    ).scalars().all()
+    assert len(active_tokens) == 0
+
+
+async def test_login_ip_rate_limit_blocks_password_spraying(
+    client: AsyncClient,
+    monkeypatch,
+) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "rate_limit_login_ip_max", 2)
+    monkeypatch.setattr(settings, "rate_limit_login_ip_window_seconds", 300)
+
+    t0 = datetime(2026, 12, 30, 16, 0, tzinfo=UTC)
+    set_clock_provider(lambda: t0)
+
+    for idx in range(2):
+        resp = await client.post(
+            "/api/v1/auth/login",
+            json={"email": f"spray{idx}@pag.ar", "password": "wrong-password"},
+            headers={"X-Forwarded-For": "203.0.113.77"},
+        )
+        assert resp.status_code == 401
+
+    blocked = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "spray-third@pag.ar", "password": "wrong-password"},
+        headers={"X-Forwarded-For": "203.0.113.77"},
+    )
+    assert blocked.status_code == 429
+    assert blocked.json()["error"]["code"] == "AUTH_RATE_LIMITED"
+
+
+async def test_csrf_token_is_bound_to_user_session(
+    client: AsyncClient,
+    monkeypatch,
+) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "allow_public_registration", True)
+
+    reg_a = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "User A",
+            "email": "csrf_bind_a@pag.ar",
+            "password": "Password123!",
+            "province_code": "AR-C",
+        },
+    )
+    assert reg_a.status_code == 201
+    access_a = reg_a.cookies["access_token"]
+    refresh_a = reg_a.cookies[REFRESH_COOKIE_NAME]
+
+    client.cookies.clear()
+    reg_b = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "User B",
+            "email": "csrf_bind_b@pag.ar",
+            "password": "Password123!",
+            "province_code": "AR-B",
+        },
+    )
+    assert reg_b.status_code == 201
+    csrf_b = reg_b.cookies[CSRF_COOKIE_NAME]
+
+    # Try using User B's CSRF token on User A's session cookies
+    client.cookies.clear()
+    client.cookies.set("access_token", access_a, path="/")
+    client.cookies.set(REFRESH_COOKIE_NAME, refresh_a, path="/api/v1/auth")
+    client.cookies.set(CSRF_COOKIE_NAME, csrf_b, path="/")
+
+    resp = await client.patch(
+        "/api/v1/settings",
+        json={"theme": "light"},
+        headers={CSRF_HEADER_NAME: csrf_b},
+    )
+    assert resp.status_code == 403
+    assert resp.json()["error"]["code"] == "AUTH_CSRF_INVALID"
+
+
+async def test_cleanup_expired_auth_records_deletes_only_stale_rows(
+    db_session: AsyncSession,
+) -> None:
+    from uuid import uuid4
+
+    from app.models.auth import RateLimitBucket
+    from app.repositories.auth_repository import AuthRepository
+
+    settings = get_settings()
+    service = AuthService(db_session, settings)
+    user = await service.create_admin_user(
+        name="Cleanup",
+        email="cleanup@pag.ar",
+        password="AdminPassword123!",
+    )
+
+    now = datetime(2026, 12, 31, 12, 0, tzinfo=UTC)
+    old_ts = now - timedelta(days=10)
+    fresh_ts = now - timedelta(days=1)
+
+    old_tok = RefreshToken(
+        id=uuid4(),
+        user_id=user.id,
+        token_hash="old_hash_" + uuid4().hex,
+        expires_at=old_ts,
+        revoked_at=old_ts,
+        created_at=old_ts,
+    )
+    fresh_tok = RefreshToken(
+        id=uuid4(),
+        user_id=user.id,
+        token_hash="fresh_hash_" + uuid4().hex,
+        expires_at=now + timedelta(days=20),
+        revoked_at=None,
+        created_at=fresh_ts,
+    )
+    db_session.add(old_tok)
+    await db_session.flush()
+    fresh_tok.replaced_by_id = old_tok.id
+    old_attempt = LoginAttempt(
+        id=uuid4(),
+        email="old@pag.ar",
+        ip_address="198.51.100.1",
+        failed_count=2,
+        locked_until=None,
+        last_attempt_at=old_ts,
+    )
+    fresh_attempt = LoginAttempt(
+        id=uuid4(),
+        email="fresh@pag.ar",
+        ip_address="198.51.100.2",
+        failed_count=1,
+        locked_until=None,
+        last_attempt_at=fresh_ts,
+    )
+    old_bucket = RateLimitBucket(
+        id=uuid4(),
+        bucket_key="old:bucket",
+        hit_count=3,
+        window_started_at=old_ts,
+        updated_at=old_ts,
+    )
+    fresh_bucket = RateLimitBucket(
+        id=uuid4(),
+        bucket_key="fresh:bucket",
+        hit_count=1,
+        window_started_at=fresh_ts,
+        updated_at=fresh_ts,
+    )
+    db_session.add_all([fresh_tok, old_attempt, fresh_attempt, old_bucket, fresh_bucket])
+    await db_session.commit()
+
+    stats = await AuthRepository(db_session).cleanup_expired_auth_records(now=now, retention_days=7)
+    assert stats == {
+        "refresh_tokens": 1,
+        "login_attempts": 1,
+        "rate_limit_buckets": 1,
+    }
+
+    remaining_tokens = (await db_session.execute(select(RefreshToken))).scalars().all()
+    remaining_attempts = (await db_session.execute(select(LoginAttempt))).scalars().all()
+    remaining_buckets = (await db_session.execute(select(RateLimitBucket))).scalars().all()
+    assert [t.id for t in remaining_tokens] == [fresh_tok.id]
+    assert [a.id for a in remaining_attempts] == [fresh_attempt.id]
+    assert [b.id for b in remaining_buckets] == [fresh_bucket.id]

@@ -38,11 +38,24 @@ interface RuleRowProps {
   isDeleting: boolean;
 }
 
+function isValidPercentage(raw: string): boolean {
+  const normalized = raw.trim().replace(",", ".");
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(normalized)) {
+    return false;
+  }
+  const num = Number(normalized);
+  return Number.isFinite(num) && num >= 0 && num <= 100;
+}
+
 function ChargeRuleRow({ rule, onUpdate, onDelete, isUpdating, isDeleting }: RuleRowProps) {
   const [percentage, setPercentage] = useState(rule.percentage);
 
   const handleSave = async () => {
-    const normalized = percentage.replace(",", ".");
+    const normalized = percentage.trim().replace(",", ".");
+    if (!isValidPercentage(normalized)) {
+      toast.error("El porcentaje debe ser un número entre 0 y 100 (hasta 2 decimales).");
+      return;
+    }
     await onUpdate(rule.id, { percentage: normalized });
   };
 
@@ -145,14 +158,29 @@ export function ChargeRulesTab() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!code.trim() || !name.trim() || !percentage.trim()) {
+    const trimmedCode = code.trim();
+    const trimmedName = name.trim();
+    if (!trimmedCode || trimmedCode.length > 40) {
+      toast.error("El código debe tener entre 1 y 40 caracteres.");
+      return;
+    }
+    if (!trimmedName || trimmedName.length > 100) {
+      toast.error("El nombre debe tener entre 1 y 100 caracteres.");
+      return;
+    }
+    if (!isValidPercentage(percentage)) {
+      toast.error("El porcentaje debe ser un número entre 0 y 100 (hasta 2 decimales).");
+      return;
+    }
+    if (validFrom && validTo && validTo < validFrom) {
+      toast.error("La fecha de fin no puede ser anterior a la fecha de inicio.");
       return;
     }
     try {
       await createMutation.mutateAsync({
-        code: code.trim(),
-        name: name.trim(),
-        percentage: percentage.replace(",", "."),
+        code: trimmedCode,
+        name: trimmedName,
+        percentage: percentage.trim().replace(",", "."),
         applies_to_currency: currency,
         calculation_base: calculationBase,
         valid_from: validFrom || null,

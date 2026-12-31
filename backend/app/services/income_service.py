@@ -17,6 +17,7 @@ from app.core.money import (
     format_decimal_str,
     round_money,
     round_rate,
+    signed_expense_value,
     today_ar,
 )
 from app.models.income import Income
@@ -396,7 +397,10 @@ class IncomeService:
             date_from=date(target_year, target_month, 1),
             date_to=date(target_year, target_month, last_day),
         )
-        total_expenses_ars = sum((exp.total_ars for exp, _ in expense_rows), Decimal("0.00"))
+        total_expenses_ars = sum(
+            (signed_expense_value(exp.total_ars, exp.entry_type) for exp, _ in expense_rows),
+            Decimal("0.00"),
+        )
 
         net_balance, savings_rate = calculate_monthly_balance(
             total_income_ars=total_income_ars,

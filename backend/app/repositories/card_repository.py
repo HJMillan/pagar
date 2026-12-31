@@ -11,12 +11,13 @@ class CardRepository:
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    async def list_by_user(self, user_id: UUID) -> list[Card]:
-        stmt = (
-            select(Card)
-            .where(Card.user_id == user_id, Card.deleted_at.is_(None))
-            .order_by(func.lower(Card.name).asc())
-        )
+    async def list_by_user(
+        self, user_id: UUID, *, include_deleted: bool = False
+    ) -> list[Card]:
+        filters = [Card.user_id == user_id]
+        if not include_deleted:
+            filters.append(Card.deleted_at.is_(None))
+        stmt = select(Card).where(*filters).order_by(func.lower(Card.name).asc())
         result = await self._db.execute(stmt)
         return list(result.scalars().all())
 

@@ -9,6 +9,7 @@ from app.integrations.exchange_rate_provider import (
     BnaScraperProvider,
     DolarApiFallbackProvider,
     FallbackExchangeRateProvider,
+    _reject_disallowed_redirect,
     parse_ar_decimal,
     parse_bna_html,
 )
@@ -116,3 +117,32 @@ async def test_fallback_provider_raises_rate_sync_failed_when_all_fail() -> None
 
     assert exc_info.value.code == ErrorCode.RATE_SYNC_FAILED
     assert exc_info.value.status_code == 502
+    provider_errors = exc_info.value.details["provider_errors"]
+    assert all("HTTPStatusError" in entry for entry in provider_errors)
+    assert all("boom" not in entry for entry in provider_errors)
+
+
+async def test_reject_disallowed_redirect_blocks_external_hosts() -> None:
+    req = httpx.Request("GET", "https://www.bna.com.ar/Personas")
+    bad_redirect = httpx.Response(
+        302,
+        headers={"Location": "https://evil.example/steal"},
+        request=req,
+    )
+    with pytest.raises(ValueError, match="disallowed host"):
+        await _reject_disallowed_redirect(bad_redirect)
+
+    http_downgrade = httpx.Response(
+        302,
+        headers={"Location": "http://www.bna.com.ar/Personas"},
+        request=req,
+    )
+    with pytest.raises(ValueError, match="disallowed host"):
+        await _reject_disallowed_redirect(http_downgrade)
+
+    allowed_redirect = httpx.Response(
+        302,
+        headers={"Location": "https://dolarapi.com/v1/dolares/oficial"},
+        request=req,
+    )
+    await _reject_disallowed_redirect(allowed_redirect)

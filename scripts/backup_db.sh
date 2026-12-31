@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+umask 077
 
 if [ -z "${DATABASE_URL:-}" ]; then
   echo "Error: DATABASE_URL is required." >&2
@@ -12,32 +13,67 @@ normalize_url() {
 
 PG_URL="$(normalize_url "$DATABASE_URL")"
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
+PBKDF2_ITER="${BACKUP_PBKDF2_ITER:-600000}"
 TIMESTAMP="$(date -u +%Y%m%d_%H%M%SZ)"
 DUMP_PATH="${BACKUP_DIR}/pagar_${TIMESTAMP}.dump"
+KEEP_PLAIN_DUMP=0
 
 mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
 
-pg_dump \
-  --format=custom \
-  --no-owner \
-  --no-privileges \
-  --file "$DUMP_PATH" \
-  "$PG_URL"
+cleanup() {
+  if [ -f "$DUMP_PATH" ] && [ "$KEEP_PLAIN_DUMP" != "1" ]; then
+    rm -f "$DUMP_PATH"
+  fi
+}
+trap cleanup EXIT INT TERM
+
+# Move password out of process arguments (ps / /proc/<pid>/cmdline) into PGPASSWORD.
+PG_PASS_EXTRACTED=""
+PG_URL_SAFE="$PG_URL"
+case "$PG_URL" in
+  *://*:*@*)
+    PG_SCHEME="${PG_URL%%://*}"
+    PG_REST="${PG_URL#*://}"
+    PG_AUTH="${PG_REST%%@*}"
+    PG_HOST_PART="${PG_REST#*@}"
+    PG_USER_PART="${PG_AUTH%%:*}"
+    PG_PASS_EXTRACTED="${PG_AUTH#*:}"
+    PG_URL_SAFE="${PG_SCHEME}://${PG_USER_PART}@${PG_HOST_PART}"
+    ;;
+esac
+
+if [ -n "$PG_PASS_EXTRACTED" ]; then
+  PGPASSWORD="$PG_PASS_EXTRACTED" pg_dump \
+    --format=custom \
+    --no-owner \
+    --no-privileges \
+    --file "$DUMP_PATH" \
+    "$PG_URL_SAFE"
+else
+  pg_dump \
+    --format=custom \
+    --no-owner \
+    --no-privileges \
+    --file "$DUMP_PATH" \
+    "$PG_URL_SAFE"
+fi
 
 FINAL_PATH="$DUMP_PATH"
 if [ -n "${BACKUP_ENCRYPTION_KEY:-}" ]; then
   if ! command -v openssl >/dev/null 2>&1; then
     echo "Error: openssl is required when BACKUP_ENCRYPTION_KEY is set." >&2
-    rm -f "$DUMP_PATH"
     exit 1
   fi
   ENC_PATH="${DUMP_PATH}.enc"
-  openssl enc -aes-256-cbc -pbkdf2 -salt \
+  openssl enc -aes-256-cbc -pbkdf2 -iter "$PBKDF2_ITER" -salt \
     -in "$DUMP_PATH" \
     -out "$ENC_PATH" \
     -pass env:BACKUP_ENCRYPTION_KEY
   rm -f "$DUMP_PATH"
   FINAL_PATH="$ENC_PATH"
+else
+  KEEP_PLAIN_DUMP=1
 fi
 
 if [ ! -s "$FINAL_PATH" ]; then
@@ -45,4 +81,5 @@ if [ ! -s "$FINAL_PATH" ]; then
   exit 1
 fi
 
+chmod 600 "$FINAL_PATH"
 printf '%s\n' "$FINAL_PATH"

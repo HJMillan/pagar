@@ -7,6 +7,7 @@ from app.core.clock import utc_now
 from app.core.errors import AppError, ErrorCode
 from app.core.money import MONEY_QUANT, format_decimal_str, round_money
 from app.models.expense_template import ExpenseTemplate
+from app.repositories.card_repository import CardRepository
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.expense_template_repository import ExpenseTemplateRepository
 from app.repositories.tag_repository import TagRepository
@@ -45,12 +46,14 @@ class ExpenseTemplateService:
         self._db = db
         self._templates = ExpenseTemplateRepository(db)
         self._categories = CategoryRepository(db)
+        self._cards = CardRepository(db)
         self._tags = TagRepository(db)
 
     async def _validate_refs(
         self,
         user_id: UUID,
         category_id: UUID | None,
+        card_id: UUID | None,
         tag_ids: list[UUID],
     ) -> list[str]:
         if category_id is not None:
@@ -59,6 +62,14 @@ class ExpenseTemplateService:
                 raise AppError(
                     code=ErrorCode.COMMON_NOT_FOUND,
                     message="Categoría no encontrada.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+        if card_id is not None:
+            card = await self._cards.get_by_id_for_user(card_id, user_id)
+            if card is None:
+                raise AppError(
+                    code=ErrorCode.COMMON_NOT_FOUND,
+                    message="Tarjeta no encontrada.",
                     status_code=status.HTTP_404_NOT_FOUND,
                 )
         unique_ids = list(dict.fromkeys(tag_ids))
@@ -96,7 +107,9 @@ class ExpenseTemplateService:
                 message="Ya existe una plantilla activa con ese nombre.",
                 status_code=status.HTTP_409_CONFLICT,
             )
-        tag_id_strs = await self._validate_refs(user_id, payload.category_id, payload.tag_ids)
+        tag_id_strs = await self._validate_refs(
+            user_id, payload.category_id, payload.card_id, payload.tag_ids
+        )
 
         template = ExpenseTemplate(
             user_id=user_id,
@@ -134,18 +147,23 @@ class ExpenseTemplateService:
                 )
             template.name = name
 
-        next_category_id = (
-            payload.category_id if payload.category_id is not None else template.category_id
-        )
-        next_tag_ids = (
-            payload.tag_ids
-            if payload.tag_ids is not None
-            else [UUID(raw) for raw in (template.tag_ids or [])]
-        )
-        if payload.category_id is not None or payload.tag_ids is not None:
-            tag_id_strs = await self._validate_refs(user_id, next_category_id, next_tag_ids)
-            template.category_id = next_category_id
-            template.tag_ids = tag_id_strs
+        if (
+            payload.category_id is not None
+            or payload.card_id is not None
+            or payload.tag_ids is not None
+        ):
+            validated_tag_ids = await self._validate_refs(
+                user_id,
+                payload.category_id,
+                payload.card_id,
+                payload.tag_ids if payload.tag_ids is not None else [],
+            )
+            if payload.category_id is not None:
+                template.category_id = payload.category_id
+            if payload.card_id is not None:
+                template.card_id = payload.card_id
+            if payload.tag_ids is not None:
+                template.tag_ids = validated_tag_ids
 
         if payload.concept is not None:
             template.concept = payload.concept.strip()
@@ -155,8 +173,6 @@ class ExpenseTemplateService:
             template.currency = payload.currency
         if payload.payment_method is not None:
             template.payment_method = payload.payment_method
-        if payload.card_id is not None:
-            template.card_id = payload.card_id
         if payload.expense_origin is not None:
             template.expense_origin = payload.expense_origin
         if payload.usd_settlement is not None:

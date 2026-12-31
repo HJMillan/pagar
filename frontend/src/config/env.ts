@@ -1,4 +1,4 @@
-const DEFAULT_SITE_URL = "https://pagar-eight.vercel.app";
+const DEFAULT_SITE_URL = "https://pag.ar";
 
 const rawApiUrl = import.meta.env.VITE_API_URL?.trim();
 const rawSentryDsn = import.meta.env.VITE_SENTRY_DSN?.trim();

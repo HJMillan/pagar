@@ -94,7 +94,11 @@ export function TagsTab() {
           className="grid gap-3 sm:grid-cols-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!name.trim()) return;
+            const trimmed = name.trim();
+            if (!trimmed || trimmed.length > 40) {
+              toast.error("El nombre de la etiqueta debe tener entre 1 y 40 caracteres.");
+              return;
+            }
             createMutation.mutate();
           }}
         >

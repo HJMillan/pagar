@@ -5,7 +5,12 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.schemas.expense import Currency
+from app.schemas.expense import (
+    MAX_EXCHANGE_RATE,
+    MAX_MONEY_AMOUNT,
+    MAX_NOTES_LENGTH,
+    Currency,
+)
 
 IncomeSourceType = Literal[
     "salary",
@@ -19,12 +24,14 @@ ViewMode = Literal["accrual", "cash"]
 
 
 class IncomePreviewRequest(BaseModel):
-    amount: Decimal = Field(gt=Decimal("0"))
+    amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency
     income_date: date
     quote_kind: Literal["billete", "divisa"] | None = None
     rate_side: Literal["buy", "sell"] | None = None
-    manual_exchange_rate: Decimal | None = Field(default=None, gt=Decimal("0"))
+    manual_exchange_rate: Decimal | None = Field(
+        default=None, gt=Decimal("0"), le=MAX_EXCHANGE_RATE, allow_inf_nan=False
+    )
 
 
 class IncomePreviewResponse(BaseModel):
@@ -43,25 +50,29 @@ class IncomePreviewResponse(BaseModel):
 class IncomeCreateRequest(BaseModel):
     concept: str = Field(min_length=1, max_length=160)
     source_type: IncomeSourceType = "salary"
-    amount: Decimal = Field(gt=Decimal("0"))
+    amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency = "ARS"
     income_date: date
     quote_kind: Literal["billete", "divisa"] | None = None
     rate_side: Literal["buy", "sell"] | None = None
-    manual_exchange_rate: Decimal | None = Field(default=None, gt=Decimal("0"))
-    notes: str | None = None
+    manual_exchange_rate: Decimal | None = Field(
+        default=None, gt=Decimal("0"), le=MAX_EXCHANGE_RATE, allow_inf_nan=False
+    )
+    notes: str | None = Field(default=None, max_length=MAX_NOTES_LENGTH)
 
 
 class IncomeUpdateRequest(BaseModel):
     concept: str = Field(min_length=1, max_length=160)
     source_type: IncomeSourceType = "salary"
-    amount: Decimal = Field(gt=Decimal("0"))
+    amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency = "ARS"
     income_date: date
     quote_kind: Literal["billete", "divisa"] | None = None
     rate_side: Literal["buy", "sell"] | None = None
-    manual_exchange_rate: Decimal | None = Field(default=None, gt=Decimal("0"))
-    notes: str | None = None
+    manual_exchange_rate: Decimal | None = Field(
+        default=None, gt=Decimal("0"), le=MAX_EXCHANGE_RATE, allow_inf_nan=False
+    )
+    notes: str | None = Field(default=None, max_length=MAX_NOTES_LENGTH)
 
 
 class IncomeResponse(BaseModel):

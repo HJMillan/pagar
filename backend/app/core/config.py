@@ -1,5 +1,6 @@
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import parse_qs, urlsplit
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -27,17 +28,22 @@ class Settings(BaseSettings):
     allow_public_registration: bool = False
     frontend_origin: str = "http://localhost:5173"
     trusted_proxy_hops: int = Field(default=1, ge=0, le=10)
+    cookie_secure: bool | None = None
 
     access_token_expire_minutes: int = Field(default=15, ge=1)
     refresh_token_expire_days: int = Field(default=30, ge=1)
     login_max_attempts: int = Field(default=5, ge=1)
     login_lock_minutes: int = Field(default=15, ge=1)
 
+    rate_limit_login_ip_max: int = Field(default=30, ge=1)
+    rate_limit_login_ip_window_seconds: int = Field(default=900, ge=1)
     rate_limit_register_max: int = Field(default=15, ge=1)
     rate_limit_register_window_seconds: int = Field(default=900, ge=1)
     rate_limit_csv_max: int = Field(default=20, ge=1)
     rate_limit_reports_max: int = Field(default=30, ge=1)
     rate_limit_preview_max: int = Field(default=120, ge=1)
+    rate_limit_health_db_max: int = Field(default=60, ge=1)
+    rate_limit_health_db_window_seconds: int = Field(default=60, ge=1)
     rate_limit_window_seconds: int = Field(default=900, ge=1)
     rate_limit_preview_window_seconds: int = Field(default=60, ge=1)
 
@@ -56,22 +62,58 @@ class Settings(BaseSettings):
                 return value.replace("postgresql://", "postgresql+psycopg://", 1)
         return value
 
+    @property
+    def is_cookie_secure(self) -> bool:
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return self.env == "production"
+
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
         if self.env != "production":
             return self
 
+        secret_values: list[str] = []
         for field_name in ("jwt_secret", "csrf_secret", "cron_secret"):
             value = getattr(self, field_name).strip()
             if (
                 len(value) < 32
                 or value.startswith("dev-only-")
                 or value.startswith("change-me")
+                or value.startswith("replace-with-")
             ):
                 raise ValueError(
                     f"{field_name.upper()} debe tener al menos 32 caracteres "
                     "y no usar valores por defecto en producción."
                 )
+            secret_values.append(value)
+
+        if len(set(secret_values)) != 3:
+            raise ValueError(
+                "JWT_SECRET, CSRF_SECRET y CRON_SECRET deben ser distintos entre sí en producción."
+            )
+
+        db_url = self.database_url.strip()
+        if "pagar:pagar@postgres" in db_url or "replace-with-" in db_url:
+            raise ValueError(
+                "DATABASE_URL no puede usar credenciales por defecto o placeholders en producción."
+            )
+
+        if self.database_pool_mode == "null_pool":
+            query_params = parse_qs(urlsplit(db_url).query)
+            ssl_modes = {mode.lower() for mode in query_params.get("sslmode", [])}
+            if not (ssl_modes & {"require", "verify-ca", "verify-full"}):
+                raise ValueError(
+                    "DATABASE_URL debe incluir sslmode=require, verify-ca o verify-full "
+                    "cuando DATABASE_POOL_MODE=null_pool en producción."
+                )
+
+        if self.is_cookie_secure and not self.frontend_origin.strip().startswith("https://"):
+            raise ValueError(
+                "FRONTEND_ORIGIN debe usar HTTPS cuando COOKIE_SECURE "
+                "está habilitado en producción."
+            )
+
         return self
 
 

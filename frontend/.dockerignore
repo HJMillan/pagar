@@ -1,3 +1,4 @@
+.git
 node_modules
 dist
 .vite
@@ -6,3 +7,9 @@ coverage
 npm-debug.log*
 .env
 .env.*
+*.pem
+*.key
+*.log
+src/test
+**/*.test.ts
+**/*.test.tsx

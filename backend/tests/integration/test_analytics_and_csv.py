@@ -189,3 +189,28 @@ async def test_csv_template_and_all_or_nothing_import(
     assert ok_resp.status_code == 201
     assert ok_resp.json() == {"imported_count": 2, "total_ars": "133000.00"}
     assert (await client.get("/api/v1/expenses")).json()["total"] == 2
+
+
+async def test_csv_import_rejects_oversized_upload_at_route_boundary(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch,
+) -> None:
+    csrf = await _create_and_login(client, db_session, email="csv_big@pag.ar", role="user")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "csv_max_file_bytes", 64)
+
+    oversized_csv = (
+        "expense_date,concept,amount,currency,payment_method,category_name,"
+        "tag_names,card_name,expense_origin,usd_settlement,manual_exchange_rate,notes\n"
+        "2026-12-01,Gasto grande,100.00,ARS,cash,,,,,,,\n"
+    ).encode()
+    assert len(oversized_csv) > 64
+
+    resp = await client.post(
+        "/api/v1/expenses/import/csv",
+        headers={"X-CSRF-Token": csrf},
+        files={"file": ("big.csv", oversized_csv, "text/csv")},
+    )
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "CSV_INVALID_FORMAT"

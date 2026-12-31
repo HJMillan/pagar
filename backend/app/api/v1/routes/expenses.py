@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.deps import enforce_rate_limit, get_current_user, verify_csrf
+from app.core.errors import AppError, ErrorCode
 from app.models.user import User
 from app.schemas.analytics import ViewMode
 from app.schemas.csv_import import CsvImportResponse
@@ -46,7 +47,7 @@ _preview_rate_limit = enforce_rate_limit(
 
 @router.get("", response_model=PaginatedExpensesResponse, operation_id="listExpenses")
 async def list_expenses(
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=100000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
     date_from: Annotated[date | None, Query()] = None,
     date_to: Annotated[date | None, Query()] = None,
@@ -117,8 +118,18 @@ async def import_expenses_csv(
     current_user: User = Depends(get_current_user),  # noqa: B008
     db: AsyncSession = Depends(get_db),  # noqa: B008
 ) -> CsvImportResponse:
-    raw_bytes = await file.read()
-    service = CsvImportService(db, get_settings())
+    settings = get_settings()
+    raw_bytes = await file.read(settings.csv_max_file_bytes + 1)
+    if len(raw_bytes) > settings.csv_max_file_bytes:
+        raise AppError(
+            code=ErrorCode.CSV_INVALID_FORMAT,
+            message=(
+                "El archivo supera el tamaño máximo permitido "
+                f"({settings.csv_max_file_bytes} bytes)."
+            ),
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+    service = CsvImportService(db, settings)
     return await service.import_csv(current_user.id, raw_bytes)
 
 

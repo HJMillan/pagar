@@ -19,6 +19,7 @@ test-results
 blob-report
 backups
 *.dump
+*.enc
 
 # Python
 .venv
@@ -44,6 +45,7 @@ npm-debug.log*
 
 # Deploy / OS / editors
 .vercel
+.neon
 .DS_Store
 Thumbs.db
 .vscode

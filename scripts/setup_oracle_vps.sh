@@ -86,8 +86,21 @@ install_dependencies_and_docker() {
     iptables-persistent
 
   if ! command -v docker >/dev/null 2>&1; then
-    log "Instalando Docker Engine y Docker Compose plugin..."
-    curl -fsSL https://get.docker.com | $SUDO sh
+    log "Instalando Docker Engine y Docker Compose plugin desde repositorio oficial APT..."
+    $SUDO install -m 0755 -d /etc/apt/keyrings
+    $SUDO curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+    $SUDO chmod a+r /etc/apt/keyrings/docker.asc
+    local arch codename
+    arch="$(dpkg --print-architecture)"
+    codename="$(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")"
+    echo "deb [arch=${arch} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu ${codename} stable" | $SUDO tee /etc/apt/sources.list.d/docker.list >/dev/null
+    $SUDO apt-get update -y
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y \
+      docker-ce \
+      docker-ce-cli \
+      containerd.io \
+      docker-buildx-plugin \
+      docker-compose-plugin
     $SUDO systemctl enable --now docker
   else
     log "Docker ya está instalado: $(docker --version)"
@@ -140,6 +153,7 @@ clone_or_update_repo() {
 }
 
 generate_env_prod() {
+  umask 077
   local app_dir="$1"
   local env_file="$app_dir/.env.prod"
 
@@ -150,6 +164,7 @@ generate_env_prod() {
     fi
     local backup_env="${env_file}.bak.$(date -u +%Y%m%d_%H%M%SZ)"
     cp "$env_file" "$backup_env"
+    chmod 600 "$backup_env"
     warn "Se respaldó el archivo anterior en $backup_env"
   fi
 
@@ -164,7 +179,7 @@ generate_env_prod() {
   read -r -p "Elegí una opción [1/2] (default 1): " mode
   mode="${mode:-1}"
 
-  local env_mode app_domain caddy_address frontend_origin
+  local env_mode app_domain caddy_address frontend_origin cookie_secure
   if [ "$mode" = "2" ]; then
     local ip_input=""
     read -r -p "IP pública de la VPS [${detected_ip:-tu-ip-publica}]: " ip_input
@@ -173,10 +188,12 @@ generate_env_prod() {
       echo "Error: se requiere una IP pública válida." >&2
       exit 1
     fi
-    env_mode="development"
+    env_mode="production"
     app_domain="$ip_input"
     caddy_address=":80"
     frontend_origin="http://${ip_input}"
+    cookie_secure="false"
+    warn "Modo HTTP temporal: COOKIE_SECURE=false. Activá dominio HTTPS y COOKIE_SECURE=true cuanto antes."
   else
     local domain_input=""
     read -r -p "Dominio apuntando a esta VPS [pag.ar]: " domain_input
@@ -185,6 +202,7 @@ generate_env_prod() {
     app_domain="$domain_input"
     caddy_address="$domain_input"
     frontend_origin="https://${domain_input}"
+    cookie_secure="true"
   fi
 
   local allow_reg="true"
@@ -209,6 +227,9 @@ ENV=${env_mode}
 APP_DOMAIN=${app_domain}
 CADDY_ADDRESS=${caddy_address}
 FRONTEND_ORIGIN=${frontend_origin}
+VITE_SITE_URL=${frontend_origin}
+TRUSTED_PROXY_HOPS=1
+COOKIE_SECURE=${cookie_secure}
 TIMEZONE=America/Argentina/Buenos_Aires
 
 POSTGRES_USER=pagar
@@ -275,29 +296,59 @@ seed_admin_and_rates() {
     read -r -p "Código de provincia IIBB [AR-C]: " admin_prov
     admin_prov="${admin_prov:-AR-C}"
 
-    if ! run_docker compose -f "$app_dir/docker-compose.prod.yml" --env-file "$app_dir/.env.prod" exec -T \
+    if ! printf '%s\n' "$admin_pass" | run_docker compose -f "$app_dir/docker-compose.prod.yml" --env-file "$app_dir/.env.prod" exec -T \
       -e ADMIN_NAME="$admin_name" \
       -e ADMIN_EMAIL="$admin_email" \
-      -e ADMIN_PASSWORD="$admin_pass" \
       -e ADMIN_PROVINCE="$admin_prov" \
-      backend uv run --no-sync python -m app.jobs.create_admin; then
+      backend sh -c 'IFS= read -r ADMIN_PASSWORD; export ADMIN_PASSWORD; exec /app/.venv/bin/python -m app.jobs.create_admin'; then
       warn "No se creó el administrador (posiblemente el email ya exista). Podés reintentarlo manualmente luego."
     fi
   fi
 
   log "Ejecutando sincronización inicial de cotizaciones BNA..."
   if ! run_docker compose -f "$app_dir/docker-compose.prod.yml" --env-file "$app_dir/.env.prod" exec -T \
-    backend uv run --no-sync python -m app.jobs.sync_rates; then
+    backend /app/.venv/bin/python -m app.jobs.sync_rates; then
     warn "No se pudo sincronizar BNA ahora mismo. El cron reintentará automáticamente."
   fi
 }
 
-install_cron_jobs() {
-  local app_dir="$1"
-  if ! ask_yes_no "¿Instalar cron automático (cotizaciones BNA + backup semanal cifrado)?" "S"; then
+harden_ssh_and_host() {
+  if ! ask_yes_no "¿Aplicar hardening de host (unattended-upgrades, fail2ban y SSH solo con llave)?" "S"; then
     return
   fi
 
+  log "Instalando unattended-upgrades y fail2ban..."
+  $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y unattended-upgrades fail2ban
+  $SUDO systemctl enable --now fail2ban >/dev/null 2>&1 || true
+
+  local auth_keys="${HOME}/.ssh/authorized_keys"
+  if [ -s "$auth_keys" ]; then
+    log "Aplicando configuración segura de SSH en /etc/ssh/sshd_config.d/99-pagar-hardening.conf..."
+    $SUDO install -d -m 0755 /etc/ssh/sshd_config.d
+    cat <<'EOF' | $SUDO tee /etc/ssh/sshd_config.d/99-pagar-hardening.conf >/dev/null
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+EOF
+    if $SUDO sshd -t; then
+      $SUDO systemctl reload ssh || $SUDO systemctl reload sshd || true
+      log "SSH endurecido correctamente."
+    else
+      $SUDO rm -f /etc/ssh/sshd_config.d/99-pagar-hardening.conf
+      warn "sshd -t falló; se revirtió el archivo de hardening para evitar bloqueo."
+    fi
+  else
+    warn "No se encontró ${auth_keys} con llaves públicas; se omitió deshabilitar PasswordAuthentication para evitar bloqueo."
+  fi
+}
+
+install_cron_jobs() {
+  if ! ask_yes_no "¿Instalar cron automático (cotizaciones BNA + recurrentes + backup semanal cifrado)?" "S"; then
+    return
+  fi
+
+  local app_dir="$1"
   log "Configurando crontab del usuario '$USER'..."
   chmod +x "$app_dir/scripts/vps_backup.sh"
 
@@ -306,16 +357,20 @@ install_cron_jobs() {
     docker_prefix="sudo docker"
   fi
 
-  local sync_line="0 18,22 * * 1-5 cd ${app_dir} && ${docker_prefix} compose -f docker-compose.prod.yml --env-file .env.prod exec -T backend uv run --no-sync python -m app.jobs.sync_rates >> ${HOME}/pagar-sync.log 2>&1 # pagar:sync-rates"
+  local sync_line="0 18,22 * * 1-5 cd ${app_dir} && ${docker_prefix} compose -f docker-compose.prod.yml --env-file .env.prod exec -T backend /app/.venv/bin/python -m app.jobs.sync_rates >> ${HOME}/pagar-sync.log 2>&1 # pagar:sync-rates"
+  local recurring_line="0 12 * * * cd ${app_dir} && ${docker_prefix} compose -f docker-compose.prod.yml --env-file .env.prod exec -T backend /app/.venv/bin/python -m app.jobs.process_recurring >> ${HOME}/pagar-recurring.log 2>&1 # pagar:process-recurring"
+  local cleanup_line="30 4 * * 0 cd ${app_dir} && ${docker_prefix} compose -f docker-compose.prod.yml --env-file .env.prod exec -T backend /app/.venv/bin/python -m app.jobs.cleanup_auth >> ${HOME}/pagar-cleanup.log 2>&1 # pagar:cleanup-auth"
   local backup_line="0 4 * * 0 APP_DIR=${app_dir} BACKUP_DIR=${HOME}/pagar-backups sh ${app_dir}/scripts/vps_backup.sh >> ${HOME}/pagar-backup.log 2>&1 # pagar:weekly-backup"
 
   local existing
-  existing="$(crontab -l 2>/dev/null | grep -v '# pagar:sync-rates' | grep -v '# pagar:weekly-backup' || true)"
+  existing="$(crontab -l 2>/dev/null | grep -v '# pagar:sync-rates' | grep -v '# pagar:process-recurring' | grep -v '# pagar:cleanup-auth' | grep -v '# pagar:weekly-backup' || true)"
   {
     if [ -n "$existing" ]; then
       printf '%s\n' "$existing"
     fi
     printf '%s\n' "$sync_line"
+    printf '%s\n' "$recurring_line"
+    printf '%s\n' "$cleanup_line"
     printf '%s\n' "$backup_line"
   } | crontab -
 
@@ -367,6 +422,7 @@ main() {
   log "Iniciando instalación de pag.ar en Oracle Cloud VPS ($(uname -m), $(nproc) CPU)..."
   ensure_swap_if_low_ram
   install_dependencies_and_docker
+  harden_ssh_and_host
   configure_firewall
   clone_or_update_repo "$app_dir"
   generate_env_prod "$app_dir"

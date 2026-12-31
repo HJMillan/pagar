@@ -41,6 +41,7 @@ import {
   DUE_STATUS_LABELS,
   EXPENSE_STATUS_LABELS,
   getColorBadgeClass,
+  getColorCssVar,
   getColorDotClass,
 } from "@/config/tokens";
 import { useDashboardSummary, type ViewMode } from "@/features/dashboard/useAnalytics";
@@ -429,7 +430,7 @@ export function DashboardPage() {
                           {categoryChartData.map((entry) => (
                             <Cell
                               key={entry.name}
-                              fill={`var(--${entry.colorToken})`}
+                              fill={getColorCssVar(entry.colorToken)}
                             />
                           ))}
                         </Bar>

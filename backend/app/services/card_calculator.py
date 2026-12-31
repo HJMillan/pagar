@@ -8,6 +8,8 @@ from fastapi import status
 from app.core.errors import AppError, ErrorCode
 from app.core.money import round_money
 
+MAX_INSTALLMENTS = 120
+
 
 @dataclass(frozen=True)
 class ScheduledInstallment:
@@ -73,11 +75,12 @@ def compute_installment_schedule(
     first_statement_year: int,
     first_statement_month: int,
 ) -> InstallmentScheduleResult:
-    if total_installments < 2:
+    if total_installments < 2 or total_installments > MAX_INSTALLMENTS:
         raise AppError(
             code=ErrorCode.INSTALLMENT_INVALID_RANGE,
-            message="Un plan de cuotas debe tener al menos 2 cuotas.",
+            message=f"Un plan de cuotas debe tener entre 2 y {MAX_INSTALLMENTS} cuotas.",
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            details={"max_installments": MAX_INSTALLMENTS},
         )
     if starting_installment < 1 or starting_installment > total_installments:
         raise AppError(

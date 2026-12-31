@@ -47,7 +47,7 @@ async def get_latest_exchange_rate(
     operation_id="listExchangeRates",
 )
 async def list_exchange_rates(
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=100000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
     date_from: Annotated[date | None, Query()] = None,
     date_to: Annotated[date | None, Query()] = None,

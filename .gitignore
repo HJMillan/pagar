@@ -45,6 +45,8 @@ pnpm-debug.log*
 *.sqlite3
 *.sqlite*
 *.dump
+backups/
+*.enc
 backups/*.sql
 backups/*.sql.*
 

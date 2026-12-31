@@ -34,7 +34,7 @@ function invalidateDueRelated(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: ["expenses"] });
   queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   queryClient.invalidateQueries({ queryKey: ["budgets"] });
-  queryClient.invalidateQueries({ queryKey: ["statements"] });
+  queryClient.invalidateQueries({ queryKey: ["card-statements"] });
 }
 
 export function useDueCalendar(year: number, month: number, includeCompleted: boolean) {

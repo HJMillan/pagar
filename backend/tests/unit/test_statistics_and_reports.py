@@ -113,6 +113,12 @@ def test_sanitize_csv_cell_prevents_formula_injection() -> None:
     assert sanitize_csv_cell("+cmd|' /C calc'!A0") == "'+cmd|' /C calc'!A0"
     assert sanitize_csv_cell("-100") == "'-100"
     assert sanitize_csv_cell("@evil") == "'@evil"
+    assert sanitize_csv_cell(" =HYPERLINK(\"https://evil.example\")") == (
+        "' =HYPERLINK(\"https://evil.example\")"
+    )
+    assert sanitize_csv_cell("\n=1+1") == "'\n=1+1"
+    assert sanitize_csv_cell("\t+cmd") == "'\t+cmd"
+    assert sanitize_csv_cell("|cmd") == "'|cmd"
     assert sanitize_csv_cell("Supermercado Día") == "Supermercado Día"
     assert sanitize_csv_cell(None) == ""
 
@@ -220,19 +226,35 @@ def _sample_report() -> MonthlyReportData:
 
 def test_build_expenses_csv_has_bom_and_separates_usd_taxes() -> None:
     report = _sample_report()
-    raw = build_expenses_csv(report.expenses, view_mode="accrual")
+    exp, eff_date = report.expenses[0]
+    card_id = uuid4()
+    exp.card_id = card_id
+    raw = build_expenses_csv(
+        [(exp, eff_date)],
+        view_mode="accrual",
+        card_names={card_id: "Visa Galicia"},
+    )
     assert raw.startswith(b"\xef\xbb\xbf")
 
     decoded = raw.decode("utf-8-sig")
     rows = list(csv.DictReader(io.StringIO(decoded)))
     assert len(rows) == 1
     row = rows[0]
+    assert row["tarjeta"] == "Visa Galicia"
     assert row["moneda"] == "USD"
     assert row["monto_original"] == "100.00"
     assert row["base_ars"] == "100000.00"
     assert row["impuestos_ars"] == "53000.00"
     assert row["total_ars"] == "153000.00"
     assert row["notas"] == "'=SUM(1,2)"
+
+    raw_formula = build_expenses_csv(
+        [(exp, eff_date)],
+        view_mode="accrual",
+        card_names={card_id: "=BAD"},
+    )
+    rows_formula = list(csv.DictReader(io.StringIO(raw_formula.decode("utf-8-sig"))))
+    assert rows_formula[0]["tarjeta"] == "'=BAD"
 
 
 def test_build_monthly_excel_has_four_sheets_and_values() -> None:

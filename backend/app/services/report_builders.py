@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
+from uuid import UUID
 
 from fpdf import FPDF
 from openpyxl import Workbook
@@ -26,7 +27,7 @@ from app.schemas.analytics import (
 from app.schemas.budget import BudgetStatusResponse
 from app.schemas.income import IncomeResponse
 
-_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "|")
 
 _VIEW_MODE_LABELS = {
     "accrual": "Devengado",
@@ -110,7 +111,10 @@ def sanitize_csv_cell(value: str | None) -> str:
     if value is None:
         return ""
     text = str(value)
-    if text and text[0] in _FORMULA_PREFIXES:
+    stripped = text.lstrip(" \t\r\n")
+    if text and (
+        text[0] in ("\t", "\r", "\n") or (stripped and stripped[0] in _FORMULA_PREFIXES)
+    ):
         return "'" + text
     return text
 
@@ -146,15 +150,12 @@ def _pdf_text(value: str | None) -> str:
     return out.encode("latin-1", errors="replace").decode("latin-1")
 
 
-def _expense_card_name(expense: Expense) -> str:
-    # Relationship card may not be loaded; avoid lazy IO in sync builder
-    card = expense.__dict__.get("card")
-    if card is not None:
-        return str(getattr(card, "name", ""))
-    return ""
-
-
-def build_expenses_csv(rows: list[tuple[Expense, date]], *, view_mode: ViewMode) -> bytes:
+def build_expenses_csv(
+    rows: list[tuple[Expense, date]],
+    *,
+    view_mode: ViewMode,
+    card_names: dict[UUID, str] | None = None,
+) -> bytes:
     """Build UTF-8 with BOM CSV containing filtered expenses."""
     buffer = io.StringIO()
     writer = csv.writer(buffer)
@@ -185,6 +186,9 @@ def build_expenses_csv(rows: list[tuple[Expense, date]], *, view_mode: ViewMode)
     for exp, eff_date in rows:
         category_name = exp.category.name if exp.category is not None else "Sin categoría"
         tags_str = ", ".join(sorted(tag.name for tag in exp.tags))
+        card_name = (
+            (card_names or {}).get(exp.card_id, "") if exp.card_id is not None else ""
+        )
         writer.writerow(
             [
                 exp.expense_date.isoformat(),
@@ -195,7 +199,7 @@ def build_expenses_csv(rows: list[tuple[Expense, date]], *, view_mode: ViewMode)
                 sanitize_csv_cell(category_name),
                 sanitize_csv_cell(tags_str),
                 exp.payment_method,
-                sanitize_csv_cell(_expense_card_name(exp)),
+                sanitize_csv_cell(card_name),
                 exp.currency,
                 format_decimal_str(exp.amount, MONEY_QUANT),
                 exp.expense_origin or "",

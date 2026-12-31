@@ -5,6 +5,7 @@ import type { paths } from "@/services/api/schema";
 
 const apiBaseUrl = env.apiUrl.replace(/\/api\/v1\/?$/, "");
 const defaultOrigin = typeof window !== "undefined" ? window.location.origin : "";
+const resolvedBaseUrl = apiBaseUrl || defaultOrigin;
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -13,12 +14,75 @@ function readCookie(name: string): string | null {
     return null;
   }
   const match = document.cookie
-    .split("; ")
+    .split(/;\s*/)
     .find((entry) => entry.startsWith(`${name}=`));
   if (!match) {
     return null;
   }
-  return decodeURIComponent(match.slice(name.length + 1));
+  try {
+    return decodeURIComponent(match.slice(name.length + 1));
+  } catch {
+    return null;
+  }
+}
+
+let inflightRefresh: Promise<boolean> | null = null;
+
+function isAuthEndpoint(url: string): boolean {
+  try {
+    const parsed = new URL(url, resolvedBaseUrl || "http://localhost");
+    return parsed.pathname.startsWith("/api/v1/auth/");
+  } catch {
+    return false;
+  }
+}
+
+async function performTokenRefresh(): Promise<boolean> {
+  if (!inflightRefresh) {
+    const refreshUrl = `${resolvedBaseUrl}/api/v1/auth/refresh`;
+    const headers = new Headers();
+    const csrfToken = readCookie("csrf_token");
+    if (csrfToken) {
+      headers.set("X-CSRF-Token", csrfToken);
+    }
+    inflightRefresh = globalThis
+      .fetch(refreshUrl, {
+        method: "POST",
+        credentials: "include",
+        headers,
+      })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        inflightRefresh = null;
+      });
+  }
+  return inflightRefresh;
+}
+
+async function fetchWithAuthRefresh(request: Request): Promise<Response> {
+  if (isAuthEndpoint(request.url)) {
+    return globalThis.fetch(request);
+  }
+
+  const retryRequest = request.clone();
+  const response = await globalThis.fetch(request);
+  if (response.status !== 401) {
+    return response;
+  }
+
+  const refreshed = await performTokenRefresh();
+  if (!refreshed) {
+    return response;
+  }
+
+  if (MUTATING_METHODS.has(retryRequest.method.toUpperCase())) {
+    const updatedCsrf = readCookie("csrf_token");
+    if (updatedCsrf) {
+      retryRequest.headers.set("X-CSRF-Token", updatedCsrf);
+    }
+  }
+  return globalThis.fetch(retryRequest);
 }
 
 const csrfMiddleware: Middleware = {
@@ -48,9 +112,9 @@ export function extractApiErrorMessage(error: unknown, fallback: string): string
 }
 
 export const apiClient = createClient<paths>({
-  baseUrl: apiBaseUrl || defaultOrigin,
+  baseUrl: resolvedBaseUrl,
   credentials: "include",
-  fetch: (request) => globalThis.fetch(request),
+  fetch: fetchWithAuthRefresh,
 });
 
 apiClient.use(csrfMiddleware);

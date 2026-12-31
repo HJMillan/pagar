@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.schemas.expense import ExpenseCategorySummary
+from app.schemas.expense import MAX_MONEY_AMOUNT, MAX_NOTES_LENGTH, ExpenseCategorySummary
 
 BudgetStatus = Literal["ok", "warning", "exceeded"]
 ViewMode = Literal["accrual", "cash"]
@@ -15,19 +15,22 @@ class BudgetCreateRequest(BaseModel):
     category_id: UUID | None = None
     period_year: int = Field(ge=2000, le=2100)
     period_month: int = Field(ge=1, le=12)
-    limit_ars: Decimal = Field(gt=Decimal("0"))
+    limit_ars: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     alert_threshold_pct: Decimal = Field(
         default=Decimal("80.00"),
         gt=Decimal("0"),
         le=Decimal("100"),
+        allow_inf_nan=False,
     )
-    notes: str | None = None
+    notes: str | None = Field(default=None, max_length=MAX_NOTES_LENGTH)
 
 
 class BudgetUpdateRequest(BaseModel):
-    limit_ars: Decimal = Field(gt=Decimal("0"))
-    alert_threshold_pct: Decimal = Field(gt=Decimal("0"), le=Decimal("100"))
-    notes: str | None = None
+    limit_ars: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
+    alert_threshold_pct: Decimal = Field(
+        gt=Decimal("0"), le=Decimal("100"), allow_inf_nan=False
+    )
+    notes: str | None = Field(default=None, max_length=MAX_NOTES_LENGTH)
 
 
 class BudgetStatusResponse(BaseModel):

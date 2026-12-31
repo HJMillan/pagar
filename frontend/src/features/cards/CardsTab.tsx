@@ -77,12 +77,29 @@ export function CardsTab() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    const trimmedName = name.trim();
+    const parsedClosing = Number(closingDay);
+    const parsedDue = Number(dueDay);
+    if (!trimmedName || trimmedName.length > 80) {
+      toast.error("El nombre debe tener entre 1 y 80 caracteres.");
+      return;
+    }
+    if (
+      !Number.isInteger(parsedClosing) ||
+      parsedClosing < 1 ||
+      parsedClosing > 31 ||
+      !Number.isInteger(parsedDue) ||
+      parsedDue < 1 ||
+      parsedDue > 31
+    ) {
+      toast.error("Los días de cierre y vencimiento deben ser enteros entre 1 y 31.");
+      return;
+    }
     try {
       const created = await createMutation.mutateAsync({
-        name: name.trim(),
-        closing_day: Number(closingDay),
-        due_day: Number(dueDay),
+        name: trimmedName,
+        closing_day: parsedClosing,
+        due_day: parsedDue,
         color_token: colorToken,
       });
       setName("");

@@ -1,5 +1,7 @@
 name: Sync BNA Exchange Rates
 
+permissions: {}
+
 on:
   schedule:
     # Weekdays 18:00 UTC (15:00 ART) and 22:00 UTC (19:00 ART)
@@ -9,6 +11,7 @@ on:
 jobs:
   sync-rates:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     if: ${{ vars.APP_DOMAIN != '' }}
     steps:
       - name: Trigger internal sync-rates endpoint
@@ -21,5 +24,6 @@ jobs:
             exit 1
           fi
           curl --fail-with-body --show-error --silent \
+            --connect-timeout 10 --max-time 60 \
             -X POST "https://${APP_DOMAIN}/api/v1/internal/sync-rates" \
             -H "X-Cron-Secret: ${CRON_SECRET}"

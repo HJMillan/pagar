@@ -3,13 +3,8 @@ import path from "node:path";
 
 const input = process.env.OPENAPI_INPUT || path.resolve(process.cwd(), "../openapi.json");
 const output = path.resolve(process.cwd(), "src/services/api/schema.d.ts");
-const bin = path.resolve(
-  process.cwd(),
-  "node_modules/.bin",
-  process.platform === "win32" ? "openapi-typescript.cmd" : "openapi-typescript",
-);
+const cli = path.resolve(process.cwd(), "node_modules/openapi-typescript/bin/cli.js");
 
-execFileSync(bin, [input, "-o", output], {
+execFileSync(process.execPath, [cli, input, "-o", output], {
   stdio: "inherit",
-  shell: process.platform === "win32",
 });

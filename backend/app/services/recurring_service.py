@@ -329,7 +329,9 @@ class RecurringService:
             )
 
         due_date = recurring.next_due_date
-        already_exists = await self._recurring.exists_expense_for_due_date(recurring.id, due_date)
+        already_exists = await self._recurring.exists_expense_for_due_date(
+            recurring.id, due_date, user_id
+        )
         if already_exists:
             raise AppError(
                 code=ErrorCode.RECURRING_ALREADY_GENERATED,
@@ -452,7 +454,7 @@ class RecurringService:
                     break
                 due_date = rule.next_due_date
                 already_exists = await self._recurring.exists_expense_for_due_date(
-                    rule.id, due_date
+                    rule.id, due_date, rule.user_id
                 )
                 if already_exists:
                     rule.last_generated_date = due_date

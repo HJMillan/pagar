@@ -24,6 +24,7 @@ import {
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { ROUTES } from "@/config/routes";
 import { AUTH_QUERY_KEYS, useCurrentUser, useLogoutMutation } from "@/features/auth/useAuth";
 import { useDueAlerts } from "@/features/due-dates/useDueDates";
@@ -123,15 +124,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const themeMutation = useMutation({
     mutationFn: async (nextTheme: ThemePreference) => {
-      const { data } = await apiClient.PATCH("/api/v1/settings", {
+      const { data, error } = await apiClient.PATCH("/api/v1/settings", {
         body: { theme: nextTheme },
       });
+      if (error) {
+        throw new Error("No se pudo guardar el tema.");
+      }
       return data;
     },
     onSuccess: (updated) => {
       if (updated) {
         queryClient.setQueryData(AUTH_QUERY_KEYS.settings, updated);
       }
+    },
+    onError: () => {
+      toast.error("No se pudo guardar el tema.");
     },
   });
 
@@ -179,8 +186,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const handleLogout = async () => {
     setDrawerOpen(false);
-    await logoutMutation.mutateAsync();
-    navigate(ROUTES.login, { replace: true });
+    try {
+      await logoutMutation.mutateAsync();
+    } catch {
+      // Offline fallback: onSettled already cleared cached session data.
+    } finally {
+      navigate(ROUTES.login, { replace: true });
+    }
   };
 
   const handleDrawerBackdropClick = (event: React.MouseEvent<HTMLDialogElement>) => {

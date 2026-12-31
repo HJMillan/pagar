@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.expense import Expense
 from app.models.recurring_expense import RecurringExpense
+from app.models.user import User
 
 
 class RecurringRepository:
@@ -54,10 +55,12 @@ class RecurringRepository:
         return result.scalar_one_or_none()
 
     async def list_due_for_auto_create(self, as_of_date: date) -> list[RecurringExpense]:
-        """Internal cron query across users for active auto_create rules due on or before as_of."""
+        """Internal cron query across active users for due auto_create rules."""
         stmt = (
             select(RecurringExpense)
+            .join(User, User.id == RecurringExpense.user_id)
             .where(
+                User.is_active.is_(True),
                 RecurringExpense.active.is_(True),
                 RecurringExpense.auto_create.is_(True),
                 RecurringExpense.deleted_at.is_(None),
@@ -69,9 +72,10 @@ class RecurringRepository:
         return list(result.scalars().all())
 
     async def exists_expense_for_due_date(
-        self, recurring_id: UUID, due_date: date
+        self, recurring_id: UUID, due_date: date, user_id: UUID
     ) -> bool:
         stmt = select(func.count(Expense.id)).where(
+            Expense.user_id == user_id,
             Expense.recurring_expense_id == recurring_id,
             Expense.recurring_due_date == due_date,
             Expense.deleted_at.is_(None),

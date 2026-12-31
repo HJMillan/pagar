@@ -368,3 +368,111 @@ async def test_expenses_tags_templates_strict_user_isolation(
         headers=headers_b,
     )
     assert attach_tag.status_code == 404
+
+
+async def test_expense_template_card_id_idor_and_soft_delete_rejected(
+    client: AsyncClient,
+    monkeypatch,
+) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "allow_public_registration", True)
+
+    reg_a = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Card Owner",
+            "email": "tpl_card_a@pag.ar",
+            "password": "Password123!",
+            "province_code": "AR-C",
+        },
+    )
+    assert reg_a.status_code == 201
+    headers_a = {CSRF_HEADER_NAME: reg_a.cookies[CSRF_COOKIE_NAME]}
+
+    card_a_resp = await client.post(
+        "/api/v1/cards",
+        json={"name": "Visa Privada A", "closing_day": 20, "due_day": 5},
+        headers=headers_a,
+    )
+    assert card_a_resp.status_code == 201
+    card_a_id = card_a_resp.json()["id"]
+
+    await client.post("/api/v1/auth/logout", headers=headers_a)
+    reg_b = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Other User",
+            "email": "tpl_card_b@pag.ar",
+            "password": "Password123!",
+            "province_code": "AR-B",
+        },
+    )
+    assert reg_b.status_code == 201
+    headers_b = {CSRF_HEADER_NAME: reg_b.cookies[CSRF_COOKIE_NAME]}
+
+    nonexistent_card_id = "00000000-0000-0000-0000-000000000999"
+
+    # user_b cannot create a template referencing user_a's card or an unknown card UUID
+    for bad_card_id in (card_a_id, nonexistent_card_id):
+        resp = await client.post(
+            "/api/v1/expense-templates",
+            json={
+                "name": f"Plantilla {bad_card_id[-4:]}",
+                "concept": "Prueba IDOR",
+                "currency": "ARS",
+                "payment_method": "credit_card",
+                "card_id": bad_card_id,
+            },
+            headers=headers_b,
+        )
+        assert resp.status_code == 404
+        assert resp.json()["error"]["code"] == "COMMON_NOT_FOUND"
+
+    # Create valid template for user_b, then reject updating card_id to user_a's or unknown card
+    tpl_b_resp = await client.post(
+        "/api/v1/expense-templates",
+        json={
+            "name": "Plantilla B",
+            "concept": "Gasto B",
+            "currency": "ARS",
+            "payment_method": "credit_card",
+        },
+        headers=headers_b,
+    )
+    assert tpl_b_resp.status_code == 201
+    tpl_b_id = tpl_b_resp.json()["id"]
+
+    for bad_card_id in (card_a_id, nonexistent_card_id):
+        upd = await client.put(
+            f"/api/v1/expense-templates/{tpl_b_id}",
+            json={"card_id": bad_card_id},
+            headers=headers_b,
+        )
+        assert upd.status_code == 404
+        assert upd.json()["error"]["code"] == "COMMON_NOT_FOUND"
+
+    # Soft-delete card_a as user_a, then user_a cannot bind the deleted card to a new template
+    await client.post("/api/v1/auth/logout", headers=headers_b)
+    login_a = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "tpl_card_a@pag.ar", "password": "Password123!"},
+    )
+    assert login_a.status_code == 200
+    headers_a = {CSRF_HEADER_NAME: login_a.cookies[CSRF_COOKIE_NAME]}
+
+    del_card = await client.delete(f"/api/v1/cards/{card_a_id}", headers=headers_a)
+    assert del_card.status_code == 204
+
+    deleted_card_tpl = await client.post(
+        "/api/v1/expense-templates",
+        json={
+            "name": "Plantilla Borrada",
+            "concept": "Tarjeta borrada",
+            "currency": "ARS",
+            "payment_method": "credit_card",
+            "card_id": card_a_id,
+        },
+        headers=headers_a,
+    )
+    assert deleted_card_tpl.status_code == 404
+    assert deleted_card_tpl.json()["error"]["code"] == "COMMON_NOT_FOUND"

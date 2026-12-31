@@ -7,6 +7,7 @@ ENV_FILE="${ENV_FILE:-$APP_DIR/.env.prod}"
 COMPOSE_FILE="${COMPOSE_FILE:-$APP_DIR/docker-compose.prod.yml}"
 BACKUP_DIR="${BACKUP_DIR:-$HOME/pagar-backups}"
 RETENTION_DAYS="${RETENTION_DAYS:-30}"
+PBKDF2_ITER="${BACKUP_PBKDF2_ITER:-600000}"
 
 if [ ! -f "$ENV_FILE" ]; then
   echo "Error: env file not found: $ENV_FILE" >&2
@@ -57,7 +58,7 @@ fi
 FINAL_PATH="$DUMP_PATH"
 if [ -n "${BACKUP_ENCRYPTION_KEY:-}" ]; then
   ENC_PATH="${DUMP_PATH}.enc"
-  openssl enc -aes-256-cbc -pbkdf2 -salt \
+  openssl enc -aes-256-cbc -pbkdf2 -iter "$PBKDF2_ITER" -salt \
     -in "$DUMP_PATH" \
     -out "$ENC_PATH" \
     -pass env:BACKUP_ENCRYPTION_KEY

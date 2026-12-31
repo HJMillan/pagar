@@ -1,5 +1,7 @@
 name: Weekly Database Backup
 
+permissions: {}
+
 on:
   schedule:
     # Sundays at 04:00 UTC (01:00 ART)
@@ -9,42 +11,79 @@ on:
 jobs:
   backup-db:
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'workflow_dispatch' || vars.APP_DOMAIN != '' }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.BACKUP_S3_BUCKET != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
-      - name: Run pg_dump with postgres:16-alpine
+      - name: Run encrypted pg_dump and upload to private S3-compatible bucket
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+          BACKUP_PBKDF2_ITER: ${{ vars.BACKUP_PBKDF2_ITER || '600000' }}
+          BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+          BACKUP_S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.BACKUP_S3_REGION || 'us-east-1' }}
         run: |
+          set -euo pipefail
           if [ -z "$DATABASE_URL" ]; then
-            echo "DATABASE_URL secret is not configured"
+            echo "Error: DATABASE_URL secret is not configured." >&2
             exit 1
           fi
-          mkdir -p "${{ github.workspace }}/backups"
+          if [ "${#BACKUP_ENCRYPTION_KEY}" -lt 32 ]; then
+            echo "Error: BACKUP_ENCRYPTION_KEY must be configured with at least 32 characters." >&2
+            exit 1
+          fi
+          if [ -z "$BACKUP_S3_BUCKET" ]; then
+            echo "Error: BACKUP_S3_BUCKET variable is required (GitHub Artifacts disabled for DB dumps)." >&2
+            exit 1
+          fi
+          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+            echo "Error: BACKUP_S3_ACCESS_KEY_ID and BACKUP_S3_SECRET_ACCESS_KEY secrets are required." >&2
+            exit 1
+          fi
+
+          BACKUP_HOST_DIR="$GITHUB_WORKSPACE/backups"
+          umask 077
+          mkdir -p "$BACKUP_HOST_DIR"
+          chmod 700 "$BACKUP_HOST_DIR"
+
           DUMP_PATH=$(docker run --rm \
             --env DATABASE_URL \
-            --env BACKUP_DIR=/work/backups \
-            -v "${{ github.workspace }}:/work" \
-            -w /work \
+            --env BACKUP_DIR=/backups \
+            -v "$BACKUP_HOST_DIR:/backups" \
+            -v "$GITHUB_WORKSPACE/scripts/backup_db.sh:/backup_db.sh:ro" \
             postgres:16-alpine \
-            sh scripts/backup_db.sh)
-          HOST_PATH="${DUMP_PATH#/work/}"
-          if [ -n "$BACKUP_ENCRYPTION_KEY" ]; then
-            openssl enc -aes-256-cbc -pbkdf2 -salt \
-              -in "$HOST_PATH" \
-              -out "${HOST_PATH}.enc" \
-              -pass env:BACKUP_ENCRYPTION_KEY
-            rm -f "$HOST_PATH"
-            HOST_PATH="${HOST_PATH}.enc"
-          fi
-          ls -lh "$HOST_PATH"
+            sh /backup_db.sh)
 
-      - name: Upload private backup artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: pagar-db-backup-${{ github.run_id }}
-          path: backups/*
-          if-no-files-found: error
-          retention-days: 30
+          HOST_PATH="${BACKUP_HOST_DIR}/$(basename "$DUMP_PATH")"
+          ENC_PATH="${HOST_PATH}.enc"
+          cleanup() {
+            rm -f "$HOST_PATH"
+          }
+          trap cleanup EXIT INT TERM
+
+          openssl enc -aes-256-cbc -pbkdf2 -iter "$BACKUP_PBKDF2_ITER" -salt \
+            -in "$HOST_PATH" \
+            -out "$ENC_PATH" \
+            -pass env:BACKUP_ENCRYPTION_KEY
+          rm -f "$HOST_PATH"
+          chmod 600 "$ENC_PATH"
+          ls -lh "$ENC_PATH"
+
+          S3_URI="s3://${BACKUP_S3_BUCKET}/pagar/$(basename "$ENC_PATH")"
+          if [ -n "$BACKUP_S3_ENDPOINT" ]; then
+            aws s3 cp "$ENC_PATH" "$S3_URI" --endpoint-url "$BACKUP_S3_ENDPOINT"
+          else
+            aws s3 cp "$ENC_PATH" "$S3_URI"
+          fi
+
+      - name: Wipe local backup directory
+        if: always()
+        run: rm -rf "$GITHUB_WORKSPACE/backups"

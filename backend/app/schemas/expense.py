@@ -24,6 +24,11 @@ ExpenseStatus = Literal[
 ]
 CalculationBase = Literal["BASE_AMOUNT", "AMOUNT_WITH_TAX"]
 
+MAX_MONEY_AMOUNT = Decimal("999999999999.99")
+MAX_EXCHANGE_RATE = Decimal("9999999999.9999")
+MAX_NOTES_LENGTH = 1000
+MAX_LIST_ITEMS = 100
+
 
 class ExpenseCategorySummary(BaseModel):
     id: UUID
@@ -60,7 +65,7 @@ class ExpenseChargeResponse(BaseModel):
 
 
 class ExpensePreviewRequest(BaseModel):
-    amount: Decimal = Field(gt=Decimal("0"))
+    amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency
     payment_method: PaymentMethod
     expense_origin: ExpenseOrigin | None = None
@@ -68,8 +73,10 @@ class ExpensePreviewRequest(BaseModel):
     expense_date: date
     quote_kind: Literal["billete", "divisa"] | None = None
     rate_side: Literal["buy", "sell"] | None = None
-    manual_exchange_rate: Decimal | None = Field(default=None, gt=Decimal("0"))
-    enabled_charge_rule_ids: list[UUID] | None = None
+    manual_exchange_rate: Decimal | None = Field(
+        default=None, gt=Decimal("0"), le=MAX_EXCHANGE_RATE, allow_inf_nan=False
+    )
+    enabled_charge_rule_ids: list[UUID] | None = Field(default=None, max_length=MAX_LIST_ITEMS)
 
 
 class RealCashflowResponse(BaseModel):
@@ -97,42 +104,46 @@ class ExpensePreviewResponse(BaseModel):
 
 class ExpenseCreateRequest(BaseModel):
     concept: str = Field(min_length=1, max_length=160)
-    amount: Decimal = Field(gt=Decimal("0"))
+    amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency = "ARS"
     entry_type: EntryType = "expense"
     parent_expense_id: UUID | None = None
     payment_method: PaymentMethod
     category_id: UUID | None = None
     card_id: UUID | None = None
-    tag_ids: list[UUID] = Field(default_factory=list)
+    tag_ids: list[UUID] = Field(default_factory=list, max_length=MAX_LIST_ITEMS)
     expense_origin: ExpenseOrigin | None = None
     usd_settlement: UsdSettlement | None = None
     expense_date: date
     quote_kind: Literal["billete", "divisa"] | None = None
     rate_side: Literal["buy", "sell"] | None = None
-    manual_exchange_rate: Decimal | None = Field(default=None, gt=Decimal("0"))
-    enabled_charge_rule_ids: list[UUID] | None = None
-    notes: str | None = None
+    manual_exchange_rate: Decimal | None = Field(
+        default=None, gt=Decimal("0"), le=MAX_EXCHANGE_RATE, allow_inf_nan=False
+    )
+    enabled_charge_rule_ids: list[UUID] | None = Field(default=None, max_length=MAX_LIST_ITEMS)
+    notes: str | None = Field(default=None, max_length=MAX_NOTES_LENGTH)
 
 
 class ExpenseUpdateRequest(BaseModel):
     concept: str = Field(min_length=1, max_length=160)
-    amount: Decimal = Field(gt=Decimal("0"))
+    amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency = "ARS"
     entry_type: EntryType = "expense"
     parent_expense_id: UUID | None = None
     payment_method: PaymentMethod
     category_id: UUID | None = None
     card_id: UUID | None = None
-    tag_ids: list[UUID] = Field(default_factory=list)
+    tag_ids: list[UUID] = Field(default_factory=list, max_length=MAX_LIST_ITEMS)
     expense_origin: ExpenseOrigin | None = None
     usd_settlement: UsdSettlement | None = None
     expense_date: date
     quote_kind: Literal["billete", "divisa"] | None = None
     rate_side: Literal["buy", "sell"] | None = None
-    manual_exchange_rate: Decimal | None = Field(default=None, gt=Decimal("0"))
-    enabled_charge_rule_ids: list[UUID] | None = None
-    notes: str | None = None
+    manual_exchange_rate: Decimal | None = Field(
+        default=None, gt=Decimal("0"), le=MAX_EXCHANGE_RATE, allow_inf_nan=False
+    )
+    enabled_charge_rule_ids: list[UUID] | None = Field(default=None, max_length=MAX_LIST_ITEMS)
+    notes: str | None = Field(default=None, max_length=MAX_NOTES_LENGTH)
 
 
 class ExpenseResponse(BaseModel):

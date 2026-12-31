@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.deps import get_current_user, verify_csrf
+from app.core.deps import enforce_rate_limit, get_current_user, verify_csrf
 from app.models.user import User
 from app.schemas.expense import Currency
 from app.schemas.income import (
@@ -23,6 +23,13 @@ from app.schemas.income import (
 from app.services.income_service import IncomeService
 
 router = APIRouter(prefix="/incomes", tags=["incomes"])
+
+_preview_rate_limit = enforce_rate_limit(
+    scope="income_preview",
+    max_requests_getter=lambda s: s.rate_limit_preview_max,
+    window_seconds_getter=lambda s: s.rate_limit_preview_window_seconds,
+    by_user=True,
+)
 
 
 @router.get(
@@ -49,6 +56,7 @@ async def get_monthly_balance(
 @router.post(
     "/preview",
     response_model=IncomePreviewResponse,
+    dependencies=[Depends(verify_csrf), Depends(_preview_rate_limit)],
     operation_id="previewIncome",
 )
 async def preview_income(
@@ -66,7 +74,7 @@ async def preview_income(
     operation_id="listIncomes",
 )
 async def list_incomes(
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=100000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
     date_from: date | None = None,
     date_to: date | None = None,
@@ -74,7 +82,7 @@ async def list_incomes(
     month: Annotated[int | None, Query(ge=1, le=12)] = None,
     currency: Currency | None = None,
     source_type: IncomeSourceType | None = None,
-    search: str | None = None,
+    search: Annotated[str | None, Query(max_length=160)] = None,
     current_user: User = Depends(get_current_user),  # noqa: B008
     db: AsyncSession = Depends(get_db),  # noqa: B008
 ) -> PaginatedIncomesResponse:

@@ -28,7 +28,14 @@ import {
   useReopenStatementMutation,
 } from "@/features/cards/useCards";
 import { ENTRY_TYPE_LABELS } from "@/config/tokens";
-import { formatArs, formatDateAr, formatRateAr, formatUsd } from "@/utils/format";
+import {
+  MAX_EXCHANGE_RATE,
+  formatArs,
+  formatDateAr,
+  formatRateAr,
+  formatUsd,
+  isValidPositiveDecimal,
+} from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -65,7 +72,7 @@ function StatementExpensesList({
     defaultSettlement: "own_usd" | "ars_card" | null,
   ) => {
     const rawRate = (rates[expenseId] ?? defaultRate ?? "").replace(",", ".").trim();
-    if (!rawRate || Number(rawRate) <= 0) {
+    if (!isValidPositiveDecimal(rawRate, 4, MAX_EXCHANGE_RATE)) {
       toast.error("Ingresá una cotización oficial válida mayor a 0.");
       return;
     }
@@ -181,6 +188,10 @@ function StatementCard({ statement }: { statement: CardStatement }) {
 
   const handleConfirm = async () => {
     const normalized = rateInput.replace(",", ".").trim();
+    if (normalized && !isValidPositiveDecimal(normalized, 4, MAX_EXCHANGE_RATE)) {
+      toast.error("Ingresá una cotización oficial válida mayor a 0.");
+      return;
+    }
     try {
       await confirmMutation.mutateAsync({
         id: statement.id,

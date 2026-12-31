@@ -243,3 +243,36 @@ async def test_installment_plan_5_of_12_confirm_usd_paid_lock_reopen_and_cancel(
     assert reopen_resp.status_code == 200
     assert reopen_resp.json()["status"] == "closed"
     assert reopen_resp.json()["expenses"][0]["status"] == "confirmed"
+
+
+async def test_installment_plan_rejects_excessive_total_installments(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    csrf = await _create_and_login(client, db_session, email="inst_cap@pag.ar")
+    card_resp = await client.post(
+        "/api/v1/cards",
+        headers={"X-CSRF-Token": csrf},
+        json={"name": "Visa Cap", "closing_day": 20, "due_day": 5},
+    )
+    assert card_resp.status_code == 201
+    card_id = card_resp.json()["id"]
+
+    resp = await client.post(
+        "/api/v1/installment-plans",
+        headers={"X-CSRF-Token": csrf},
+        json={
+            "card_id": card_id,
+            "concept": "Plan Excesivo",
+            "purchase_date": "2026-12-10",
+            "currency": "ARS",
+            "input_mode": "total",
+            "total_amount": "120000.00",
+            "total_installments": 121,
+            "starting_installment": 1,
+            "first_statement_year": 2026,
+            "first_statement_month": 12,
+        },
+    )
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "COMMON_VALIDATION_ERROR"

@@ -36,11 +36,11 @@ class ChargeRuleResponse(BaseModel):
 class ChargeRuleCreateRequest(BaseModel):
     code: str = Field(min_length=1, max_length=40)
     name: str = Field(min_length=1, max_length=100)
-    percentage: Decimal = Field(ge=Decimal("0"), le=Decimal("100"))
+    percentage: Decimal = Field(ge=Decimal("0"), le=Decimal("100"), allow_inf_nan=False)
     calculation_base: CalculationBase = "BASE_AMOUNT"
     applies_to_currency: Currency = "USD"
-    applies_to_origins: list[ExpenseOrigin] = Field(default_factory=list)
-    applies_to_settlements: list[UsdSettlement] = Field(default_factory=list)
+    applies_to_origins: list[ExpenseOrigin] = Field(default_factory=list, max_length=10)
+    applies_to_settlements: list[UsdSettlement] = Field(default_factory=list, max_length=10)
     valid_from: date | None = None
     valid_to: date | None = None
     sort_order: int = Field(default=50, ge=0, le=999)
@@ -49,11 +49,13 @@ class ChargeRuleCreateRequest(BaseModel):
 
 class ChargeRuleUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
-    percentage: Decimal | None = Field(default=None, ge=Decimal("0"), le=Decimal("100"))
+    percentage: Decimal | None = Field(
+        default=None, ge=Decimal("0"), le=Decimal("100"), allow_inf_nan=False
+    )
     calculation_base: CalculationBase | None = None
     applies_to_currency: Currency | None = None
-    applies_to_origins: list[ExpenseOrigin] | None = None
-    applies_to_settlements: list[UsdSettlement] | None = None
+    applies_to_origins: list[ExpenseOrigin] | None = Field(default=None, max_length=10)
+    applies_to_settlements: list[UsdSettlement] | None = Field(default=None, max_length=10)
     valid_from: date | None = None
     valid_to: date | None = None
     sort_order: int | None = Field(default=None, ge=0, le=999)

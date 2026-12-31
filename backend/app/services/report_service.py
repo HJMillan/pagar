@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_now
 from app.core.money import AR_TIMEZONE, today_ar
+from app.repositories.card_repository import CardRepository
 from app.repositories.expense_repository import ExpenseRepository
 from app.repositories.income_repository import IncomeRepository
 from app.repositories.user_repository import UserRepository
@@ -24,6 +25,7 @@ from app.services.report_builders import (
 class ReportService:
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
+        self._cards = CardRepository(db)
         self._expenses = ExpenseRepository(db)
         self._incomes = IncomeRepository(db)
         self._users = UserRepository(db)
@@ -65,7 +67,9 @@ class ReportService:
             card_id=card_id,
             search=search,
         )
-        content = build_expenses_csv(rows, view_mode=effective_mode)
+        cards = await self._cards.list_by_user(user_id, include_deleted=True)
+        card_names = {card.id: card.name for card in cards}
+        content = build_expenses_csv(rows, view_mode=effective_mode, card_names=card_names)
         today_str = today_ar().strftime("%Y%m%d")
         filename = f"pagar-gastos-{effective_mode}-{today_str}.csv"
         return content, filename

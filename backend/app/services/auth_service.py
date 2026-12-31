@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from datetime import timedelta
 from uuid import UUID
 
 import jwt
@@ -11,6 +10,7 @@ from app.core.config import Settings
 from app.core.errors import AppError, ErrorCode
 from app.core.provinces import get_province
 from app.core.security import (
+    DUMMY_PASSWORD_HASH,
     create_access_token,
     create_refresh_token,
     decode_token,
@@ -20,7 +20,7 @@ from app.core.security import (
     verify_password,
 )
 from app.core.seed_data import build_initial_categories, build_initial_charge_rules
-from app.models.auth import LoginAttempt, RefreshToken
+from app.models.auth import RefreshToken
 from app.models.user import User, UserSettings
 from app.repositories.auth_repository import AuthRepository
 from app.repositories.category_repository import CategoryRepository
@@ -96,7 +96,7 @@ class AuthService:
     ) -> tuple[SessionTokens, RefreshToken]:
         access_token = create_access_token(user.id, user.role, self._settings)
         refresh_token, meta = create_refresh_token(user.id, self._settings)
-        csrf_token = generate_csrf_token(self._settings.csrf_secret)
+        csrf_token = generate_csrf_token(self._settings.csrf_secret, user_id=user.id)
         stored = RefreshToken(
             user_id=user.id,
             token_hash=hash_token(refresh_token),
@@ -164,30 +164,6 @@ class AuthService:
         await self._db.commit()
         return user
 
-    async def _record_failed_attempt(self, email: str, ip_address: str) -> None:
-        now = utc_now()
-        attempt = await self._auth.get_login_attempt(email, ip_address)
-        if attempt is None:
-            attempt = LoginAttempt(
-                email=email.lower().strip(),
-                ip_address=ip_address,
-                failed_count=1,
-                locked_until=None,
-                last_attempt_at=now,
-            )
-            await self._auth.add_login_attempt(attempt)
-        else:
-            if attempt.locked_until is not None and attempt.locked_until <= now:
-                attempt.failed_count = 0
-                attempt.locked_until = None
-            attempt.failed_count += 1
-            attempt.last_attempt_at = now
-
-        if attempt.failed_count >= self._settings.login_max_attempts:
-            attempt.locked_until = now + timedelta(minutes=self._settings.login_lock_minutes)
-
-        await self._db.commit()
-
     async def login_user(
         self,
         *,
@@ -212,8 +188,20 @@ class AuthService:
             )
 
         user = await self._users.get_by_email(normalized_email)
-        if user is None or not user.is_active or not verify_password(password, user.password_hash):
-            await self._record_failed_attempt(normalized_email, ip_address)
+        if user is None or not user.is_active:
+            verify_password(password, DUMMY_PASSWORD_HASH)
+            password_ok = False
+        else:
+            password_ok = verify_password(password, user.password_hash)
+
+        if user is None or not user.is_active or not password_ok:
+            await self._auth.record_failed_login_attempt(
+                email=normalized_email,
+                ip_address=ip_address,
+                max_attempts=self._settings.login_max_attempts,
+                lock_minutes=self._settings.login_lock_minutes,
+                now=now,
+            )
             raise AppError(
                 code=ErrorCode.AUTH_INVALID_CREDENTIALS,
                 message="Email o contraseña incorrectos.",
@@ -255,7 +243,9 @@ class AuthService:
             )
 
         now = utc_now()
-        stored = await self._auth.get_refresh_token_by_hash(hash_token(raw_refresh_token))
+        stored = await self._auth.get_refresh_token_by_hash(
+            hash_token(raw_refresh_token), for_update=True
+        )
         if stored is None:
             raise AppError(
                 code=ErrorCode.AUTH_UNAUTHORIZED,

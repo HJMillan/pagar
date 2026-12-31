@@ -202,10 +202,25 @@ async def test_incomes_usd_without_taxes_and_monthly_balance_parity(
         },
     )
 
+    # Preview USD income requires CSRF token
+    preview_no_csrf = await client.post(
+        "/api/v1/incomes/preview",
+        json={
+            "amount": "500.00",
+            "currency": "USD",
+            "income_date": "2026-12-05",
+            "quote_kind": "billete",
+            "rate_side": "buy",
+        },
+    )
+    assert preview_no_csrf.status_code == 403
+    assert preview_no_csrf.json()["error"]["code"] == "AUTH_CSRF_INVALID"
+
     # Preview USD income (fallback date Dec 5 -> Dec 1, NO taxes!)
     prev = (
         await client.post(
             "/api/v1/incomes/preview",
+            headers={"X-CSRF-Token": csrf},
             json={
                 "amount": "500.00",
                 "currency": "USD",
@@ -385,3 +400,52 @@ async def test_budgets_and_incomes_strict_multi_user_isolation(
             headers={"X-CSRF-Token": csrf_b},
         )
     ).status_code == 404
+
+
+async def test_monthly_balance_subtracts_refunds_from_expenses(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    csrf = await _create_and_login(client, db_session, email="refund_bal@pag.ar")
+
+    await client.post(
+        "/api/v1/incomes",
+        headers={"X-CSRF-Token": csrf},
+        json={
+            "concept": "Sueldo",
+            "source_type": "salary",
+            "amount": "100000.00",
+            "currency": "ARS",
+            "income_date": "2026-12-01",
+        },
+    )
+    await client.post(
+        "/api/v1/expenses",
+        headers={"X-CSRF-Token": csrf},
+        json={
+            "concept": "Compra",
+            "amount": "40000.00",
+            "currency": "ARS",
+            "entry_type": "expense",
+            "payment_method": "debit",
+            "expense_date": "2026-12-05",
+        },
+    )
+    await client.post(
+        "/api/v1/expenses",
+        headers={"X-CSRF-Token": csrf},
+        json={
+            "concept": "Devolución parcial",
+            "amount": "10000.00",
+            "currency": "ARS",
+            "entry_type": "refund",
+            "payment_method": "debit",
+            "expense_date": "2026-12-06",
+        },
+    )
+
+    bal = (await client.get("/api/v1/incomes/balance?year=2026&month=12&view_mode=accrual")).json()
+    assert bal["total_income_ars"] == "100000.00"
+    assert bal["total_expenses_ars"] == "30000.00"
+    assert bal["net_balance_ars"] == "70000.00"
+    assert bal["savings_rate_pct"] == "70.00"

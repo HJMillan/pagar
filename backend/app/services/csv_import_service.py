@@ -20,6 +20,7 @@ from app.repositories.expense_repository import ExpenseRepository
 from app.repositories.tag_repository import TagRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.csv_import import CsvImportResponse, CsvRowError
+from app.schemas.expense import MAX_EXCHANGE_RATE, MAX_MONEY_AMOUNT, MAX_NOTES_LENGTH
 from app.services.card_calculator import resolve_statement_period
 from app.services.card_statement_service import CardStatementService
 from app.services.tax_calculator import calculate_expense_taxes
@@ -103,7 +104,9 @@ def build_template_csv() -> str:
     return buffer.getvalue()
 
 
-def _parse_positive_decimal(raw: str) -> Decimal | None:
+def _parse_positive_decimal(
+    raw: str, *, max_value: Decimal = MAX_MONEY_AMOUNT
+) -> Decimal | None:
     normalized = raw.strip().replace(",", ".")
     if not normalized:
         return None
@@ -111,7 +114,7 @@ def _parse_positive_decimal(raw: str) -> Decimal | None:
         value = Decimal(normalized)
     except InvalidOperation:
         return None
-    if value <= Decimal("0"):
+    if not value.is_finite() or value <= Decimal("0") or value > max_value:
         return None
     return value
 
@@ -156,24 +159,18 @@ def parse_and_validate_csv_rows(
             details={"missing_columns": missing},
         )
 
-    raw_rows = list(reader)
-    if len(raw_rows) == 0:
-        raise AppError(
-            code=ErrorCode.CSV_INVALID_FORMAT,
-            message="El archivo CSV no contiene filas de gastos.",
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        )
-    if len(raw_rows) > max_rows:
-        raise AppError(
-            code=ErrorCode.CSV_INVALID_FORMAT,
-            message=f"El archivo supera el máximo permitido de {max_rows} filas.",
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        )
-
     parsed_rows: list[ParsedCsvRow] = []
     errors: list[CsvRowError] = []
+    row_count = 0
 
-    for idx, raw in enumerate(raw_rows, start=2):
+    for idx, raw in enumerate(reader, start=2):
+        row_count += 1
+        if row_count > max_rows:
+            raise AppError(
+                code=ErrorCode.CSV_INVALID_FORMAT,
+                message=f"El archivo supera el máximo permitido de {max_rows} filas.",
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
         row = {k.strip(): (v.strip() if isinstance(v, str) else "") for k, v in raw.items() if k}
         row_errors_before = len(errors)
 
@@ -275,7 +272,9 @@ def parse_and_validate_csv_rows(
         raw_manual_rate = row.get("manual_exchange_rate", "")
         parsed_manual_rate: Decimal | None = None
         if raw_manual_rate:
-            parsed_manual_rate = _parse_positive_decimal(raw_manual_rate)
+            parsed_manual_rate = _parse_positive_decimal(
+                raw_manual_rate, max_value=MAX_EXCHANGE_RATE
+            )
             if parsed_manual_rate is None:
                 errors.append(
                     CsvRowError(
@@ -284,6 +283,16 @@ def parse_and_validate_csv_rows(
                         reason="Si se indica, debe ser un decimal positivo.",
                     )
                 )
+
+        notes = row.get("notes", "") or None
+        if notes is not None and len(notes) > MAX_NOTES_LENGTH:
+            errors.append(
+                CsvRowError(
+                    row=idx,
+                    column="notes",
+                    reason=f"Las notas no pueden superar {MAX_NOTES_LENGTH} caracteres.",
+                )
+            )
 
         raw_tags = row.get("tag_names", "")
         tag_names = [t.strip() for t in raw_tags.split("|") if t.strip()] if raw_tags else []
@@ -305,9 +314,16 @@ def parse_and_validate_csv_rows(
                     manual_exchange_rate=(
                         round_rate(parsed_manual_rate) if parsed_manual_rate is not None else None
                     ),
-                    notes=row.get("notes", "") or None,
+                    notes=notes,
                 )
             )
+
+    if row_count == 0:
+        raise AppError(
+            code=ErrorCode.CSV_INVALID_FORMAT,
+            message="El archivo CSV no contiene filas de gastos.",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
 
     return parsed_rows, errors
 

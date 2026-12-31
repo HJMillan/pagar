@@ -27,10 +27,10 @@ import {
 } from "@/features/auth/useAuth";
 
 const registerSchema = z.object({
-  name: z.string().min(1, "Ingresá tu nombre.").max(120),
-  email: z.string().email("Ingresá un email válido."),
+  name: z.string().trim().min(1, "Ingresá tu nombre.").max(120),
+  email: z.string().trim().max(255).email("Ingresá un email válido."),
   password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres.").max(128),
-  province_code: z.string().min(4, "Seleccioná tu provincia."),
+  province_code: z.string().min(4, "Seleccioná tu provincia.").max(10),
 });
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
@@ -76,7 +76,7 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="dark flex min-h-screen flex-col items-center justify-center bg-background px-6 py-12 text-foreground">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-6 py-12 text-foreground">
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}

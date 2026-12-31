@@ -1,9 +1,18 @@
 import pytest
 import sentry_sdk
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from app.core.config import Settings
-from app.core.errors import AppError, ErrorCode, build_error_payload
-from app.core.observability import APP_VERSION, capture_exception, init_sentry
+from app.core.errors import (
+    AppError,
+    ErrorCode,
+    RequestIdMiddleware,
+    SecurityHeadersMiddleware,
+    build_error_payload,
+    register_exception_handlers,
+)
+from app.core.observability import APP_VERSION, _scrub_event, capture_exception, init_sentry
 from app.services.exchange_rate_service import ExchangeRateService
 
 
@@ -23,11 +32,14 @@ def test_settings_accepts_null_pool_and_queue_pool() -> None:
 
 
 def test_settings_production_rejects_default_or_short_secrets() -> None:
+    prod_db = "postgresql+psycopg://app:StrongDbPass@db.example:5432/pagar?sslmode=require"
     with pytest.raises(ValueError, match="JWT_SECRET"):
         Settings(
             env="production",
             csrf_secret="c" * 32,
             cron_secret="r" * 32,
+            database_url=prod_db,
+            frontend_origin="https://pag.ar",
         )
 
     with pytest.raises(ValueError, match="CSRF_SECRET"):
@@ -36,6 +48,8 @@ def test_settings_production_rejects_default_or_short_secrets() -> None:
             jwt_secret="j" * 32,
             csrf_secret="short",
             cron_secret="r" * 32,
+            database_url=prod_db,
+            frontend_origin="https://pag.ar",
         )
 
     with pytest.raises(ValueError, match="CRON_SECRET"):
@@ -44,6 +58,59 @@ def test_settings_production_rejects_default_or_short_secrets() -> None:
             jwt_secret="j" * 32,
             csrf_secret="c" * 32,
             cron_secret="change-me-" + ("x" * 30),
+            database_url=prod_db,
+            frontend_origin="https://pag.ar",
+        )
+
+    with pytest.raises(ValueError, match="JWT_SECRET"):
+        Settings(
+            env="production",
+            jwt_secret="replace-with-" + ("x" * 30),
+            csrf_secret="c" * 32,
+            cron_secret="r" * 32,
+            database_url=prod_db,
+            frontend_origin="https://pag.ar",
+        )
+
+    with pytest.raises(ValueError, match="distintos"):
+        Settings(
+            env="production",
+            jwt_secret="s" * 32,
+            csrf_secret="s" * 32,
+            cron_secret="r" * 32,
+            database_url=prod_db,
+            frontend_origin="https://pag.ar",
+        )
+
+    with pytest.raises(ValueError, match="DATABASE_URL"):
+        Settings(
+            env="production",
+            jwt_secret="j" * 32,
+            csrf_secret="c" * 32,
+            cron_secret="r" * 32,
+            database_url="postgresql+psycopg://pagar:pagar@postgres:5432/pagar",
+            frontend_origin="https://pag.ar",
+        )
+
+    with pytest.raises(ValueError, match="sslmode"):
+        Settings(
+            env="production",
+            jwt_secret="j" * 32,
+            csrf_secret="c" * 32,
+            cron_secret="r" * 32,
+            database_pool_mode="null_pool",
+            database_url="postgresql+psycopg://app:StrongDbPass@ep-x.neon.tech/pagar",
+            frontend_origin="https://pag.ar",
+        )
+
+    with pytest.raises(ValueError, match="HTTPS"):
+        Settings(
+            env="production",
+            jwt_secret="j" * 32,
+            csrf_secret="c" * 32,
+            cron_secret="r" * 32,
+            database_url=prod_db,
+            frontend_origin="http://pag.ar",
         )
 
 
@@ -53,6 +120,9 @@ def test_settings_production_accepts_strong_secrets() -> None:
         jwt_secret="j" * 32,
         csrf_secret="c" * 32,
         cron_secret="r" * 32,
+        database_pool_mode="null_pool",
+        database_url="postgresql+psycopg://app:StrongDbPass@ep-x.neon.tech/pagar?sslmode=require",
+        frontend_origin="https://pag.ar",
     )
     assert settings.env == "production"
 
@@ -81,6 +151,8 @@ def test_init_sentry_configures_sdk_when_dsn_present(monkeypatch: pytest.MonkeyP
         jwt_secret="j" * 32,
         csrf_secret="c" * 32,
         cron_secret="r" * 32,
+        database_url="postgresql+psycopg://app:StrongDbPass@db.example:5432/pagar?sslmode=require",
+        frontend_origin="https://pag.ar",
         sentry_dsn="https://public@example.ingest.sentry.io/1",
     )
     assert init_sentry(settings) is True
@@ -88,6 +160,25 @@ def test_init_sentry_configures_sdk_when_dsn_present(monkeypatch: pytest.MonkeyP
     assert captured_kwargs["environment"] == "production"
     assert captured_kwargs["release"] == f"pagar-backend@{APP_VERSION}"
     assert captured_kwargs["send_default_pii"] is False
+    assert captured_kwargs["include_local_variables"] is False
+    assert captured_kwargs["before_send"] is _scrub_event
+
+    scrubbed = _scrub_event(
+        {
+            "extra": {"password": "secret", "safe": "ok"},
+            "request": {
+                "headers": {"Authorization": "Bearer abc", "X-Request-ID": "req_1"},
+                "cookies": "access_token=xyz",
+            },
+        },
+        {},
+    )
+    assert scrubbed["extra"] == {"password": "[Filtered]", "safe": "ok"}
+    assert scrubbed["request"]["headers"] == {
+        "Authorization": "[Filtered]",
+        "X-Request-ID": "req_1",
+    }
+    assert scrubbed["request"]["cookies"] == "[Filtered]"
 
 
 def test_capture_exception_noop_when_uninitialized(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -190,3 +281,89 @@ def test_error_payload_matches_standard_envelope() -> None:
             "request_id": "req_test_123",
         }
     }
+
+
+def test_settings_cookie_secure_override() -> None:
+    prod_db = "postgresql+psycopg://app:StrongDbPass@db.example:5432/pagar?sslmode=require"
+    assert Settings(env="development").is_cookie_secure is False
+    assert Settings(env="test").is_cookie_secure is False
+    assert (
+        Settings(
+            env="production",
+            jwt_secret="j" * 32,
+            csrf_secret="c" * 32,
+            cron_secret="r" * 32,
+            database_url=prod_db,
+            frontend_origin="https://pag.ar",
+        ).is_cookie_secure
+        is True
+    )
+    assert (
+        Settings(
+            env="production",
+            cookie_secure=False,
+            jwt_secret="j" * 32,
+            csrf_secret="c" * 32,
+            cron_secret="r" * 32,
+            database_url=prod_db,
+            frontend_origin="http://203.0.113.10",
+        ).is_cookie_secure
+        is False
+    )
+
+
+def test_security_headers_middleware_adds_api_headers() -> None:
+    mini_app = FastAPI()
+    mini_app.add_middleware(SecurityHeadersMiddleware)
+
+    @mini_app.get("/api/v1/sample")
+    async def sample() -> dict[str, str]:
+        return {"ok": "true"}
+
+    with TestClient(mini_app) as client:
+        response = client.get("/api/v1/sample")
+
+    assert response.status_code == 200
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
+    assert response.headers["cache-control"] == "no-store"
+    assert (
+        response.headers["content-security-policy"]
+        == "default-src 'none'; frame-ancestors 'none'"
+    )
+
+
+def test_request_id_sanitization_and_validation_error_strips_input() -> None:
+    from pydantic import BaseModel, Field
+
+    class SampleBody(BaseModel):
+        password: str = Field(min_length=8)
+
+    mini_app = FastAPI()
+    mini_app.add_middleware(RequestIdMiddleware)
+    register_exception_handlers(mini_app)
+
+    @mini_app.post("/api/v1/echo")
+    async def echo(body: SampleBody) -> dict[str, str]:
+        return {"ok": str(len(body.password))}
+
+    with TestClient(mini_app) as client:
+        ok_rid = client.post(
+            "/api/v1/echo",
+            headers={"X-Request-ID": "trace_abc-123.ok"},
+            json={"password": "ValidPassword123"},
+        )
+        assert ok_rid.headers["x-request-id"] == "trace_abc-123.ok"
+
+        bad_rid = client.post(
+            "/api/v1/echo",
+            headers={"X-Request-ID": "invalid id with spaces and $chars"},
+            json={"password": "short"},
+        )
+        assert bad_rid.status_code == 422
+        assert bad_rid.headers["x-request-id"].startswith("req_")
+        errors = bad_rid.json()["error"]["details"]["errors"]
+        assert errors
+        assert all("input" not in err for err in errors)

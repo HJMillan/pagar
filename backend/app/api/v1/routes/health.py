@@ -1,12 +1,21 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import get_settings
 from app.core.database import check_database_connection
+from app.core.deps import enforce_rate_limit
 from app.core.errors import AppError, ErrorCode
+from app.core.observability import APP_VERSION
 from app.schemas.health import DatabaseHealthResponse, HealthResponse
 
 router = APIRouter(tags=["health"])
+
+_health_db_rate_limit = enforce_rate_limit(
+    scope="health_db",
+    max_requests_getter=lambda s: s.rate_limit_health_db_max,
+    window_seconds_getter=lambda s: s.rate_limit_health_db_window_seconds,
+    by_user=False,
+)
 
 
 @router.get("/health", response_model=HealthResponse, operation_id="getHealth")
@@ -15,7 +24,7 @@ async def get_health() -> HealthResponse:
     return HealthResponse(
         status="ok",
         service="pag.ar-api",
-        version="0.1.0",
+        version=APP_VERSION,
         environment=settings.env,
     )
 
@@ -23,6 +32,7 @@ async def get_health() -> HealthResponse:
 @router.get(
     "/health/database",
     response_model=DatabaseHealthResponse,
+    dependencies=[Depends(_health_db_rate_limit)],
     operation_id="getDatabaseHealth",
 )
 async def get_database_health() -> DatabaseHealthResponse:

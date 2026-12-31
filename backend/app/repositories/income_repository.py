@@ -73,7 +73,13 @@ class IncomeRepository:
         if source_type is not None:
             filters.append(Income.source_type == source_type)
         if search and search.strip():
-            filters.append(Income.concept.ilike(f"%{search.strip()}%"))
+            escaped = (
+                search.strip()
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+            filters.append(Income.concept.ilike(f"%{escaped}%", escape="\\"))
 
         count_stmt = select(func.count(Income.id)).where(*filters)
         total = int((await self._db.execute(count_stmt)).scalar_one())

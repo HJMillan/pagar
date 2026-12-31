@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
-const DEFAULT_SITE_URL = "https://pagar-eight.vercel.app";
+const DEFAULT_SITE_URL = "https://pag.ar";
 
 function normalizeSiteUrl(value?: string): string {
   const trimmed = value?.trim();

@@ -37,44 +37,66 @@ import {
   useUpdateExpenseMutation,
 } from "@/features/expenses/useExpenses";
 import { cn } from "@/lib/utils";
-import { formatArs, formatDateAr, formatRateAr, formatUsd } from "@/utils/format";
+import {
+  MAX_EXCHANGE_RATE,
+  formatArs,
+  formatDateAr,
+  formatRateAr,
+  formatUsd,
+  isValidPositiveDecimal,
+  isValidUuid,
+} from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-const expenseFormSchema = z.object({
-  concept: z.string().min(1, "Ingresá el concepto.").max(160),
-  amount: z
-    .string()
-    .min(1, "Ingresá un monto.")
-    .refine((val) => {
-      const normalized = val.replace(",", ".");
-      return /^\d+(\.\d{1,2})?$/.test(normalized) && Number(normalized) > 0;
-    }, "Ingresá un importe positivo con hasta 2 decimales."),
-  currency: z.enum(["ARS", "USD"]),
-  entry_type: z.enum(["expense", "refund"]),
-  parent_expense_id: z.string(),
-  payment_method: z.enum(["cash", "debit", "transfer_wallet", "credit_card"]),
-  card_id: z.string(),
-  expense_origin: z.enum([
-    "local_usd",
-    "foreign_goods_travel",
-    "foreign_digital_service",
-    "exempt",
-  ]),
-  usd_settlement: z.enum(["own_usd", "ars_card"]),
-  manual_exchange_rate: z
-    .string()
-    .refine((val) => {
-      if (!val.trim()) return true;
-      const normalized = val.replace(",", ".");
-      return /^\d+(\.\d{1,4})?$/.test(normalized) && Number(normalized) > 0;
-    }, "Ingresá una cotización positiva con hasta 4 decimales."),
-  category_id: z.string(),
-  expense_date: z.string().min(10, "Elegí una fecha válida."),
-  tag_ids: z.array(z.string()),
-  notes: z.string(),
-});
+const expenseFormSchema = z
+  .object({
+    concept: z.string().trim().min(1, "Ingresá el concepto.").max(160),
+    amount: z
+      .string()
+      .trim()
+      .min(1, "Ingresá un monto.")
+      .refine((val) => isValidPositiveDecimal(val, 2), "Ingresá un importe positivo con hasta 2 decimales."),
+    currency: z.enum(["ARS", "USD"]),
+    entry_type: z.enum(["expense", "refund"]),
+    parent_expense_id: z
+      .string()
+      .trim()
+      .refine(
+        (val) => !val || isValidUuid(val),
+        "Ingresá un UUID válido para el gasto original.",
+      ),
+    payment_method: z.enum(["cash", "debit", "transfer_wallet", "credit_card"]),
+    card_id: z.string(),
+    expense_origin: z.enum([
+      "local_usd",
+      "foreign_goods_travel",
+      "foreign_digital_service",
+      "exempt",
+    ]),
+    usd_settlement: z.enum(["own_usd", "ars_card"]),
+    manual_exchange_rate: z
+      .string()
+      .trim()
+      .refine(
+        (val) => !val || isValidPositiveDecimal(val, 4, MAX_EXCHANGE_RATE),
+        "Ingresá una cotización positiva con hasta 4 decimales.",
+      ),
+    category_id: z.string(),
+    expense_date: z.string().min(10, "Elegí una fecha válida."),
+    tag_ids: z.array(z.string()),
+    notes: z.string().max(1000, "Las notas no pueden superar 1000 caracteres."),
+  })
+  .superRefine((data, ctx) => {
+    if (data.payment_method === "credit_card" && !data.card_id) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["card_id"],
+        message: "Seleccioná una tarjeta.",
+      });
+    }
+  });
 
 type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
 
@@ -370,8 +392,12 @@ export function ExpenseFormPanel({
                 <Input
                   id="expense-parent-id"
                   placeholder="UUID del gasto original"
+                  aria-invalid={Boolean(errors.parent_expense_id)}
                   {...register("parent_expense_id")}
                 />
+                {errors.parent_expense_id ? (
+                  <p className="text-xs text-destructive">{errors.parent_expense_id.message}</p>
+                ) : null}
               </div>
             ) : null}
 
@@ -503,6 +529,7 @@ export function ExpenseFormPanel({
                 <select
                   id="expense-card"
                   className={SELECT_CLASS_NAME}
+                  aria-invalid={Boolean(errors.card_id)}
                   {...register("card_id")}
                 >
                   <option value="">Seleccioná una tarjeta</option>
@@ -512,6 +539,9 @@ export function ExpenseFormPanel({
                     </option>
                   ))}
                 </select>
+                {errors.card_id ? (
+                  <p className="text-xs text-destructive">{errors.card_id.message}</p>
+                ) : null}
               </div>
             ) : null}
 
@@ -564,8 +594,12 @@ export function ExpenseFormPanel({
             <Input
               id="expense-notes"
               placeholder="Detalle adicional"
+              aria-invalid={Boolean(errors.notes)}
               {...register("notes")}
             />
+            {errors.notes ? (
+              <p className="text-xs text-destructive">{errors.notes.message}</p>
+            ) : null}
           </div>
 
           {previewMutation.data ? (

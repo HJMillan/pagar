@@ -3,7 +3,7 @@
 Esta guía deja **pag.ar** funcionando en una instancia **Oracle Cloud Always Free** con **PostgreSQL 16 + FastAPI + React/Nginx + Caddy (HTTPS automático)**, registro público habilitado (con selector de provincia en `/register`) y tareas programadas en el host.
 
 > [!NOTE]
-> El stack de [docker-compose.prod.yml](../docker-compose.prod.yml) funciona tanto en **ARM64 (Ampere A1)** como en **x86_64 (AMD)** porque todas las imágenes (`postgres:16-alpine`, `python:3.12-slim`, `node:22-alpine`, `nginx:1.27-alpine`, `caddy:2-alpine`) son multi-arquitectura.
+> El stack de [docker-compose.prod.yml](../docker-compose.prod.yml) funciona tanto en **ARM64 (Ampere A1)** como en **x86_64 (AMD)** porque todas las imágenes (`postgres:16-alpine`, `python:3.12-slim`, `node:22-alpine`, `nginxinc/nginx-unprivileged:1.27-alpine`, `caddy:2-alpine`) son multi-arquitectura.
 
 ---
 
@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/HJMillan/pagar/main/scripts/oci_cre
 
 El script [oci_create_vps.sh](../scripts/oci_create_vps.sh) se encarga de todo de punta a punta:
 * Genera tu llave SSH en `~/.ssh/pagar_oracle` *(recordá descargarla desde el menú de Cloud Shell si querés entrar desde tu PC)*.
-* Reutiliza tu VCN existente (ej. `vcn-nollego`) o crea una subnet pública nueva si no hay ninguna.
+* Reutiliza tu VCN existente (ej. `vcn-default`) o crea una subnet pública nueva si no hay ninguna.
 * Abre de forma no destructiva los puertos **80/tcp, 443/tcp y 443/udp** en la *Security List* (conservando SSH puerto 22).
 * Crea la VM **Ubuntu 24.04 Always Free** manejando **`Out of host capacity`**: podés elegir Ampere `A1.Flex` (`2/12` → `1/6` en todos los AD) con fallback automático a AMD `E2.1.Micro`, solo Ampere reintentando cada 60s, o AMD directo.
 * Espera la IP pública, se conecta por SSH y ejecuta automáticamente [setup_oracle_vps.sh](../scripts/setup_oracle_vps.sh) para dejar Docker, Caddy, PostgreSQL, `.env.prod`, usuario admin, sincronización BNA y cron de backups ([vps_backup.sh](../scripts/vps_backup.sh)) funcionando.

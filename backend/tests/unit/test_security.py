@@ -14,6 +14,7 @@ from app.core.security import (
     create_access_token,
     create_refresh_token,
     decode_token,
+    extract_subject_from_token,
     generate_csrf_token,
     hash_password,
     hash_token,
@@ -28,6 +29,7 @@ def test_argon2_hash_and_verify() -> None:
     assert password_hash.startswith("$argon2")
     assert verify_password("SecurePass123!", password_hash) is True
     assert verify_password("WrongPass!", password_hash) is False
+    assert verify_password("WrongPass!", "corrupted-hash-value") is False
 
 
 def test_jwt_access_and_refresh_tokens_roundtrip() -> None:
@@ -85,6 +87,38 @@ def test_token_hash_and_csrf_verification() -> None:
     assert verify_csrf_token("forged.bad-sig", "forged.bad-sig", secret) is False
     assert verify_csrf_token(None, csrf, secret) is False
     assert verify_csrf_token(csrf, None, secret) is False
+
+    # User-bound CSRF tokens must only verify for the matching user_id
+    user_a = uuid4()
+    user_b = uuid4()
+    bound_csrf = generate_csrf_token(secret, user_id=user_a)
+    assert verify_csrf_token(bound_csrf, bound_csrf, secret, user_id=user_a) is True
+    assert verify_csrf_token(bound_csrf, bound_csrf, secret, user_id=user_b) is False
+    assert verify_csrf_token(bound_csrf, bound_csrf, secret, user_id=None) is False
+
+
+def test_extract_subject_from_token_respects_expiry_and_secret() -> None:
+    user_id = uuid4()
+    settings = Settings(
+        jwt_secret="unit-test-secret-value-at-least-32-chars",
+        access_token_expire_minutes=15,
+    )
+    other_settings = Settings(jwt_secret="other-test-secret-value-at-least-32-chars")
+
+    valid_token = create_access_token(user_id, "user", settings)
+    assert extract_subject_from_token(valid_token, settings) == str(user_id)
+    assert extract_subject_from_token(valid_token, other_settings) is None
+    assert extract_subject_from_token(None, settings) is None
+
+    past = datetime.now(UTC) - timedelta(hours=2)
+    set_clock_provider(lambda: past)
+    try:
+        expired_token = create_access_token(user_id, "user", settings)
+    finally:
+        reset_clock_provider()
+
+    assert extract_subject_from_token(expired_token, settings, allow_expired=False) is None
+    assert extract_subject_from_token(expired_token, settings, allow_expired=True) == str(user_id)
 
 
 def test_extract_client_ip_uses_trusted_rightmost_proxy_hop() -> None:

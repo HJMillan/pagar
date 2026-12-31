@@ -78,6 +78,7 @@ export function useLoginMutation() {
       return data;
     },
     onSuccess: (user) => {
+      queryClient.clear();
       queryClient.setQueryData(AUTH_QUERY_KEYS.me, user);
       void queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEYS.settings });
     },
@@ -95,6 +96,7 @@ export function useRegisterMutation() {
       return data;
     },
     onSuccess: (user) => {
+      queryClient.clear();
       queryClient.setQueryData(AUTH_QUERY_KEYS.me, user);
       void queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEYS.settings });
     },
@@ -108,9 +110,8 @@ export function useLogoutMutation() {
       await apiClient.POST("/api/v1/auth/logout");
     },
     onSettled: () => {
+      queryClient.clear();
       queryClient.setQueryData(AUTH_QUERY_KEYS.me, null);
-      queryClient.removeQueries({ queryKey: AUTH_QUERY_KEYS.settings });
-      queryClient.removeQueries({ queryKey: AUTH_QUERY_KEYS.provinces });
     },
   });
 }

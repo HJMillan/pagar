@@ -21,8 +21,8 @@ import { ROUTES } from "@/config/routes";
 import { useAuthConfig, useCurrentUser, useLoginMutation } from "@/features/auth/useAuth";
 
 const loginSchema = z.object({
-  email: z.string().email("Ingresá un email válido."),
-  password: z.string().min(1, "Ingresá tu contraseña."),
+  email: z.string().trim().max(255).email("Ingresá un email válido."),
+  password: z.string().min(1, "Ingresá tu contraseña.").max(128),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
@@ -61,7 +61,7 @@ export function LoginPage() {
   const publicRegistrationEnabled = authConfig.data?.public_registration_enabled === true;
 
   return (
-    <div className="dark flex min-h-screen flex-col items-center justify-center bg-background px-6 py-12 text-foreground">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-6 py-12 text-foreground">
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}

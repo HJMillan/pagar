@@ -23,7 +23,7 @@ import {
   useInstallmentCommitments,
   useInstallmentPlans,
 } from "@/features/cards/useCards";
-import { formatArs, formatUsd } from "@/utils/format";
+import { formatArs, formatUsd, isValidPositiveDecimal } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -68,22 +68,53 @@ export function InstallmentsTab() {
 
   const handleCreatePlan = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!effectiveCardId || !concept.trim() || !amountValue.trim()) return;
+    const trimmedConcept = concept.trim();
+    if (!effectiveCardId || !trimmedConcept || trimmedConcept.length > 160) {
+      toast.error("Seleccioná una tarjeta e ingresá un concepto válido (hasta 160 caracteres).");
+      return;
+    }
+    if (!isValidPositiveDecimal(amountValue, 2)) {
+      toast.error("Ingresá un importe positivo con hasta 2 decimales.");
+      return;
+    }
+    const parsedTotal = Number(totalInstallments);
+    const parsedStart = Number(startingInstallment);
+    const parsedYear = Number(firstYear);
+    const parsedMonth = Number(firstMonth);
+    if (!Number.isInteger(parsedTotal) || parsedTotal < 2 || parsedTotal > 120) {
+      toast.error("La cantidad total de cuotas debe estar entre 2 y 120.");
+      return;
+    }
+    if (!Number.isInteger(parsedStart) || parsedStart < 1 || parsedStart > parsedTotal) {
+      toast.error("La cuota inicial debe estar entre 1 y la cantidad total.");
+      return;
+    }
+    if (
+      !Number.isInteger(parsedYear) ||
+      parsedYear < 2000 ||
+      parsedYear > 2100 ||
+      !Number.isInteger(parsedMonth) ||
+      parsedMonth < 1 ||
+      parsedMonth > 12
+    ) {
+      toast.error("Indicá un mes y año de primer resumen válidos.");
+      return;
+    }
 
-    const normalizedAmount = amountValue.replace(",", ".");
+    const normalizedAmount = amountValue.trim().replace(",", ".");
     try {
       await createMutation.mutateAsync({
         card_id: effectiveCardId,
-        concept: concept.trim(),
+        concept: trimmedConcept,
         purchase_date: purchaseDate,
         currency,
         input_mode: inputMode,
         total_amount: inputMode === "total" ? normalizedAmount : null,
         installment_amount: inputMode === "per_installment" ? normalizedAmount : null,
-        total_installments: Number(totalInstallments),
-        starting_installment: Number(startingInstallment),
-        first_statement_year: Number(firstYear),
-        first_statement_month: Number(firstMonth),
+        total_installments: parsedTotal,
+        starting_installment: parsedStart,
+        first_statement_year: parsedYear,
+        first_statement_month: parsedMonth,
         expense_origin: currency === "USD" ? expenseOrigin : null,
         usd_settlement: currency === "USD" ? usdSettlement : null,
       });

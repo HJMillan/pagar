@@ -17,6 +17,26 @@ QuoteKind = Literal["billete", "divisa"]
 BNA_URL = "https://www.bna.com.ar/Personas"
 DOLARAPI_OFFICIAL_URL = "https://dolarapi.com/v1/dolares/oficial"
 DEFAULT_TIMEOUT_SECONDS = 15.0
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+ALLOWED_REDIRECT_HOSTS = frozenset({"www.bna.com.ar", "bna.com.ar", "dolarapi.com"})
+
+
+def _validate_response_and_read_bytes(response: httpx.Response) -> bytes:
+    content = response.content
+    if len(content) > MAX_RESPONSE_BYTES:
+        raise ValueError("External rate response exceeded max size")
+    return content
+
+
+async def _reject_disallowed_redirect(response: httpx.Response) -> None:
+    if not response.is_redirect:
+        return
+    location = response.headers.get("location")
+    if not location:
+        return
+    target = response.url.join(location)
+    if target.scheme != "https" or (target.host or "").lower() not in ALLOWED_REDIRECT_HOSTS:
+        raise ValueError("Redirect to disallowed host")
 
 
 @dataclass(frozen=True)
@@ -210,14 +230,18 @@ class BnaScraperProvider(ProveedorCotizacion):
         if self._client is not None:
             response = await self._client.get(self._url, timeout=self._timeout)
             response.raise_for_status()
+            _validate_response_and_read_bytes(response)
             return parse_bna_html(response.text)
 
         async with httpx.AsyncClient(
             headers={"User-Agent": "pag.ar/1.0 (+https://pag.ar)"},
             follow_redirects=True,
+            max_redirects=3,
+            event_hooks={"response": [_reject_disallowed_redirect]},
         ) as client:
             response = await client.get(self._url, timeout=self._timeout)
             response.raise_for_status()
+            _validate_response_and_read_bytes(response)
             return parse_bna_html(response.text)
 
 
@@ -260,11 +284,17 @@ class DolarApiFallbackProvider(ProveedorCotizacion):
         if self._client is not None:
             response = await self._client.get(self._url, timeout=self._timeout)
             response.raise_for_status()
+            _validate_response_and_read_bytes(response)
             return self._parse_payload(response.json())
 
-        async with httpx.AsyncClient(follow_redirects=True) as client:
+        async with httpx.AsyncClient(
+            follow_redirects=True,
+            max_redirects=3,
+            event_hooks={"response": [_reject_disallowed_redirect]},
+        ) as client:
             response = await client.get(self._url, timeout=self._timeout)
             response.raise_for_status()
+            _validate_response_and_read_bytes(response)
             return self._parse_payload(response.json())
 
 
@@ -283,7 +313,7 @@ class FallbackExchangeRateProvider(ProveedorCotizacion):
                     return rates
                 errors.append(f"{provider.__class__.__name__}: respuesta vacía")
             except Exception as exc:  # noqa: BLE001
-                errors.append(f"{provider.__class__.__name__}: {exc}")
+                errors.append(f"{provider.__class__.__name__}: {type(exc).__name__}")
 
         raise AppError(
             code=ErrorCode.RATE_SYNC_FAILED,

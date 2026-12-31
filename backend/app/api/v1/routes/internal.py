@@ -3,9 +3,12 @@ import secrets
 from fastapi import APIRouter, Depends, Header, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import utc_now
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError, ErrorCode
+from app.core.observability import capture_exception
+from app.repositories.auth_repository import AuthRepository
 from app.schemas.exchange_rate import SyncRatesResponse
 from app.schemas.recurring import ProcessRecurringResponse
 from app.services.exchange_rate_service import ExchangeRateService
@@ -47,4 +50,9 @@ async def process_recurring_expenses(
     db: AsyncSession = Depends(get_db),  # noqa: B008
 ) -> ProcessRecurringResponse:
     service = RecurringService(db)
-    return await service.process_due_auto_recurring()
+    result = await service.process_due_auto_recurring()
+    try:
+        await AuthRepository(db).cleanup_expired_auth_records(now=utc_now())
+    except Exception as exc:  # noqa: BLE001
+        capture_exception(exc, tags={"job": "cleanup_auth_internal"})
+    return result

@@ -14,7 +14,7 @@ vi.mock("@sentry/react", async (importOriginal) => {
 });
 
 import { AppErrorBoundary } from "@/components/layout/AppErrorBoundary";
-import { initFrontendSentry } from "@/config/observability";
+import { initFrontendSentry, sanitizeBreadcrumb } from "@/config/observability";
 
 function Boom(): never {
   throw new Error("boom");
@@ -37,14 +37,36 @@ describe("frontend observability", () => {
       dsn: "https://example@sentry.io/1",
       environment: "production",
       tracesSampleRate: 0,
+      beforeBreadcrumb: sanitizeBreadcrumb,
       dataCollection: {
         userInfo: false,
         cookies: false,
         httpHeaders: false,
         httpBodies: [],
         urlQueryParams: false,
+        stackFrameVariables: false,
       },
     });
+  });
+
+  it("strips message and data from sensitive UI/console breadcrumbs", () => {
+    const click = sanitizeBreadcrumb({
+      category: "ui.click",
+      type: "ui",
+      level: "info",
+      timestamp: 123,
+      message: "button $ 150.000,00 user@pag.ar",
+      data: { value: "secret" },
+    });
+    expect(click).toEqual({
+      category: "ui.click",
+      type: "ui",
+      level: "info",
+      timestamp: 123,
+    });
+
+    const nav = { category: "navigation", message: "/dashboard" };
+    expect(sanitizeBreadcrumb(nav)).toEqual(nav);
   });
 
   it("renders Spanish fallback UI when a child throws", () => {

@@ -40,12 +40,30 @@ export const COLOR_TOKEN_DOT_CLASSES: Record<string, string> = {
   "card-neutral": "bg-card-neutral",
 };
 
+export const COLOR_TOKEN_CSS_VARS: Record<string, string> = {
+  "category-1": "var(--category-1)",
+  "category-2": "var(--category-2)",
+  "category-3": "var(--category-3)",
+  "category-4": "var(--category-4)",
+  "category-5": "var(--category-5)",
+  "category-6": "var(--category-6)",
+  "category-7": "var(--category-7)",
+  "category-8": "var(--category-8)",
+  "category-9": "var(--category-9)",
+  "category-10": "var(--category-10)",
+  "card-neutral": "var(--card-neutral)",
+};
+
 export function getColorBadgeClass(colorToken: string): string {
   return COLOR_TOKEN_BADGE_CLASSES[colorToken] ?? COLOR_TOKEN_BADGE_CLASSES["category-10"]!;
 }
 
 export function getColorDotClass(colorToken: string): string {
   return COLOR_TOKEN_DOT_CLASSES[colorToken] ?? COLOR_TOKEN_DOT_CLASSES["category-10"]!;
+}
+
+export function getColorCssVar(colorToken: string): string {
+  return COLOR_TOKEN_CSS_VARS[colorToken] ?? COLOR_TOKEN_CSS_VARS["category-10"]!;
 }
 
 export const PAYMENT_METHOD_LABELS: Record<string, string> = {

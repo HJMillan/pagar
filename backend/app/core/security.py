@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from fastapi import Response
 
 from app.core.clock import utc_now
@@ -21,6 +21,7 @@ CSRF_HEADER_NAME = "X-CSRF-Token"
 JWT_ALGORITHM = "HS256"
 
 _password_hasher = PasswordHasher()
+DUMMY_PASSWORD_HASH: str = _password_hasher.hash("pagar-dummy-timing-shield-never-matches")
 
 
 def hash_password(password: str) -> str:
@@ -30,7 +31,7 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, password_hash: str) -> bool:
     try:
         return _password_hasher.verify(password_hash, password)
-    except VerifyMismatchError:
+    except (VerifyMismatchError, InvalidHashError, VerificationError):
         return False
 
 
@@ -38,13 +39,16 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def _sign_csrf_nonce(nonce: str, secret: str) -> str:
-    return hmac.new(secret.encode("utf-8"), nonce.encode("utf-8"), hashlib.sha256).hexdigest()
+def _sign_csrf_nonce(
+    nonce: str, secret: str, user_id: UUID | str | None = None
+) -> str:
+    payload = f"{user_id}:{nonce}" if user_id is not None else nonce
+    return hmac.new(secret.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
-def generate_csrf_token(secret: str) -> str:
+def generate_csrf_token(secret: str, user_id: UUID | str | None = None) -> str:
     nonce = secrets.token_urlsafe(24)
-    signature = _sign_csrf_nonce(nonce, secret)
+    signature = _sign_csrf_nonce(nonce, secret, user_id=user_id)
     return f"{nonce}.{signature}"
 
 
@@ -52,6 +56,7 @@ def verify_csrf_token(
     cookie_token: str | None,
     header_token: str | None,
     secret: str,
+    user_id: UUID | str | None = None,
 ) -> bool:
     if not cookie_token or not header_token:
         return False
@@ -60,7 +65,7 @@ def verify_csrf_token(
     nonce, sep, signature = cookie_token.partition(".")
     if not nonce or sep != "." or not signature:
         return False
-    expected_signature = _sign_csrf_nonce(nonce, secret)
+    expected_signature = _sign_csrf_nonce(nonce, secret, user_id=user_id)
     return secrets.compare_digest(signature, expected_signature)
 
 
@@ -112,8 +117,39 @@ def decode_token(token: str, settings: Settings) -> dict[str, Any]:
         token,
         settings.jwt_secret,
         algorithms=[JWT_ALGORITHM],
-        options={"verify_iat": False},
+        options={"verify_iat": False, "require": ["exp", "sub", "type", "jti"]},
     )
+
+
+def extract_subject_from_token(
+    token: str | None,
+    settings: Settings,
+    *,
+    allow_expired: bool = False,
+) -> str | None:
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret,
+            algorithms=[JWT_ALGORITHM],
+            options={
+                "verify_iat": False,
+                "verify_exp": not allow_expired,
+                "require": ["exp", "sub", "type", "jti"],
+            },
+        )
+    except jwt.PyJWTError:
+        return None
+    raw_sub = payload.get("sub")
+    if not isinstance(raw_sub, str):
+        return None
+    try:
+        UUID(raw_sub)
+    except ValueError:
+        return None
+    return raw_sub
 
 
 def set_auth_cookies(
@@ -124,7 +160,7 @@ def set_auth_cookies(
     csrf_token: str,
     settings: Settings,
 ) -> None:
-    is_secure = settings.env == "production"
+    is_secure = settings.is_cookie_secure
     refresh_max_age = settings.refresh_token_expire_days * 24 * 60 * 60
     access_max_age = settings.access_token_expire_minutes * 60
 
@@ -158,7 +194,7 @@ def set_auth_cookies(
 
 
 def clear_auth_cookies(response: Response, settings: Settings) -> None:
-    is_secure = settings.env == "production"
+    is_secure = settings.is_cookie_secure
     response.delete_cookie(key=ACCESS_COOKIE_NAME, path="/", secure=is_secure, samesite="lax")
     response.delete_cookie(
         key=REFRESH_COOKIE_NAME, path="/api/v1/auth", secure=is_secure, samesite="lax"

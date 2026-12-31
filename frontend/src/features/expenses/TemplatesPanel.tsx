@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/components/ui/toast";
 import { PAYMENT_METHOD_LABELS } from "@/config/tokens";
 import {
   type Category,
@@ -21,15 +22,21 @@ import {
   useCreateTemplateMutation,
   useDeleteTemplateMutation,
 } from "@/features/expenses/useExpenses";
-import { formatArs } from "@/utils/format";
+import { formatArs, isValidPositiveDecimal } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const templateSchema = z.object({
-  name: z.string().min(1, "Ingresá un nombre.").max(80),
-  concept: z.string().min(1, "Ingresá el concepto.").max(160),
-  amount: z.string().optional(),
+  name: z.string().trim().min(1, "Ingresá un nombre.").max(80),
+  concept: z.string().trim().min(1, "Ingresá el concepto.").max(160),
+  amount: z
+    .string()
+    .optional()
+    .refine(
+      (val) => !val?.trim() || isValidPositiveDecimal(val, 2),
+      "Ingresá un monto positivo con hasta 2 decimales.",
+    ),
   payment_method: z.enum(["cash", "debit", "transfer_wallet"]),
   category_id: z.string(),
 });
@@ -125,7 +132,11 @@ export function TemplatesPanel({
                     size="icon"
                     variant="ghost"
                     aria-label={`Eliminar plantilla ${tpl.name}`}
-                    onClick={() => deleteMutation.mutate(tpl.id)}
+                    onClick={() =>
+                      deleteMutation.mutate(tpl.id, {
+                        onError: (err) => toast.error(err.message),
+                      })
+                    }
                   >
                     <Trash2 />
                   </Button>
@@ -161,6 +172,9 @@ export function TemplatesPanel({
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="tpl-amount">Monto sugerido</Label>
               <Input id="tpl-amount" placeholder="3500.00" {...register("amount")} />
+              {errors.amount ? (
+                <p className="text-xs text-destructive">{errors.amount.message}</p>
+              ) : null}
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="tpl-method">Medio de pago</Label>

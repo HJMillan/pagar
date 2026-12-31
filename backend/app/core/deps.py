@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from datetime import timedelta
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import jwt
@@ -14,7 +15,9 @@ from app.core.security import (
     ACCESS_COOKIE_NAME,
     CSRF_COOKIE_NAME,
     CSRF_HEADER_NAME,
+    REFRESH_COOKIE_NAME,
     decode_token,
+    extract_subject_from_token,
     verify_csrf_token,
 )
 from app.models.user import User
@@ -53,11 +56,52 @@ def _extract_access_token(request: Request) -> tuple[str | None, bool]:
 
 def _validate_origin(request: Request) -> None:
     settings = get_settings()
+    allowed_origin = settings.frontend_origin.rstrip("/")
     origin = request.headers.get("Origin")
-    if origin and origin.rstrip("/") != settings.frontend_origin.rstrip("/"):
+    if origin:
+        if origin.rstrip("/") != allowed_origin:
+            raise AppError(
+                code=ErrorCode.AUTH_CSRF_INVALID,
+                message="Origen de solicitud no permitido.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        return
+
+    referer = request.headers.get("Referer")
+    if referer:
+        parsed = urlsplit(referer)
+        referer_origin = f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+        if not parsed.scheme or not parsed.netloc or referer_origin != allowed_origin:
+            raise AppError(
+                code=ErrorCode.AUTH_CSRF_INVALID,
+                message="Origen de solicitud no permitido.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+
+
+async def verify_cookie_csrf(request: Request) -> None:
+    """Always validate Origin/Referer and user-bound HMAC CSRF token for cookie mutations."""
+    _validate_origin(request)
+    settings = get_settings()
+    access_cookie = request.cookies.get(ACCESS_COOKIE_NAME)
+    refresh_cookie = request.cookies.get(REFRESH_COOKIE_NAME)
+    session_sub = (
+        extract_subject_from_token(access_cookie, settings, allow_expired=False)
+        or extract_subject_from_token(refresh_cookie, settings, allow_expired=False)
+        or extract_subject_from_token(access_cookie, settings, allow_expired=True)
+    )
+    if session_sub is None:
         raise AppError(
             code=ErrorCode.AUTH_CSRF_INVALID,
-            message="Origen de solicitud no permitido.",
+            message="Token CSRF ausente o inválido.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
+    header_token = request.headers.get(CSRF_HEADER_NAME)
+    if not verify_csrf_token(cookie_token, header_token, settings.csrf_secret, user_id=session_sub):
+        raise AppError(
+            code=ErrorCode.AUTH_CSRF_INVALID,
+            message="Token CSRF ausente o inválido.",
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
@@ -68,16 +112,7 @@ async def verify_csrf(request: Request) -> None:
     if auth_header and auth_header.startswith("Bearer "):
         return
 
-    _validate_origin(request)
-    settings = get_settings()
-    cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
-    header_token = request.headers.get(CSRF_HEADER_NAME)
-    if not verify_csrf_token(cookie_token, header_token, settings.csrf_secret):
-        raise AppError(
-            code=ErrorCode.AUTH_CSRF_INVALID,
-            message="Token CSRF ausente o inválido.",
-            status_code=status.HTTP_403_FORBIDDEN,
-        )
+    await verify_cookie_csrf(request)
 
 
 async def get_current_user(

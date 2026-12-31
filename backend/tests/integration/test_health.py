@@ -1,5 +1,7 @@
 from httpx import AsyncClient
 
+from app.core.observability import APP_VERSION
+
 
 async def test_health_endpoint(client: AsyncClient) -> None:
     response = await client.get("/api/v1/health")
@@ -9,7 +11,7 @@ async def test_health_endpoint(client: AsyncClient) -> None:
     body = response.json()
     assert body["status"] == "ok"
     assert body["service"] == "pag.ar-api"
-    assert body["version"] == "0.1.0"
+    assert body["version"] == APP_VERSION
 
 
 async def test_database_health_endpoint_real_postgres(client: AsyncClient) -> None:

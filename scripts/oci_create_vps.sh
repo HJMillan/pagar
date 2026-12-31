@@ -2,7 +2,15 @@
 set -euo pipefail
 
 SETUP_SCRIPT_URL="${SETUP_SCRIPT_URL:-https://raw.githubusercontent.com/HJMillan/pagar/main/scripts/setup_oracle_vps.sh}"
+SETUP_SCRIPT_SHA256="${SETUP_SCRIPT_SHA256:-}"
 SSH_KEY_PATH="${SSH_KEY_PATH:-$HOME/.ssh/pagar_oracle}"
+
+validate_setup_url() {
+  if [[ ! "$SETUP_SCRIPT_URL" =~ ^https://[A-Za-z0-9._:/-]+$ ]]; then
+    echo "Error: SETUP_SCRIPT_URL inválida (solo se permite HTTPS sin caracteres especiales)." >&2
+    exit 1
+  fi
+}
 
 log() {
   printf '\n\033[1;32m==>\033[0m %s\n' "$1"
@@ -58,8 +66,12 @@ ensure_ssh_key() {
   mkdir -p "$(dirname "$SSH_KEY_PATH")"
   chmod 700 "$(dirname "$SSH_KEY_PATH")"
   if [ ! -f "$SSH_KEY_PATH" ] || [ ! -f "${SSH_KEY_PATH}.pub" ]; then
-    log "Generando par de llaves SSH en ${SSH_KEY_PATH}..."
-    ssh-keygen -t rsa -b 4096 -N "" -f "$SSH_KEY_PATH" -C "pagar-oracle-vps" >/dev/null
+    log "Generando par de llaves SSH ed25519 en ${SSH_KEY_PATH}..."
+    if [ -n "${SSH_KEY_PASSPHRASE:-}" ]; then
+      ssh-keygen -t ed25519 -N "$SSH_KEY_PASSPHRASE" -f "$SSH_KEY_PATH" -C "pagar-oracle-vps" >/dev/null
+    else
+      ssh-keygen -t ed25519 -f "$SSH_KEY_PATH" -C "pagar-oracle-vps"
+    fi
     chmod 600 "$SSH_KEY_PATH"
     chmod 644 "${SSH_KEY_PATH}.pub"
   else
@@ -79,7 +91,8 @@ select_or_create_public_subnet() {
   if [ "$vcn_count" -gt 0 ]; then
     local vcn_ids
     vcn_ids="$(echo "$vcns_json" | jq -r '.data[].id')"
-    for vcn_id in $vcn_ids; do
+    while IFS= read -r vcn_id; do
+      [ -z "$vcn_id" ] && continue
       local vcn_name subnets_json pub_id pub_name
       vcn_name="$(echo "$vcns_json" | jq -r --arg id "$vcn_id" '.data[] | select(.id == $id) | ."display-name"')"
       subnets_json="$(oci network subnet list --compartment-id "$COMPARTMENT_ID" --vcn-id "$vcn_id" --lifecycle-state AVAILABLE --output json)"
@@ -88,7 +101,7 @@ select_or_create_public_subnet() {
         pub_name="$(echo "$subnets_json" | jq -r --arg id "$pub_id" '.data[] | select(.id == $id) | ."display-name"')"
         candidates+="${vcn_id}|${vcn_name}|${pub_id}|${pub_name}"$'\n'
       fi
-    done
+    done <<< "$vcn_ids"
   fi
 
   if [ -n "$candidates" ]; then
@@ -453,8 +466,18 @@ wait_for_public_ip_and_ssh() {
   fi
 
   if ask_yes_no "¿Querés instalar pag.ar automáticamente adentro de la VM ahora mismo?" "S"; then
+    validate_setup_url
     ssh -t -i "$SSH_KEY_PATH" -o StrictHostKeyChecking=accept-new "ubuntu@${PUBLIC_IP}" \
-      "curl -fsSL ${SETUP_SCRIPT_URL} -o setup_oracle_vps.sh && bash setup_oracle_vps.sh"
+      bash -s -- "$SETUP_SCRIPT_URL" "$SETUP_SCRIPT_SHA256" <<'REMOTE_EOF'
+set -euo pipefail
+script_url="$1"
+script_sha256="${2:-}"
+curl -fsSL "$script_url" -o setup_oracle_vps.sh
+if [ -n "$script_sha256" ]; then
+  printf '%s  setup_oracle_vps.sh\n' "$script_sha256" | sha256sum -c -
+fi
+exec bash setup_oracle_vps.sh
+REMOTE_EOF
   else
     echo ""
     echo "Cuando quieras instalar pag.ar, ejecutá:"

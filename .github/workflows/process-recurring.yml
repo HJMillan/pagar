@@ -1,5 +1,7 @@
 name: Process Auto Recurring Expenses
 
+permissions: {}
+
 on:
   schedule:
     # Daily at 12:00 UTC (09:00 ART)
@@ -9,6 +11,7 @@ on:
 jobs:
   process-recurring:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     if: ${{ vars.APP_DOMAIN != '' }}
     steps:
       - name: Trigger internal process-recurring endpoint
@@ -21,5 +24,6 @@ jobs:
             exit 1
           fi
           curl --fail-with-body --show-error --silent \
+            --connect-timeout 10 --max-time 60 \
             -X POST "https://${APP_DOMAIN}/api/v1/internal/process-recurring" \
             -H "X-Cron-Secret: ${CRON_SECRET}"

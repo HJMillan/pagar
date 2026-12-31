@@ -27,11 +27,11 @@ import { apiClient, extractApiErrorMessage } from "@/services/api/client";
 import { applyThemeWithWipe } from "@/utils/theme";
 
 const settingsSchema = z.object({
-  name: z.string().min(1, "Ingresá tu nombre.").max(120),
+  name: z.string().trim().min(1, "Ingresá tu nombre.").max(120),
   default_currency: z.enum(["ARS", "USD"]),
   default_quote_kind: z.enum(["billete", "divisa"]),
   default_rate_side: z.enum(["buy", "sell"]),
-  province_code: z.string().min(4),
+  province_code: z.string().min(4).max(10),
   theme: z.enum(["light", "dark", "system"]),
   default_dashboard_view: z.enum(["accrual", "cash"]),
 });

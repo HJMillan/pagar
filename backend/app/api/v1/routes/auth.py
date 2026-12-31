@@ -8,7 +8,7 @@ from app.core.deps import (
     enforce_rate_limit,
     extract_client_ip,
     get_current_user,
-    verify_csrf,
+    verify_cookie_csrf,
 )
 from app.core.security import (
     REFRESH_COOKIE_NAME,
@@ -28,6 +28,12 @@ from app.services.auth_service import AuthService
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
+_login_ip_rate_limit = enforce_rate_limit(
+    scope="auth_login_ip",
+    max_requests_getter=lambda s: s.rate_limit_login_ip_max,
+    window_seconds_getter=lambda s: s.rate_limit_login_ip_window_seconds,
+    by_user=False,
+)
 _register_rate_limit = enforce_rate_limit(
     scope="auth_register",
     max_requests_getter=lambda s: s.rate_limit_register_max,
@@ -81,7 +87,12 @@ async def register(
     return UserResponse.model_validate(user)
 
 
-@router.post("/login", response_model=UserResponse, operation_id="loginUser")
+@router.post(
+    "/login",
+    response_model=UserResponse,
+    dependencies=[Depends(_login_ip_rate_limit)],
+    operation_id="loginUser",
+)
 async def login(
     payload: LoginRequest,
     request: Request,
@@ -110,7 +121,7 @@ async def login(
 @router.post(
     "/refresh",
     response_model=UserResponse,
-    dependencies=[Depends(verify_csrf)],
+    dependencies=[Depends(verify_cookie_csrf)],
     operation_id="refreshSession",
 )
 async def refresh(
@@ -137,13 +148,12 @@ async def refresh(
 @router.post(
     "/logout",
     response_model=MessageResponse,
-    dependencies=[Depends(verify_csrf)],
+    dependencies=[Depends(verify_cookie_csrf)],
     operation_id="logoutUser",
 )
 async def logout(
     request: Request,
     response: Response,
-    _current_user: User = Depends(get_current_user),  # noqa: B008
     db: AsyncSession = Depends(get_db),  # noqa: B008
 ) -> MessageResponse:
     settings = get_settings()

@@ -22,6 +22,8 @@ import {
 } from "@/features/dashboard/useAnalytics";
 import { formatArs } from "@/utils/format";
 
+const MAX_CSV_FILE_BYTES = 2 * 1024 * 1024;
+
 interface CsvImportPanelProps {
   onClose: () => void;
 }
@@ -40,6 +42,12 @@ export function CsvImportPanel({ onClose }: CsvImportPanelProps) {
 
     setRowErrors([]);
     setGeneralError(null);
+    if (selectedFile.size > MAX_CSV_FILE_BYTES) {
+      const msg = "El archivo supera el tamaño máximo permitido (2 MB).";
+      setGeneralError(msg);
+      toast.error(msg);
+      return;
+    }
     try {
       const result = await importMutation.mutateAsync(selectedFile);
       toast.success(
@@ -94,8 +102,14 @@ export function CsvImportPanel({ onClose }: CsvImportPanelProps) {
               type="file"
               accept=".csv,text/csv"
               onChange={(e) => {
-                setSelectedFile(e.target.files?.[0] ?? null);
+                const file = e.target.files?.[0] ?? null;
                 setRowErrors([]);
+                if (file && file.size > MAX_CSV_FILE_BYTES) {
+                  setSelectedFile(null);
+                  setGeneralError("El archivo supera el tamaño máximo permitido (2 MB).");
+                  return;
+                }
+                setSelectedFile(file);
                 setGeneralError(null);
               }}
             />
