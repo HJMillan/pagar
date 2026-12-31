@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Bookmark,
@@ -62,6 +62,7 @@ const SELECT_CLASS_NAME =
 export function ExpensesPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [tagId, setTagId] = useState("");
   const [currencyFilter, setCurrencyFilter] = useState<"ARS" | "USD" | "">("");
@@ -75,6 +76,20 @@ export function ExpensesPage() {
   const [showCsvImport, setShowCsvImport] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<ExpenseTemplate | null>(null);
+  const formContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    if (showForm && formContainerRef.current) {
+      formContainerRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [showForm, editingExpense]);
 
   const [year, month] = monthFilter
     ? monthFilter.split("-").map((v) => Number(v))
@@ -87,7 +102,7 @@ export function ExpensesPage() {
   const expensesQuery = useExpenses({
     page,
     pageSize: 10,
-    search: search.trim() || undefined,
+    search: debouncedSearch || undefined,
     categoryId: categoryId || undefined,
     tagId: tagId || undefined,
     currency: currencyFilter,
@@ -97,6 +112,30 @@ export function ExpensesPage() {
     year,
     month,
   });
+
+  const hasActiveFilters = Boolean(
+    search ||
+      categoryId ||
+      tagId ||
+      currencyFilter ||
+      entryTypeFilter ||
+      paymentMethod ||
+      cardId ||
+      monthFilter,
+  );
+
+  const clearFilters = () => {
+    setSearch("");
+    setDebouncedSearch("");
+    setCategoryId("");
+    setTagId("");
+    setCurrencyFilter("");
+    setEntryTypeFilter("");
+    setPaymentMethod("");
+    setCardId("");
+    setMonthFilter("");
+    setPage(1);
+  };
 
   const deleteMutation = useDeleteExpenseMutation();
   const repeatMutation = useRepeatExpenseMutation();
@@ -165,6 +204,12 @@ export function ExpensesPage() {
   const items = expensesQuery.data?.items ?? [];
   const total = expensesQuery.data?.total ?? 0;
   const totalPages = expensesQuery.data?.total_pages ?? 0;
+
+  useEffect(() => {
+    if (totalPages > 0 && page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [page, totalPages]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -241,17 +286,19 @@ export function ExpensesPage() {
       ) : null}
 
       {showForm ? (
-        <ExpenseFormPanel
-          categories={categoriesQuery.data ?? []}
-          tags={tagsQuery.data ?? []}
-          editingExpense={editingExpense}
-          selectedTemplate={selectedTemplate}
-          onClose={() => {
-            setShowForm(false);
-            setEditingExpense(null);
-            setSelectedTemplate(null);
-          }}
-        />
+        <div ref={formContainerRef}>
+          <ExpenseFormPanel
+            categories={categoriesQuery.data ?? []}
+            tags={tagsQuery.data ?? []}
+            editingExpense={editingExpense}
+            selectedTemplate={selectedTemplate}
+            onClose={() => {
+              setShowForm(false);
+              setEditingExpense(null);
+              setSelectedTemplate(null);
+            }}
+          />
+        </div>
       ) : null}
 
       <Card>
@@ -384,6 +431,12 @@ export function ExpensesPage() {
               <option value="expense">Solo gastos</option>
               <option value="refund">Solo reintegros</option>
             </select>
+
+            {hasActiveFilters ? (
+              <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+                Limpiar filtros
+              </Button>
+            ) : null}
           </div>
 
           {expensesQuery.isPending ? (
@@ -439,7 +492,7 @@ export function ExpensesPage() {
                       ]}
                     >
                       <div className="grid items-center gap-3 rounded-lg border border-border/70 bg-card px-3 py-3 text-sm lg:grid-cols-[100px_1fr_140px_150px_130px_110px_120px]">
-                        <span className="whitespace-nowrap text-xs text-muted-foreground lg:text-sm">
+                        <span className="font-mono whitespace-nowrap text-xs text-muted-foreground tabular-nums lg:text-sm">
                           {formatDateAr(expense.expense_date)}
                         </span>
 
@@ -492,7 +545,7 @@ export function ExpensesPage() {
 
                         <div
                           className={cn(
-                            "font-medium whitespace-nowrap lg:text-right",
+                            "font-mono font-medium whitespace-nowrap tabular-nums lg:text-right",
                             expense.entry_type === "refund" && "text-success",
                           )}
                         >

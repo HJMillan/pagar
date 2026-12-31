@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, ArrowLeft, ArrowRight } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { z } from "zod";
@@ -29,6 +29,7 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const prefersReduced = useReducedMotion();
   const { data: user } = useCurrentUser();
   const authConfig = useAuthConfig();
   const loginMutation = useLoginMutation();
@@ -63,9 +64,9 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-6 py-12 text-foreground">
       <motion.div
-        initial={{ opacity: 0, y: 8 }}
+        initial={prefersReduced ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.18 }}
+        transition={prefersReduced ? { duration: 0 } : { duration: 0.18 }}
         className="flex w-full max-w-md flex-col gap-6"
       >
         <div className="flex items-center justify-between">

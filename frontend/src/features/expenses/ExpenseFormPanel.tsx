@@ -26,6 +26,7 @@ import {
   RATE_SOURCE_LABELS,
   USD_SETTLEMENT_LABELS,
 } from "@/config/tokens";
+import { useUserSettings } from "@/features/auth/useAuth";
 import { useCards } from "@/features/cards/useCards";
 import {
   type Category,
@@ -43,6 +44,7 @@ import {
   formatDateAr,
   formatRateAr,
   formatUsd,
+  getTodayArIso,
   isValidPositiveDecimal,
   isValidUuid,
 } from "@/utils/format";
@@ -100,12 +102,6 @@ const expenseFormSchema = z
 
 type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
 
-function getTodayIso(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
-}
-
 interface ExpenseFormPanelProps {
   categories: Category[];
   tags: Tag[];
@@ -125,6 +121,8 @@ export function ExpenseFormPanel({
   const updateMutation = useUpdateExpenseMutation();
   const previewMutation = usePreviewExpenseMutation();
   const cardsQuery = useCards();
+  const settingsQuery = useUserSettings();
+  const defaultCurrency = settingsQuery.data?.default_currency ?? "ARS";
   const [enabledRuleIds, setEnabledRuleIds] = useState<string[] | null>(null);
 
   const {
@@ -139,7 +137,7 @@ export function ExpenseFormPanel({
     defaultValues: {
       concept: "",
       amount: "",
-      currency: "ARS",
+      currency: defaultCurrency,
       entry_type: "expense",
       parent_expense_id: "",
       payment_method: "debit",
@@ -148,7 +146,7 @@ export function ExpenseFormPanel({
       usd_settlement: "own_usd",
       manual_exchange_rate: "",
       category_id: "",
-      expense_date: getTodayIso(),
+      expense_date: getTodayArIso(),
       tag_ids: [],
       notes: "",
     },
@@ -195,7 +193,7 @@ export function ExpenseFormPanel({
         usd_settlement: selectedTemplate.usd_settlement ?? "own_usd",
         manual_exchange_rate: "",
         category_id: selectedTemplate.category_id ?? "",
-        expense_date: getTodayIso(),
+        expense_date: getTodayArIso(),
         tag_ids: selectedTemplate.tag_ids ?? [],
         notes: selectedTemplate.notes ?? "",
       });
@@ -205,7 +203,7 @@ export function ExpenseFormPanel({
     reset({
       concept: "",
       amount: "",
-      currency: "ARS",
+      currency: defaultCurrency,
       entry_type: "expense",
       parent_expense_id: "",
       payment_method: "debit",
@@ -214,13 +212,13 @@ export function ExpenseFormPanel({
       usd_settlement: "own_usd",
       manual_exchange_rate: "",
       category_id: "",
-      expense_date: getTodayIso(),
+      expense_date: getTodayArIso(),
       tag_ids: [],
       notes: "",
     });
     setEnabledRuleIds(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingExpense, selectedTemplate, reset]);
+  }, [editingExpense, selectedTemplate, defaultCurrency, reset]);
 
   const selectedTagIds = watch("tag_ids");
   const currentAmount = watch("amount");
@@ -427,7 +425,11 @@ export function ExpenseFormPanel({
                 inputMode="decimal"
                 placeholder={currentCurrency === "USD" ? "100.00" : "12500.50"}
                 aria-invalid={Boolean(errors.amount)}
-                {...register("amount")}
+                {...register("amount", {
+                  onChange: () => {
+                    previewMutation.reset();
+                  },
+                })}
               />
               {errors.amount ? (
                 <p className="text-xs text-destructive">{errors.amount.message}</p>
@@ -485,7 +487,11 @@ export function ExpenseFormPanel({
                     inputMode="decimal"
                     placeholder="Dejar vacío para usar pizarra BNA"
                     aria-invalid={Boolean(errors.manual_exchange_rate)}
-                    {...register("manual_exchange_rate")}
+                    {...register("manual_exchange_rate", {
+                      onChange: () => {
+                        previewMutation.reset();
+                      },
+                    })}
                   />
                   {errors.manual_exchange_rate ? (
                     <p className="text-xs text-destructive">
@@ -502,7 +508,11 @@ export function ExpenseFormPanel({
                 id="expense-date"
                 type="date"
                 aria-invalid={Boolean(errors.expense_date)}
-                {...register("expense_date")}
+                {...register("expense_date", {
+                  onChange: () => {
+                    previewMutation.reset();
+                  },
+                })}
               />
               {errors.expense_date ? (
                 <p className="text-xs text-destructive">{errors.expense_date.message}</p>
@@ -514,7 +524,11 @@ export function ExpenseFormPanel({
               <select
                 id="expense-payment-method"
                 className={SELECT_CLASS_NAME}
-                {...register("payment_method")}
+                {...register("payment_method", {
+                  onChange: () => {
+                    previewMutation.reset();
+                  },
+                })}
               >
                 <option value="debit">{PAYMENT_METHOD_LABELS.debit}</option>
                 <option value="cash">{PAYMENT_METHOD_LABELS.cash}</option>
@@ -621,7 +635,7 @@ export function ExpenseFormPanel({
                     </Badge>
                   ) : null}
                   <Badge variant="success">
-                    <NumberOdometer value={`Total ${formatArs(previewMutation.data.total_ars)}`} />
+                    Total <NumberOdometer value={formatArs(previewMutation.data.total_ars)} />
                   </Badge>
                 </div>
               </div>
@@ -651,7 +665,9 @@ export function ExpenseFormPanel({
                           {charge.name} ({charge.percentage}%)
                         </span>
                       </span>
-                      <span className="font-medium">{formatArs(charge.amount_ars)}</span>
+                      <span className="font-mono font-medium tabular-nums">
+                        {formatArs(charge.amount_ars)}
+                      </span>
                     </label>
                   ))}
                 </div>

@@ -5,9 +5,10 @@ import { cn } from "@/lib/utils";
 interface CheckmarkDrawProps {
   className?: string;
   size?: number;
+  delay?: number;
 }
 
-export function CheckmarkDraw({ className, size = 18 }: CheckmarkDrawProps) {
+export function CheckmarkDraw({ className, size = 18, delay = 0 }: CheckmarkDrawProps) {
   const prefersReduced = useReducedMotion();
 
   return (
@@ -32,7 +33,7 @@ export function CheckmarkDraw({ className, size = 18 }: CheckmarkDrawProps) {
         transition={
           prefersReduced
             ? { duration: 0 }
-            : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }
+            : { delay, duration: 0.34, ease: [0.22, 1, 0.36, 1] }
         }
       />
       <motion.path
@@ -42,7 +43,7 @@ export function CheckmarkDraw({ className, size = 18 }: CheckmarkDrawProps) {
         transition={
           prefersReduced
             ? { duration: 0 }
-            : { delay: 0.22, duration: 0.24, ease: [0.22, 1, 0.36, 1] }
+            : { delay: delay + 0.22, duration: 0.24, ease: [0.22, 1, 0.36, 1] }
         }
       />
     </motion.svg>

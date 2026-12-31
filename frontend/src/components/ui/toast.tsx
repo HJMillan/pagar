@@ -40,7 +40,17 @@ function dismissToast(id: string) {
 function pushToast(variant: ToastVariant, message: string, durationMs = DEFAULT_DURATION_MS): string {
   counter += 1;
   const id = `toast-${counter}`;
-  toasts = [...toasts.slice(-4), { id, variant, message }];
+  const kept = toasts.slice(-4);
+  if (toasts.length >= 5) {
+    const keptIds = new Set(kept.map((item) => item.id));
+    for (const [existingId, existingTimer] of timers.entries()) {
+      if (!keptIds.has(existingId)) {
+        clearTimeout(existingTimer);
+        timers.delete(existingId);
+      }
+    }
+  }
+  toasts = [...kept, { id, variant, message }];
   emit();
 
   if (durationMs > 0) {
@@ -86,7 +96,7 @@ export function Toaster() {
     <div
       aria-live="polite"
       aria-label="Notificaciones"
-      className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2"
+      className="pointer-events-none fixed right-4 bottom-20 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 pb-[env(safe-area-inset-bottom)] lg:bottom-4 lg:pb-0"
     >
       <AnimatePresence initial={false}>
         {items.map((item) => (

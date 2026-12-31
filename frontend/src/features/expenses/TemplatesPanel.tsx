@@ -22,7 +22,7 @@ import {
   useCreateTemplateMutation,
   useDeleteTemplateMutation,
 } from "@/features/expenses/useExpenses";
-import { formatArs, isValidPositiveDecimal } from "@/utils/format";
+import { formatArs, formatUsd, isValidPositiveDecimal } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -87,6 +87,7 @@ export function TemplatesPanel({
         category_id: values.category_id || null,
         tag_ids: [],
       });
+      toast.success(`Plantilla «${values.name}» guardada.`);
       reset();
     } catch {
       // Displayed via createMutation.error
@@ -120,8 +121,10 @@ export function TemplatesPanel({
                   <span className="text-sm font-medium">{tpl.name}</span>
                   <span className="text-xs text-muted-foreground">
                     {tpl.concept}
-                    {tpl.amount ? ` · ${formatArs(tpl.amount)}` : ""} ·{" "}
-                    {PAYMENT_METHOD_LABELS[tpl.payment_method]}
+                    {tpl.amount
+                      ? ` · ${tpl.currency === "USD" ? formatUsd(tpl.amount) : formatArs(tpl.amount)}`
+                      : ""}{" "}
+                    · {PAYMENT_METHOD_LABELS[tpl.payment_method]}
                   </span>
                 </div>
                 <div className="flex items-center gap-1">
@@ -134,6 +137,7 @@ export function TemplatesPanel({
                     aria-label={`Eliminar plantilla ${tpl.name}`}
                     onClick={() =>
                       deleteMutation.mutate(tpl.id, {
+                        onSuccess: () => toast.success(`Plantilla «${tpl.name}» eliminada.`),
                         onError: (err) => toast.error(err.message),
                       })
                     }

@@ -5,7 +5,6 @@ import { AnimatePresence } from "motion/react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { CheckmarkDraw } from "@/components/motion/CheckmarkDraw";
 import { DeleteCollapseItem } from "@/components/motion/DeleteCollapseItem";
 import { NumberOdometer } from "@/components/motion/NumberOdometer";
 import { SwipeActionRow } from "@/components/motion/SwipeActionRow";
@@ -21,9 +20,10 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PageSectionSkeleton } from "@/components/ui/skeleton";
+import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { INCOME_SOURCE_LABELS, RATE_SOURCE_LABELS } from "@/config/tokens";
+import { useUserSettings } from "@/features/auth/useAuth";
 import {
   useCreateIncomeMutation,
   useDeleteIncomeMutation,
@@ -43,6 +43,8 @@ import {
   formatDateAr,
   formatRateAr,
   formatUsd,
+  getCurrentMonthAr,
+  getTodayArIso,
   isValidPositiveDecimal,
 } from "@/utils/format";
 
@@ -73,35 +75,34 @@ const incomeSchema = z.object({
 
 type IncomeFormValues = z.infer<typeof incomeSchema>;
 
-function getCurrentMonthValue(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function getTodayIso(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-    now.getDate(),
-  ).padStart(2, "0")}`;
-}
-
 function normalizeNumericInput(raw: string): string {
   return raw.trim().replace(",", ".");
 }
 
 export function IncomesPage() {
-  const [monthValue, setMonthValue] = useState(getCurrentMonthValue);
+  const [monthValue, setMonthValue] = useState(getCurrentMonthAr);
   const [viewMode, setViewMode] = useState<ViewMode>("accrual");
+  const [hasPickedView, setHasPickedView] = useState(false);
   const [currencyFilter, setCurrencyFilter] = useState<"" | "ARS" | "USD">("");
   const [searchTerm, setSearchTerm] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<IncomeResponse | null>(null);
   const [preview, setPreview] = useState<IncomePreviewResponse | null>(null);
-  const [showSavedCheck, setShowSavedCheck] = useState(false);
+  const settingsQuery = useUserSettings();
+
+  useEffect(() => {
+    if (!hasPickedView && settingsQuery.data?.default_dashboard_view) {
+      setViewMode(settingsQuery.data.default_dashboard_view);
+    }
+  }, [hasPickedView, settingsQuery.data?.default_dashboard_view]);
+
+  const defaultCurrency = settingsQuery.data?.default_currency ?? "ARS";
+  const defaultQuoteKind = settingsQuery.data?.default_quote_kind ?? "billete";
+  const defaultRateSide = settingsQuery.data?.default_rate_side ?? "buy";
 
   const [yearStr, monthStr] = monthValue.split("-");
-  const year = Number(yearStr) || new Date().getFullYear();
-  const month = Number(monthStr) || new Date().getMonth() + 1;
+  const year = Number(yearStr) || Number(getCurrentMonthAr().slice(0, 4));
+  const month = Number(monthStr) || Number(getCurrentMonthAr().slice(5, 7));
 
   const balanceQuery = useMonthlyBalance(year, month, viewMode);
   const incomesQuery = useIncomes({
@@ -128,11 +129,11 @@ export function IncomesPage() {
     defaultValues: {
       concept: "",
       source_type: "salary",
-      currency: "ARS",
+      currency: defaultCurrency,
       amount: "",
-      income_date: getTodayIso(),
-      quote_kind: "billete",
-      rate_side: "buy",
+      income_date: getTodayArIso(),
+      quote_kind: defaultQuoteKind,
+      rate_side: defaultRateSide,
       manual_exchange_rate: "",
       notes: "",
     },
@@ -140,23 +141,17 @@ export function IncomesPage() {
 
   const watchedCurrency = watch("currency");
 
-  useEffect(() => {
-    if (!showSavedCheck) return undefined;
-    const timer = window.setTimeout(() => setShowSavedCheck(false), 1800);
-    return () => window.clearTimeout(timer);
-  }, [showSavedCheck]);
-
   const openNewForm = () => {
     setEditing(null);
     setPreview(null);
     reset({
       concept: "",
       source_type: "salary",
-      currency: "ARS",
+      currency: defaultCurrency,
       amount: "",
-      income_date: getTodayIso(),
-      quote_kind: "billete",
-      rate_side: "buy",
+      income_date: getTodayArIso(),
+      quote_kind: defaultQuoteKind,
+      rate_side: defaultRateSide,
       manual_exchange_rate: "",
       notes: "",
     });
@@ -225,7 +220,6 @@ export function IncomesPage() {
         await createMutation.mutateAsync(payload);
         toast.success("Ingreso registrado.");
       }
-      setShowSavedCheck(true);
       setShowForm(false);
       setEditing(null);
       setPreview(null);
@@ -284,7 +278,10 @@ export function IncomesPage() {
                 type="button"
                 role="tab"
                 aria-selected={viewMode === option.id}
-                onClick={() => setViewMode(option.id)}
+                onClick={() => {
+                  setHasPickedView(true);
+                  setViewMode(option.id);
+                }}
                 className={cn(
                   "rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm",
                   viewMode === option.id
@@ -305,7 +302,9 @@ export function IncomesPage() {
       </div>
 
       {/* Monthly Balance KPIs */}
-      {balance ? (
+      {balanceQuery.isPending ? (
+        <KpiGridSkeleton count={4} label="Cargando balance mensual..." />
+      ) : balance ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card>
             <CardHeader className="pb-2">
@@ -366,13 +365,6 @@ export function IncomesPage() {
                 : "Registrá ingresos para calcularla"}
             </CardContent>
           </Card>
-        </div>
-      ) : null}
-
-      {showSavedCheck ? (
-        <div className="flex items-center gap-2 text-sm text-success">
-          <CheckmarkDraw size={20} />
-          <span>Ingreso guardado correctamente.</span>
         </div>
       ) : null}
 
@@ -649,10 +641,10 @@ export function IncomesPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-base font-semibold text-success">
+                    <span className="font-mono text-base font-semibold text-success tabular-nums">
                       {formatArs(income.amount_ars)}
                     </span>
-                    <div className="hidden items-center gap-1 sm:flex">
+                    <div className="flex items-center gap-1">
                       <Button
                         type="button"
                         variant="ghost"

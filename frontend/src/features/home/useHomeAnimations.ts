@@ -4,7 +4,10 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 let scrollTriggerRegistered = false;
 
-export function useHomeAnimations(containerRef: RefObject<HTMLElement | null>) {
+export function useHomeAnimations(
+  containerRef: RefObject<HTMLElement | null>,
+  refreshKey?: string | null,
+) {
   useEffect(() => {
     const root = containerRef.current;
     if (
@@ -34,7 +37,7 @@ export function useHomeAnimations(containerRef: RefObject<HTMLElement | null>) {
             duration: 0.72,
             stagger: 0.08,
             ease: "power3.out",
-            clearProps: "transform",
+            clearProps: "transform,opacity",
           },
         );
       }
@@ -51,29 +54,26 @@ export function useHomeAnimations(containerRef: RefObject<HTMLElement | null>) {
             duration: 0.85,
             delay: 0.16,
             ease: "power3.out",
-            clearProps: "transform",
+            clearProps: "transform,opacity",
           },
         );
       }
 
       const scrollItems = root.querySelectorAll<HTMLElement>("[data-scroll-reveal]");
       if (scrollItems.length > 0) {
+        gsap.set(scrollItems, { opacity: 0, y: 24 });
         ScrollTrigger.batch(scrollItems, {
           start: "top 86%",
           once: true,
           onEnter: (batch) => {
-            gsap.fromTo(
-              batch,
-              { opacity: 0, y: 24 },
-              {
-                opacity: 1,
-                y: 0,
-                duration: 0.65,
-                stagger: 0.08,
-                ease: "power2.out",
-                clearProps: "transform",
-              },
-            );
+            gsap.to(batch, {
+              opacity: 1,
+              y: 0,
+              duration: 0.65,
+              stagger: 0.08,
+              ease: "power2.out",
+              clearProps: "transform,opacity",
+            });
           },
         });
       }
@@ -97,4 +97,14 @@ export function useHomeAnimations(containerRef: RefObject<HTMLElement | null>) {
       mm.revert();
     };
   }, [containerRef]);
+
+  useEffect(() => {
+    if (!scrollTriggerRegistered || refreshKey === undefined) {
+      return;
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [refreshKey]);
 }

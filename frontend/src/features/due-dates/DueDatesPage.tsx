@@ -73,7 +73,14 @@ import {
 } from "@/features/due-dates/useDueDates";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/services/api/client";
-import { formatArs, formatDateAr, formatUsd, isValidPositiveDecimal } from "@/utils/format";
+import {
+  formatArs,
+  formatDateAr,
+  formatUsd,
+  getCurrentMonthAr,
+  getTodayArIso,
+  isValidPositiveDecimal,
+} from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -164,19 +171,6 @@ const reminderSchema = z.object({
 
 type ReminderFormValues = z.infer<typeof reminderSchema>;
 
-function getTodayIso(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function getCurrentMonthValue(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
-
 function normalizeNumeric(raw: string): string {
   return raw.trim().replace(",", ".");
 }
@@ -231,7 +225,7 @@ function buildMonthGridCells(year: number, month: number): Array<string | null> 
 
 export function DueDatesPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("calendar");
-  const [monthValue, setMonthValue] = useState(getCurrentMonthValue);
+  const [monthValue, setMonthValue] = useState(getCurrentMonthAr);
   const [includeCompleted, setIncludeCompleted] = useState(false);
   const [sourceFilter, setSourceFilter] = useState<"all" | DueSourceType>("all");
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -296,7 +290,7 @@ export function DueDatesPage() {
   const reopenReminder = useReopenReminderMutation();
   const deleteReminder = useDeleteReminderMutation();
 
-  const todayIso = getTodayIso();
+  const todayIso = getTodayArIso();
 
   const recurringForm = useForm<RecurringFormValues>({
     resolver: zodResolver(recurringSchema),
@@ -885,6 +879,8 @@ export function DueDatesPage() {
                     <button
                       key={cellDate}
                       type="button"
+                      aria-label={`${formatDateAr(cellDate)} (${dayItems.length} ${dayItems.length === 1 ? "evento" : "eventos"})`}
+                      aria-pressed={isSelected}
                       onClick={() => setSelectedDay(isSelected ? null : cellDate)}
                       className={cn(
                         "flex h-14 flex-col items-center justify-between rounded-md border p-1.5 text-xs transition-colors",
@@ -1079,7 +1075,7 @@ export function DueDatesPage() {
                     </Button>
                   </CardHeader>
                   <CardContent>
-                    <form onSubmit={onSubmitRecurring} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <form onSubmit={onSubmitRecurring} noValidate className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       <div className="flex flex-col gap-1.5">
                         <Label htmlFor="rec-concept">Concepto</Label>
                         <Input
@@ -1243,8 +1239,14 @@ export function DueDatesPage() {
                         <Input
                           id="rec-start-date"
                           type="date"
+                          aria-invalid={Boolean(recurringForm.formState.errors.start_date)}
                           {...recurringForm.register("start_date")}
                         />
+                        {recurringForm.formState.errors.start_date ? (
+                          <p className="text-xs text-destructive">
+                            {recurringForm.formState.errors.start_date.message}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div className="flex flex-col gap-1.5">
@@ -1252,8 +1254,14 @@ export function DueDatesPage() {
                         <Input
                           id="rec-next-due"
                           type="date"
+                          aria-invalid={Boolean(recurringForm.formState.errors.next_due_date)}
                           {...recurringForm.register("next_due_date")}
                         />
+                        {recurringForm.formState.errors.next_due_date ? (
+                          <p className="text-xs text-destructive">
+                            {recurringForm.formState.errors.next_due_date.message}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div className="flex flex-col gap-1.5">
@@ -1261,8 +1269,14 @@ export function DueDatesPage() {
                         <Input
                           id="rec-end-date"
                           type="date"
+                          aria-invalid={Boolean(recurringForm.formState.errors.end_date)}
                           {...recurringForm.register("end_date")}
                         />
+                        {recurringForm.formState.errors.end_date ? (
+                          <p className="text-xs text-destructive">
+                            {recurringForm.formState.errors.end_date.message}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div className="flex flex-col gap-1.5">
@@ -1272,13 +1286,28 @@ export function DueDatesPage() {
                           type="number"
                           min={0}
                           max={60}
+                          aria-invalid={Boolean(recurringForm.formState.errors.remind_days_before)}
                           {...recurringForm.register("remind_days_before")}
                         />
+                        {recurringForm.formState.errors.remind_days_before ? (
+                          <p className="text-xs text-destructive">
+                            {recurringForm.formState.errors.remind_days_before.message}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div className="flex flex-col gap-1.5">
                         <Label htmlFor="rec-notes">Notas (opcional)</Label>
-                        <Input id="rec-notes" {...recurringForm.register("notes")} />
+                        <Input
+                          id="rec-notes"
+                          aria-invalid={Boolean(recurringForm.formState.errors.notes)}
+                          {...recurringForm.register("notes")}
+                        />
+                        {recurringForm.formState.errors.notes ? (
+                          <p className="text-xs text-destructive">
+                            {recurringForm.formState.errors.notes.message}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-6 sm:col-span-2 lg:col-span-3">
@@ -1486,7 +1515,7 @@ export function DueDatesPage() {
                     </Button>
                   </CardHeader>
                   <CardContent>
-                    <form onSubmit={onSubmitReminder} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <form onSubmit={onSubmitReminder} noValidate className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       <div className="flex flex-col gap-1.5">
                         <Label htmlFor="rem-title">Título</Label>
                         <Input
@@ -1506,8 +1535,14 @@ export function DueDatesPage() {
                         <Input
                           id="rem-due-date"
                           type="date"
+                          aria-invalid={Boolean(reminderForm.formState.errors.due_date)}
                           {...reminderForm.register("due_date")}
                         />
+                        {reminderForm.formState.errors.due_date ? (
+                          <p className="text-xs text-destructive">
+                            {reminderForm.formState.errors.due_date.message}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div className="flex flex-col gap-1.5">
@@ -1516,8 +1551,14 @@ export function DueDatesPage() {
                           id="rem-amount"
                           inputMode="decimal"
                           placeholder="Opcional"
+                          aria-invalid={Boolean(reminderForm.formState.errors.amount)}
                           {...reminderForm.register("amount")}
                         />
+                        {reminderForm.formState.errors.amount ? (
+                          <p className="text-xs text-destructive">
+                            {reminderForm.formState.errors.amount.message}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div className="flex flex-col gap-1.5">
@@ -1555,13 +1596,28 @@ export function DueDatesPage() {
                           type="number"
                           min={0}
                           max={60}
+                          aria-invalid={Boolean(reminderForm.formState.errors.remind_days_before)}
                           {...reminderForm.register("remind_days_before")}
                         />
+                        {reminderForm.formState.errors.remind_days_before ? (
+                          <p className="text-xs text-destructive">
+                            {reminderForm.formState.errors.remind_days_before.message}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div className="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-3">
                         <Label htmlFor="rem-notes">Notas (opcional)</Label>
-                        <Input id="rem-notes" {...reminderForm.register("notes")} />
+                        <Input
+                          id="rem-notes"
+                          aria-invalid={Boolean(reminderForm.formState.errors.notes)}
+                          {...reminderForm.register("notes")}
+                        />
+                        {reminderForm.formState.errors.notes ? (
+                          <p className="text-xs text-destructive">
+                            {reminderForm.formState.errors.notes.message}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-3">

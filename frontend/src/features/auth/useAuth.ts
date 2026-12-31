@@ -67,6 +67,21 @@ export function useCurrentUser() {
   });
 }
 
+export function useUserSettings(enabled = true) {
+  return useQuery({
+    queryKey: AUTH_QUERY_KEYS.settings,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/settings");
+      if (error || !data) {
+        throw new Error("No se pudieron cargar los ajustes.");
+      }
+      return data;
+    },
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 export function useLoginMutation() {
   const queryClient = useQueryClient();
   return useMutation({

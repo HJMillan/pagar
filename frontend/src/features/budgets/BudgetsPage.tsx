@@ -15,7 +15,6 @@ import {
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { CheckmarkDraw } from "@/components/motion/CheckmarkDraw";
 import { DeleteCollapseItem } from "@/components/motion/DeleteCollapseItem";
 import { NumberOdometer } from "@/components/motion/NumberOdometer";
 import { SwipeActionRow } from "@/components/motion/SwipeActionRow";
@@ -38,6 +37,7 @@ import {
   getColorBadgeClass,
   getColorDotClass,
 } from "@/config/tokens";
+import { useUserSettings } from "@/features/auth/useAuth";
 import {
   useBudgets,
   useCopyPreviousBudgetsMutation,
@@ -49,7 +49,7 @@ import {
 } from "@/features/budgets/useBudgets";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/services/api/client";
-import { formatArs, isValidPositiveDecimal } from "@/utils/format";
+import { formatArs, getCurrentMonthAr, isValidPositiveDecimal } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -78,11 +78,6 @@ const budgetSchema = z.object({
 
 type BudgetFormValues = z.infer<typeof budgetSchema>;
 
-function getCurrentMonthValue(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
-
 function getStatusBadgeVariant(status: BudgetStatusResponse["status"]) {
   if (status === "exceeded") return "destructive" as const;
   if (status === "warning") return "secondary" as const;
@@ -100,15 +95,22 @@ function normalizeNumericInput(raw: string): string {
 }
 
 export function BudgetsPage() {
-  const [monthValue, setMonthValue] = useState(getCurrentMonthValue);
+  const [monthValue, setMonthValue] = useState(getCurrentMonthAr);
   const [viewMode, setViewMode] = useState<ViewMode>("accrual");
+  const [hasPickedView, setHasPickedView] = useState(false);
   const [editing, setEditing] = useState<BudgetStatusResponse | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [showSavedCheck, setShowSavedCheck] = useState(false);
+  const settingsQuery = useUserSettings();
+
+  useEffect(() => {
+    if (!hasPickedView && settingsQuery.data?.default_dashboard_view) {
+      setViewMode(settingsQuery.data.default_dashboard_view);
+    }
+  }, [hasPickedView, settingsQuery.data?.default_dashboard_view]);
 
   const [yearStr, monthStr] = monthValue.split("-");
-  const year = Number(yearStr) || new Date().getFullYear();
-  const month = Number(monthStr) || new Date().getMonth() + 1;
+  const year = Number(yearStr) || Number(getCurrentMonthAr().slice(0, 4));
+  const month = Number(monthStr) || Number(getCurrentMonthAr().slice(5, 7));
 
   const budgetsQuery = useBudgets(year, month, viewMode);
   const categoriesQuery = useQuery({
@@ -141,12 +143,6 @@ export function BudgetsPage() {
       notes: "",
     },
   });
-
-  useEffect(() => {
-    if (!showSavedCheck) return undefined;
-    const timer = window.setTimeout(() => setShowSavedCheck(false), 1800);
-    return () => window.clearTimeout(timer);
-  }, [showSavedCheck]);
 
   const openNewForm = () => {
     setEditing(null);
@@ -188,7 +184,6 @@ export function BudgetsPage() {
         });
         toast.success("Presupuesto creado.");
       }
-      setShowSavedCheck(true);
       setShowForm(false);
       setEditing(null);
     } catch (err) {
@@ -262,7 +257,10 @@ export function BudgetsPage() {
                 type="button"
                 role="tab"
                 aria-selected={viewMode === option.id}
-                onClick={() => setViewMode(option.id)}
+                onClick={() => {
+                  setHasPickedView(true);
+                  setViewMode(option.id);
+                }}
                 className={cn(
                   "rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm",
                   viewMode === option.id
@@ -291,13 +289,6 @@ export function BudgetsPage() {
           </Button>
         </div>
       </div>
-
-      {showSavedCheck ? (
-        <div className="flex items-center gap-2 text-sm text-success">
-          <CheckmarkDraw size={20} />
-          <span>Cambios guardados en el período seleccionado.</span>
-        </div>
-      ) : null}
 
       {showForm ? (
         <Card>
@@ -581,10 +572,10 @@ export function BudgetsPage() {
                               </Badge>
                             </div>
                             <div className="flex items-center gap-3">
-                              <span className="font-mono text-sm">
+                              <span className="font-mono text-sm tabular-nums">
                                 {formatArs(item.spent_ars)} / {formatArs(item.limit_ars)}
                               </span>
-                              <div className="hidden items-center gap-1 sm:flex">
+                              <div className="flex items-center gap-1">
                                 <Button
                                   type="button"
                                   variant="ghost"

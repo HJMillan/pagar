@@ -4,6 +4,8 @@ import {
   formatArs,
   formatDateAr,
   formatUsd,
+  getCurrentMonthAr,
+  getTodayArIso,
   isValidPositiveDecimal,
   isValidUuid,
 } from "@/utils/format";
@@ -13,11 +15,25 @@ describe("format utils (es-AR)", () => {
     expect(formatArs("1234.56")).toBe("$ 1.234,56");
     expect(formatArs("153000.00")).toBe("$ 153.000,00");
     expect(formatArs("0.00")).toBe("$ 0,00");
+    expect(formatArs("-0.00")).toBe("$ 0,00");
+    expect(formatArs("-1234.56")).toBe("- $ 1.234,56");
   });
 
   it("formats USD decimal strings", () => {
     expect(formatUsd("100.00")).toBe("USD 100,00");
     expect(formatUsd("1250.50")).toBe("USD 1.250,50");
+    expect(formatUsd("-0.00")).toBe("USD 0,00");
+    expect(formatUsd("-50.00")).toBe("- USD 50,00");
+  });
+
+  it("resolves Argentina timezone ISO date and month across UTC midnight", () => {
+    const utcAfterMidnight = new Date("2026-12-31T01:30:00Z");
+    expect(getTodayArIso(utcAfterMidnight)).toBe("2026-12-30");
+    expect(getCurrentMonthAr(utcAfterMidnight)).toBe("2026-12");
+
+    const utcNewYear = new Date("2027-01-01T02:00:00Z");
+    expect(getTodayArIso(utcNewYear)).toBe("2026-12-31");
+    expect(getCurrentMonthAr(utcNewYear)).toBe("2026-12");
   });
 
   it("formats ISO dates to DD/MM/YYYY", () => {

@@ -35,7 +35,13 @@ import {
   useExchangeRatesHistory,
   useLatestExchangeRate,
 } from "@/features/exchange-rates/useExchangeRates";
-import { formatDateAr, formatRateAr } from "@/utils/format";
+import {
+  formatDateAr,
+  formatRateAr,
+  getTodayArIso,
+  isValidPositiveDecimal,
+  MAX_EXCHANGE_RATE,
+} from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -45,27 +51,21 @@ const manualRateSchema = z.object({
   buy: z
     .string()
     .min(1, "Ingresá el valor compra.")
-    .refine((val) => {
-      const normalized = val.replace(",", ".");
-      return /^\d+(\.\d{1,4})?$/.test(normalized) && Number(normalized) > 0;
-    }, "Ingresá un valor positivo con hasta 4 decimales."),
+    .refine(
+      (val) => isValidPositiveDecimal(val, 4, MAX_EXCHANGE_RATE),
+      "Ingresá un valor positivo con hasta 4 decimales.",
+    ),
   sell: z
     .string()
     .min(1, "Ingresá el valor venta.")
-    .refine((val) => {
-      const normalized = val.replace(",", ".");
-      return /^\d+(\.\d{1,4})?$/.test(normalized) && Number(normalized) > 0;
-    }, "Ingresá un valor positivo con hasta 4 decimales."),
+    .refine(
+      (val) => isValidPositiveDecimal(val, 4, MAX_EXCHANGE_RATE),
+      "Ingresá un valor positivo con hasta 4 decimales.",
+    ),
   rate_date: z.string().min(10, "Elegí una fecha válida."),
 });
 
 type ManualRateFormValues = z.infer<typeof manualRateSchema>;
-
-function getTodayIso(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
-}
 
 interface QuoteCardProps {
   title: string;
@@ -169,7 +169,7 @@ export function ExchangeRatesPage() {
       quote_kind: "billete",
       buy: "",
       sell: "",
-      rate_date: getTodayIso(),
+      rate_date: getTodayArIso(),
     },
   });
 
@@ -357,14 +357,14 @@ export function ExchangeRatesPage() {
                 <tbody>
                   {items.map((item) => (
                     <tr key={item.id} className="border-b border-border/60 last:border-none">
-                      <td className="py-3 pr-4 whitespace-nowrap text-muted-foreground">
+                      <td className="py-3 pr-4 font-mono whitespace-nowrap text-muted-foreground tabular-nums">
                         {formatDateAr(item.rate_date)}
                       </td>
                       <td className="py-3 pr-4 whitespace-nowrap capitalize">{item.quote_kind}</td>
-                      <td className="py-3 pr-4 text-right whitespace-nowrap font-medium">
+                      <td className="py-3 pr-4 text-right font-mono whitespace-nowrap font-medium tabular-nums">
                         {formatRateAr(item.buy)}
                       </td>
-                      <td className="py-3 pr-4 text-right whitespace-nowrap font-medium">
+                      <td className="py-3 pr-4 text-right font-mono whitespace-nowrap font-medium tabular-nums">
                         {formatRateAr(item.sell)}
                       </td>
                       <td className="py-3 whitespace-nowrap">

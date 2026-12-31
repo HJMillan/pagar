@@ -95,6 +95,7 @@ const SCENARIOS: Record<SettlementMode, ScenarioPreset> = {
 
 export function HeroShowcase() {
   const [mode, setMode] = useState<SettlementMode>("own_usd");
+  const [hasSwitched, setHasSwitched] = useState(false);
   const scenario = SCENARIOS[mode];
 
   return (
@@ -157,7 +158,10 @@ export function HeroShowcase() {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setMode(id)}
+                onClick={() => {
+                  setHasSwitched(true);
+                  setMode(id);
+                }}
                 className={cn(
                   "rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:text-sm",
                   active
@@ -252,7 +256,12 @@ export function HeroShowcase() {
             Ejemplo ilustrativo · cálculo real 100% en backend con Decimal
           </span>
           <span className="inline-flex items-center gap-1.5 text-foreground/80">
-            <CheckmarkDraw key={mode} size={14} className="text-success" />
+            <CheckmarkDraw
+              key={mode}
+              size={14}
+              delay={hasSwitched ? 0 : 0.65}
+              className="text-success"
+            />
             Sin doble cómputo
           </span>
         </div>

@@ -51,6 +51,45 @@ describe("Motion & interaction primitives", () => {
     );
   });
 
+  it("DepthCarousel clamps activeIndex when items shrink and balances 2-card preview on next", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <DepthCarousel
+        ariaLabel="Tarjetas"
+        items={[
+          { id: "a", label: "Slide A", content: <div>Card A</div> },
+          { id: "b", label: "Slide B", content: <div>Card B</div> },
+          { id: "c", label: "Slide C", content: <div>Card C</div> },
+        ]}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Tarjeta anterior" }));
+    expect(screen.getByText("Card C").closest("[data-depth-position]")).toHaveAttribute(
+      "data-depth-position",
+      "center",
+    );
+
+    rerender(
+      <DepthCarousel
+        ariaLabel="Tarjetas"
+        items={[
+          { id: "a", label: "Slide A", content: <div>Card A</div> },
+          { id: "b", label: "Slide B", content: <div>Card B</div> },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("Card B").closest("[data-depth-position]")).toHaveAttribute(
+      "data-depth-position",
+      "center",
+    );
+    expect(screen.getByText("Card A").closest("[data-depth-position]")).toHaveAttribute(
+      "data-depth-position",
+      "next",
+    );
+  });
+
   it("Toaster shows success toast with checkmark and dismisses on close button", async () => {
     const user = userEvent.setup();
     render(<Toaster />);

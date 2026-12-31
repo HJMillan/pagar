@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 
@@ -17,22 +17,30 @@ interface DepthCarouselProps {
   className?: string;
 }
 
+const SWIPE_THRESHOLD_PX = 45;
+
 export function DepthCarousel({ items, ariaLabel, className }: DepthCarouselProps) {
   const prefersReduced = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
+  const pointerStartX = useRef<number | null>(null);
   const count = items.length;
 
   if (count === 0) {
     return null;
   }
 
-  const goPrev = () => setActiveIndex((prev) => (prev - 1 + count) % count);
-  const goNext = () => setActiveIndex((prev) => (prev + 1) % count);
+  const safeIndex = Math.min(activeIndex, count - 1);
+
+  const goPrev = () => setActiveIndex((prev) => (Math.min(prev, count - 1) - 1 + count) % count);
+  const goNext = () => setActiveIndex((prev) => (Math.min(prev, count - 1) + 1) % count);
 
   const getPosition = (index: number): "center" | "prev" | "next" | "hidden" => {
-    if (index === activeIndex) return "center";
-    if (index === (activeIndex - 1 + count) % count) return "prev";
-    if (index === (activeIndex + 1) % count) return "next";
+    if (index === safeIndex) return "center";
+    if (count === 2) {
+      return index === (safeIndex + 1) % count ? "next" : "hidden";
+    }
+    if (index === (safeIndex - 1 + count) % count) return "prev";
+    if (index === (safeIndex + 1) % count) return "next";
     return "hidden";
   };
 
@@ -43,6 +51,7 @@ export function DepthCarousel({ items, ariaLabel, className }: DepthCarouselProp
       aria-label={ariaLabel}
       tabIndex={0}
       onKeyDown={(e) => {
+        if (count <= 1) return;
         if (e.key === "ArrowLeft") {
           e.preventDefault();
           goPrev();
@@ -51,7 +60,27 @@ export function DepthCarousel({ items, ariaLabel, className }: DepthCarouselProp
           goNext();
         }
       }}
-      className={cn("flex flex-col gap-6 outline-none", className)}
+      onPointerDown={(e) => {
+        if (count <= 1 || e.pointerType === "mouse") return;
+        pointerStartX.current = e.clientX;
+      }}
+      onPointerUp={(e) => {
+        if (pointerStartX.current === null || count <= 1) return;
+        const delta = e.clientX - pointerStartX.current;
+        pointerStartX.current = null;
+        if (delta <= -SWIPE_THRESHOLD_PX) {
+          goNext();
+        } else if (delta >= SWIPE_THRESHOLD_PX) {
+          goPrev();
+        }
+      }}
+      onPointerCancel={() => {
+        pointerStartX.current = null;
+      }}
+      className={cn(
+        "flex flex-col gap-6 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        className,
+      )}
     >
       <div className="relative mx-auto flex min-h-[300px] w-full items-center justify-center overflow-hidden py-4 md:min-h-[320px]">
         {items.map((item, index) => {
@@ -70,6 +99,7 @@ export function DepthCarousel({ items, ariaLabel, className }: DepthCarouselProp
               key={item.id}
               data-depth-position={position}
               aria-hidden={!isCenter}
+              inert={!isCenter}
               onClick={() => {
                 if (!isCenter && !isHidden) {
                   setActiveIndex(index);
@@ -98,47 +128,49 @@ export function DepthCarousel({ items, ariaLabel, className }: DepthCarouselProp
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-4">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          aria-label="Tarjeta anterior"
-          onClick={goPrev}
-        >
-          <ChevronLeft />
-        </Button>
+      {count > 1 ? (
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label="Tarjeta anterior"
+            onClick={goPrev}
+          >
+            <ChevronLeft />
+          </Button>
 
-        <div className="flex items-center gap-2" role="tablist" aria-label="Diapositivas">
-          {items.map((item, index) => {
-            const active = index === activeIndex;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-label={item.label}
-                onClick={() => setActiveIndex(index)}
-                className={cn(
-                  "h-2 rounded-full transition-all",
-                  active ? "w-6 bg-foreground" : "w-2 bg-border hover:bg-muted-foreground",
-                )}
-              />
-            );
-          })}
+          <div className="flex items-center gap-2" role="tablist" aria-label="Diapositivas">
+            {items.map((item, index) => {
+              const active = index === safeIndex;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-label={item.label}
+                  onClick={() => setActiveIndex(index)}
+                  className={cn(
+                    "h-2 rounded-full transition-all",
+                    active ? "w-6 bg-foreground" : "w-2 bg-border hover:bg-muted-foreground",
+                  )}
+                />
+              );
+            })}
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label="Tarjeta siguiente"
+            onClick={goNext}
+          >
+            <ChevronRight />
+          </Button>
         </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          aria-label="Tarjeta siguiente"
-          onClick={goNext}
-        >
-          <ChevronRight />
-        </Button>
-      </div>
+      ) : null}
     </div>
   );
 }

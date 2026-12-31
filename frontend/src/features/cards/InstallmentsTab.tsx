@@ -23,7 +23,13 @@ import {
   useInstallmentCommitments,
   useInstallmentPlans,
 } from "@/features/cards/useCards";
-import { formatArs, formatUsd, isValidPositiveDecimal } from "@/utils/format";
+import {
+  formatArs,
+  formatUsd,
+  getCurrentMonthAr,
+  getTodayArIso,
+  isValidPositiveDecimal,
+} from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -34,14 +40,8 @@ const PLAN_STATUS_LABELS: Record<string, string> = {
   cancelled: "Anulado",
 };
 
-function getTodayIso(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
-}
-
 export function InstallmentsTab() {
-  const now = new Date();
+  const currentMonthAr = getCurrentMonthAr();
   const cardsQuery = useCards();
   const plansQuery = useInstallmentPlans();
   const commitmentsQuery = useInstallmentCommitments();
@@ -55,9 +55,9 @@ export function InstallmentsTab() {
   const [amountValue, setAmountValue] = useState("");
   const [totalInstallments, setTotalInstallments] = useState("12");
   const [startingInstallment, setStartingInstallment] = useState("1");
-  const [firstYear, setFirstYear] = useState(String(now.getFullYear()));
-  const [firstMonth, setFirstMonth] = useState(String(now.getMonth() + 1));
-  const [purchaseDate, setPurchaseDate] = useState(getTodayIso());
+  const [firstYear, setFirstYear] = useState(currentMonthAr.slice(0, 4));
+  const [firstMonth, setFirstMonth] = useState(String(Number(currentMonthAr.slice(5, 7))));
+  const [purchaseDate, setPurchaseDate] = useState(getTodayArIso);
   const [expenseOrigin, setExpenseOrigin] = useState<
     "local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt"
   >("foreign_digital_service");
@@ -428,7 +428,7 @@ export function InstallmentsTab() {
         </CardHeader>
         <CardContent>
           {commitmentsQuery.isPending ? (
-            <p className="text-sm text-muted-foreground">Calculando compromisos...</p>
+            <PageSectionSkeleton rows={3} label="Calculando compromisos..." />
           ) : commitments.length === 0 ? (
             <p className="text-sm text-muted-foreground">No hay cuotas pendientes proyectadas.</p>
           ) : (
@@ -439,7 +439,7 @@ export function InstallmentsTab() {
                   className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3 text-sm"
                 >
                   <div className="flex flex-col">
-                    <span className="font-medium">
+                    <span className="font-mono font-medium tabular-nums">
                       {String(item.month).padStart(2, "0")}/{item.year}
                     </span>
                     <span className="text-xs text-muted-foreground">

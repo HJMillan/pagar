@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, LockOpen, ReceiptText } from "lucide-react";
 
 import { NumberOdometer } from "@/components/motion/NumberOdometer";
@@ -27,7 +27,7 @@ import {
   useMarkStatementPaidMutation,
   useReopenStatementMutation,
 } from "@/features/cards/useCards";
-import { ENTRY_TYPE_LABELS } from "@/config/tokens";
+import { ENTRY_TYPE_LABELS, EXPENSE_STATUS_LABELS } from "@/config/tokens";
 import {
   MAX_EXCHANGE_RATE,
   formatArs,
@@ -105,17 +105,18 @@ function StatementExpensesList({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-medium">{exp.concept}</span>
                   {exp.entry_type === "refund" ? (
-                    <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+                    <Badge variant="success" className="px-1.5 py-0 text-xs">
                       {ENTRY_TYPE_LABELS.refund}
                     </Badge>
                   ) : null}
                 </div>
-                <span className="text-muted-foreground">
-                  {formatDateAr(exp.expense_date)} · {exp.status}
+                <span className="font-mono text-muted-foreground tabular-nums">
+                  {formatDateAr(exp.expense_date)} ·{" "}
+                  {EXPENSE_STATUS_LABELS[exp.status] ?? exp.status}
                   {exp.exchange_rate ? ` · TC ${formatRateAr(exp.exchange_rate)}` : ""}
                 </span>
               </div>
-              <div className="flex flex-col items-end">
+              <div className="flex flex-col items-end font-mono tabular-nums">
                 {exp.currency === "USD" ? (
                   <span className="font-medium">
                     {exp.entry_type === "refund" ? "- " : ""}
@@ -179,6 +180,10 @@ function StatementExpensesList({
 function StatementCard({ statement }: { statement: CardStatement }) {
   const [rateInput, setRateInput] = useState(statement.official_exchange_rate ?? "");
   const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    setRateInput(statement.official_exchange_rate ?? "");
+  }, [statement.official_exchange_rate]);
 
   const confirmMutation = useConfirmStatementMutation();
   const markPaidMutation = useMarkStatementPaidMutation();
@@ -406,7 +411,7 @@ export function StatementsTab() {
       ) : (
         <div className="flex flex-col gap-4">
           {statements.map((stmt) => (
-            <StatementCard key={`${stmt.id}-${stmt.status}-${stmt.official_exchange_rate ?? ""}`} statement={stmt} />
+            <StatementCard key={stmt.id} statement={stmt} />
           ))}
         </div>
       )}

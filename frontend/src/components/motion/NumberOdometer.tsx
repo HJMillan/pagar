@@ -14,9 +14,9 @@ export function NumberOdometer({ value, className }: NumberOdometerProps) {
   const chars = Array.from(value);
 
   return (
-    <span className={cn("inline-flex items-baseline tabular-nums-ar", className)}>
+    <span className={cn("inline-flex items-center whitespace-nowrap tabular-nums", className)}>
       <span className="sr-only">{value}</span>
-      <span aria-hidden="true" className="inline-flex items-baseline">
+      <span aria-hidden="true" className="inline-flex items-center">
         {chars.map((char, idx) => {
           const posFromEnd = chars.length - idx;
           if (char >= "0" && char <= "9") {
@@ -24,7 +24,7 @@ export function NumberOdometer({ value, className }: NumberOdometerProps) {
             return (
               <span
                 key={`d-${posFromEnd}`}
-                className="relative inline-flex h-[1.15em] w-[0.62em] overflow-hidden align-baseline leading-[1.15em]"
+                className="relative inline-flex h-[1.15em] min-w-[0.62em] w-[1ch] justify-center overflow-hidden leading-[1.15em]"
               >
                 <motion.span
                   className="flex flex-col items-center leading-[1.15em]"
@@ -47,7 +47,10 @@ export function NumberOdometer({ value, className }: NumberOdometerProps) {
           }
 
           return (
-            <span key={`s-${posFromEnd}`} className="inline-block leading-[1.15em]">
+            <span
+              key={`s-${posFromEnd}`}
+              className="inline-flex h-[1.15em] items-center leading-[1.15em]"
+            >
               {char === " " ? "\u00A0" : char}
             </span>
           );

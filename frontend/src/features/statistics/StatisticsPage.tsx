@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, Download, FileSpreadsheet, FileText, TrendingDown, TrendingUp } from "lucide-react";
 import {
   Bar,
@@ -23,12 +23,14 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import {
   EXPENSE_ORIGIN_LABELS,
   getColorDotClass,
   PAYMENT_METHOD_LABELS,
 } from "@/config/tokens";
+import { useUserSettings } from "@/features/auth/useAuth";
 import { useCards } from "@/features/cards/useCards";
 import { useStatistics, type ViewMode } from "@/features/dashboard/useAnalytics";
 import { useCategories } from "@/features/expenses/useExpenses";
@@ -38,15 +40,10 @@ import {
   useExportMonthlyPdfMutation,
 } from "@/features/reports/useReports";
 import { cn } from "@/lib/utils";
-import { formatArs, formatUsd } from "@/utils/format";
+import { formatArs, formatUsd, getCurrentMonthAr } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
-function getCurrentMonthValue(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
 
 export function StatisticsPage() {
   const [dateFrom, setDateFrom] = useState("");
@@ -62,11 +59,41 @@ export function StatisticsPage() {
   const [cardId, setCardId] = useState("");
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>("accrual");
-  const [reportMonth, setReportMonth] = useState(getCurrentMonthValue);
+  const [hasPickedView, setHasPickedView] = useState(false);
+  const [reportMonth, setReportMonth] = useState(getCurrentMonthAr);
+  const settingsQuery = useUserSettings();
+
+  useEffect(() => {
+    if (!hasPickedView && settingsQuery.data?.default_dashboard_view) {
+      setViewMode(settingsQuery.data.default_dashboard_view);
+    }
+  }, [hasPickedView, settingsQuery.data?.default_dashboard_view]);
+
+  const hasActiveFilters = Boolean(
+    dateFrom ||
+      dateTo ||
+      categoryId ||
+      currency ||
+      paymentMethod ||
+      expenseOrigin ||
+      cardId ||
+      search,
+  );
+
+  const clearFilters = () => {
+    setDateFrom("");
+    setDateTo("");
+    setCategoryId("");
+    setCurrency("");
+    setPaymentMethod("");
+    setExpenseOrigin("");
+    setCardId("");
+    setSearch("");
+  };
 
   const [reportYearStr, reportMonthStr] = reportMonth.split("-");
-  const reportYear = Number(reportYearStr) || new Date().getFullYear();
-  const reportMonthNum = Number(reportMonthStr) || new Date().getMonth() + 1;
+  const reportYear = Number(reportYearStr) || Number(getCurrentMonthAr().slice(0, 4));
+  const reportMonthNum = Number(reportMonthStr) || Number(getCurrentMonthAr().slice(5, 7));
 
   const categoriesQuery = useCategories();
   const cardsQuery = useCards();
@@ -164,7 +191,10 @@ export function StatisticsPage() {
               type="button"
               role="tab"
               aria-selected={viewMode === option.id}
-              onClick={() => setViewMode(option.id)}
+              onClick={() => {
+                setHasPickedView(true);
+                setViewMode(option.id);
+              }}
               className={cn(
                 "rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm",
                 viewMode === option.id
@@ -353,11 +383,21 @@ export function StatisticsPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
+          {hasActiveFilters ? (
+            <div className="flex items-end">
+              <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+                Limpiar filtros
+              </Button>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 
       {statsQuery.isPending ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">Calculando estadísticas...</p>
+        <div className="flex flex-col gap-6">
+          <KpiGridSkeleton count={4} label="Calculando estadísticas..." />
+          <PageSectionSkeleton rows={4} label="Cargando desglose..." />
+        </div>
       ) : statsQuery.isError ? (
         <Alert variant="destructive">
           <AlertDescription>{statsQuery.error.message}</AlertDescription>
@@ -529,12 +569,15 @@ export function StatisticsPage() {
                         />
                         <YAxis hide />
                         <Tooltip
+                          cursor={{ fill: "var(--accent)", opacity: 0.35 }}
                           formatter={(value) => formatArs(String(value ?? 0))}
                           contentStyle={{
                             backgroundColor: "var(--popover)",
                             borderColor: "var(--border)",
                             color: "var(--popover-foreground)",
                           }}
+                          itemStyle={{ color: "var(--popover-foreground)" }}
+                          labelStyle={{ color: "var(--muted-foreground)" }}
                         />
                         <Bar dataKey="ars" name="ARS" stackId="a" fill="var(--category-2)" />
                         <Bar

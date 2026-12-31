@@ -244,8 +244,8 @@ const CAROUSEL_SLIDES: DepthCarouselItem[] = [
 
 export function HomePage() {
   const pageRef = useRef<HTMLDivElement>(null);
-  useHomeAnimations(pageRef);
   const [openFaqId, setOpenFaqId] = useState<string | null>(HOME_FAQ_ITEMS[0]?.id ?? null);
+  useHomeAnimations(pageRef, openFaqId);
   const [isDark, setIsDark] = useState<boolean>(() =>
     typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : true,
   );

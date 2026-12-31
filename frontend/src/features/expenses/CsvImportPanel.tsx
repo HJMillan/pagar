@@ -105,6 +105,7 @@ export function CsvImportPanel({ onClose }: CsvImportPanelProps) {
                 const file = e.target.files?.[0] ?? null;
                 setRowErrors([]);
                 if (file && file.size > MAX_CSV_FILE_BYTES) {
+                  e.target.value = "";
                   setSelectedFile(null);
                   setGeneralError("El archivo supera el tamaño máximo permitido (2 MB).");
                   return;

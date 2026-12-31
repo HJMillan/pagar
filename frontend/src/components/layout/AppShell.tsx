@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   BarChart3,
@@ -26,7 +26,12 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { ROUTES } from "@/config/routes";
-import { AUTH_QUERY_KEYS, useCurrentUser, useLogoutMutation } from "@/features/auth/useAuth";
+import {
+  AUTH_QUERY_KEYS,
+  useCurrentUser,
+  useLogoutMutation,
+  useUserSettings,
+} from "@/features/auth/useAuth";
 import { useDueAlerts } from "@/features/due-dates/useDueDates";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/services/api/client";
@@ -110,17 +115,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : true,
   );
 
-  const settingsQuery = useQuery({
-    queryKey: AUTH_QUERY_KEYS.settings,
-    queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/settings");
-      if (error || !data) {
-        throw new Error("No se pudieron cargar los ajustes.");
-      }
-      return data;
-    },
-    enabled: Boolean(user),
-  });
+  const settingsQuery = useUserSettings(Boolean(user));
 
   const themeMutation = useMutation({
     mutationFn: async (nextTheme: ThemePreference) => {
@@ -138,6 +133,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       }
     },
     onError: () => {
+      const previousTheme: ThemePreference = settingsQuery.data?.theme ?? "system";
+      applyThemeDom(previousTheme);
+      setIsDark(resolveIsDark(previousTheme));
       toast.error("No se pudo guardar el tema.");
     },
   });
@@ -147,6 +145,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       applyThemeDom(settingsQuery.data.theme);
       setIsDark(resolveIsDark(settingsQuery.data.theme));
     }
+  }, [settingsQuery.data?.theme]);
+
+  useEffect(() => {
+    if (
+      settingsQuery.data?.theme !== "system" ||
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return undefined;
+    }
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleChange = () => {
+      applyThemeDom("system");
+      setIsDark(mq.matches);
+    };
+    mq.addEventListener("change", handleChange);
+    return () => mq.removeEventListener("change", handleChange);
   }, [settingsQuery.data?.theme]);
 
   useEffect(() => {

@@ -36,6 +36,17 @@ export const EXPENSE_QUERY_KEYS = {
   templates: ["expense-templates"] as const,
 };
 
+function invalidateExpenseDependents(queryClient: ReturnType<typeof useQueryClient>) {
+  void queryClient.invalidateQueries({ queryKey: EXPENSE_QUERY_KEYS.expenses });
+  void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+  void queryClient.invalidateQueries({ queryKey: ["budgets"] });
+  void queryClient.invalidateQueries({ queryKey: ["incomes"] });
+  void queryClient.invalidateQueries({ queryKey: ["statistics"] });
+  void queryClient.invalidateQueries({ queryKey: ["card-statements"] });
+  void queryClient.invalidateQueries({ queryKey: ["due-dates"] });
+  void queryClient.invalidateQueries({ queryKey: ["installment-plans"] });
+}
+
 export function useCategories() {
   return useQuery({
     queryKey: EXPENSE_QUERY_KEYS.categories,
@@ -128,7 +139,7 @@ export function useCreateExpenseMutation() {
       return data;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: EXPENSE_QUERY_KEYS.expenses });
+      invalidateExpenseDependents(queryClient);
     },
   });
 }
@@ -147,7 +158,7 @@ export function useUpdateExpenseMutation() {
       return data;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: EXPENSE_QUERY_KEYS.expenses });
+      invalidateExpenseDependents(queryClient);
     },
   });
 }
@@ -164,7 +175,7 @@ export function useDeleteExpenseMutation() {
       }
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: EXPENSE_QUERY_KEYS.expenses });
+      invalidateExpenseDependents(queryClient);
     },
   });
 }
@@ -182,7 +193,7 @@ export function useRepeatExpenseMutation() {
       return data;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: EXPENSE_QUERY_KEYS.expenses });
+      invalidateExpenseDependents(queryClient);
     },
   });
 }

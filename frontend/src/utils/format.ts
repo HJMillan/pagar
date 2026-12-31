@@ -16,11 +16,19 @@ function parseDecimalString(value: string): number {
 }
 
 export function formatArs(amount: string): string {
-  return `$ ${arsFormatter.format(parseDecimalString(amount))}`;
+  const num = parseDecimalString(amount);
+  if (Math.abs(num) < 1e-9) return `$ ${arsFormatter.format(0)}`;
+  return num < 0
+    ? `- $ ${arsFormatter.format(Math.abs(num))}`
+    : `$ ${arsFormatter.format(num)}`;
 }
 
 export function formatUsd(amount: string): string {
-  return `USD ${arsFormatter.format(parseDecimalString(amount))}`;
+  const num = parseDecimalString(amount);
+  if (Math.abs(num) < 1e-9) return `USD ${arsFormatter.format(0)}`;
+  return num < 0
+    ? `- USD ${arsFormatter.format(Math.abs(num))}`
+    : `USD ${arsFormatter.format(num)}`;
 }
 
 export function formatRateAr(rate: string): string {
@@ -34,6 +42,21 @@ export function formatDateAr(isoDate: string): string {
     return isoDate;
   }
   return `${day}/${month}/${year}`;
+}
+
+const arDateFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Argentina/Buenos_Aires",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function getTodayArIso(referenceDate: Date = new Date()): string {
+  return arDateFormatter.format(referenceDate);
+}
+
+export function getCurrentMonthAr(referenceDate: Date = new Date()): string {
+  return getTodayArIso(referenceDate).slice(0, 7);
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

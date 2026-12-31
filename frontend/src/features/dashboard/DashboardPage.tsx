@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -39,29 +39,32 @@ import {
   BUDGET_STATUS_LABELS,
   DUE_SOURCE_LABELS,
   DUE_STATUS_LABELS,
+  ENTRY_TYPE_LABELS,
   EXPENSE_STATUS_LABELS,
   getColorBadgeClass,
   getColorCssVar,
   getColorDotClass,
 } from "@/config/tokens";
+import { useUserSettings } from "@/features/auth/useAuth";
 import { useDashboardSummary, type ViewMode } from "@/features/dashboard/useAnalytics";
 import { cn } from "@/lib/utils";
-import { formatArs, formatDateAr, formatUsd } from "@/utils/format";
-
-function getCurrentMonthValue(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  return `${y}-${m}`;
-}
+import { formatArs, formatDateAr, formatUsd, getCurrentMonthAr } from "@/utils/format";
 
 export function DashboardPage() {
-  const [monthValue, setMonthValue] = useState(getCurrentMonthValue);
+  const [monthValue, setMonthValue] = useState(getCurrentMonthAr);
   const [viewMode, setViewMode] = useState<ViewMode>("accrual");
+  const [hasPickedView, setHasPickedView] = useState(false);
+  const settingsQuery = useUserSettings();
+
+  useEffect(() => {
+    if (!hasPickedView && settingsQuery.data?.default_dashboard_view) {
+      setViewMode(settingsQuery.data.default_dashboard_view);
+    }
+  }, [hasPickedView, settingsQuery.data?.default_dashboard_view]);
 
   const [yearStr, monthStr] = monthValue.split("-");
-  const year = Number(yearStr) || new Date().getFullYear();
-  const month = Number(monthStr) || new Date().getMonth() + 1;
+  const year = Number(yearStr) || Number(getCurrentMonthAr().slice(0, 4));
+  const month = Number(monthStr) || Number(getCurrentMonthAr().slice(5, 7));
 
   const summaryQuery = useDashboardSummary(year, month, viewMode);
   const summary = summaryQuery.data;
@@ -125,7 +128,10 @@ export function DashboardPage() {
                 type="button"
                 role="tab"
                 aria-selected={viewMode === option.id}
-                onClick={() => setViewMode(option.id)}
+                onClick={() => {
+                  setHasPickedView(true);
+                  setViewMode(option.id);
+                }}
                 className={cn(
                   "rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm",
                   viewMode === option.id
@@ -419,14 +425,17 @@ export function DashboardPage() {
                           tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
                         />
                         <Tooltip
+                          cursor={{ fill: "var(--accent)", opacity: 0.35 }}
                           formatter={(value) => formatArs(String(value ?? 0))}
                           contentStyle={{
                             backgroundColor: "var(--popover)",
                             borderColor: "var(--border)",
                             color: "var(--popover-foreground)",
                           }}
+                          itemStyle={{ color: "var(--popover-foreground)" }}
+                          labelStyle={{ color: "var(--muted-foreground)" }}
                         />
-                        <Bar dataKey="total" radius={[0, 6, 6, 0]}>
+                        <Bar dataKey="total" name="Total" radius={[0, 6, 6, 0]}>
                           {categoryChartData.map((entry) => (
                             <Cell
                               key={entry.name}
@@ -471,15 +480,19 @@ export function DashboardPage() {
                         />
                         <YAxis hide />
                         <Tooltip
+                          cursor={{ fill: "var(--accent)", opacity: 0.35 }}
                           formatter={(value) => formatArs(String(value ?? 0))}
                           contentStyle={{
                             backgroundColor: "var(--popover)",
                             borderColor: "var(--border)",
                             color: "var(--popover-foreground)",
                           }}
+                          itemStyle={{ color: "var(--popover-foreground)" }}
+                          labelStyle={{ color: "var(--muted-foreground)" }}
                         />
                         <Bar
                           dataKey="total"
+                          name="Total"
                           fill="var(--category-1)"
                           radius={[4, 4, 0, 0]}
                         />
@@ -505,12 +518,15 @@ export function DashboardPage() {
                         />
                         <YAxis hide />
                         <Tooltip
+                          cursor={{ fill: "var(--accent)", opacity: 0.35 }}
                           formatter={(value) => formatArs(String(value ?? 0))}
                           contentStyle={{
                             backgroundColor: "var(--popover)",
                             borderColor: "var(--border)",
                             color: "var(--popover-foreground)",
                           }}
+                          itemStyle={{ color: "var(--popover-foreground)" }}
+                          labelStyle={{ color: "var(--muted-foreground)" }}
                         />
                         <Bar
                           dataKey="ars"
@@ -550,9 +566,18 @@ export function DashboardPage() {
                       className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5 text-sm"
                     >
                       <div className="flex min-w-0 flex-col gap-0.5">
-                        <span className="truncate font-medium">{expense.concept}</span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate font-medium">{expense.concept}</span>
+                          {expense.entry_type === "refund" ? (
+                            <Badge variant="success" className="px-1.5 py-0 text-xs">
+                              {ENTRY_TYPE_LABELS.refund}
+                            </Badge>
+                          ) : null}
+                        </div>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <span>{formatDateAr(expense.expense_date)}</span>
+                          <span className="font-mono tabular-nums">
+                            {formatDateAr(expense.expense_date)}
+                          </span>
                           {expense.category ? (
                             <Badge className={cn("px-1.5 py-0 text-xs", getColorBadgeClass(expense.category.color_token))}>
                               {expense.category.name}
@@ -561,7 +586,15 @@ export function DashboardPage() {
                         </div>
                       </div>
                       <div className="flex flex-col items-end whitespace-nowrap">
-                        <span className="font-medium">{formatArs(expense.total_ars)}</span>
+                        <span
+                          className={cn(
+                            "font-mono font-medium tabular-nums",
+                            expense.entry_type === "refund" && "text-success",
+                          )}
+                        >
+                          {expense.entry_type === "refund" ? "- " : ""}
+                          {formatArs(expense.total_ars)}
+                        </span>
                         <span className="text-xs text-muted-foreground">
                           {EXPENSE_STATUS_LABELS[expense.status] ?? expense.status}
                         </span>
