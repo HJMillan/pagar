@@ -14,6 +14,8 @@ test("v1.5 budgets, incomes without taxes, and dashboard balance", async ({ page
   await page.getByRole("link", { name: /presupuestos/i }).first().click();
   await expect(page).toHaveURL(/\/budgets$/);
   await page.getByLabel("Seleccionar período").fill("2026-12");
+  // auth.spec stores "cash" as the default view; budgets must be checked on accrual here.
+  await page.getByRole("tab", { name: "Devengado" }).click();
 
   await page.getByRole("button", { name: /nuevo presupuesto/i }).click();
   await page.getByLabel("Límite mensual (ARS)").fill("100000");
@@ -54,6 +56,7 @@ test("v1.5 budgets, incomes without taxes, and dashboard balance", async ({ page
   await page.getByRole("link", { name: /dashboard/i }).first().click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.getByLabel("Seleccionar período").fill("2026-12");
+  await page.getByRole("tab", { name: "Devengado" }).click();
   await expect(page.getByText("Balance mensual")).toBeVisible();
   await expect(page.getByText("$ 1.500.000,00").first()).toBeVisible();
   await expect(page.getByText("Alertas de presupuesto")).toBeVisible();
