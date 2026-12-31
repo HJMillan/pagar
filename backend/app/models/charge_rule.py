@@ -8,6 +8,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Numeric,
     SmallInteger,
     String,
@@ -31,6 +32,7 @@ class ChargeRule(Base):
         CheckConstraint(
             "applies_to_currency IN ('ARS', 'USD')", name="ck_charge_rules_currency"
         ),
+        Index("ix_charge_rules_user_id", "user_id"),
     )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)

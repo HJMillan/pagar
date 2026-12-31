@@ -26,6 +26,7 @@ from app.models.tag import Tag
 
 class ExpenseTag(Base):
     __tablename__ = "expense_tags"
+    __table_args__ = (Index("ix_expense_tags_tag_id", "tag_id"),)
 
     expense_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),

@@ -143,6 +143,7 @@ class InstallmentPlan(Base):
             "status IN ('active', 'completed', 'cancelled')",
             name="ck_installment_plans_status",
         ),
+        Index("ix_installment_plans_user_id", "user_id"),
     )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
