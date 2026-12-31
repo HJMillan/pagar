@@ -19,6 +19,7 @@ import {
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import {
   EXPENSE_ORIGIN_LABELS,
@@ -52,9 +53,6 @@ import {
   normalizeDecimalInput,
   toDecimalInput,
 } from "@/utils/format";
-
-const SELECT_CLASS_NAME =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const expenseFormSchema = z
   .object({
@@ -345,7 +343,7 @@ export function ExpenseFormPanel({
           <CardDescription>
             {selectedTemplate
               ? `Precargado desde la plantilla «${selectedTemplate.name}».`
-              : "Los cálculos, cotizaciones e impuestos se procesan en el backend."}
+              : "La conversión y los impuestos se calculan solos. Podés revisarlos en la vista previa."}
           </CardDescription>
         </div>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar formulario">
@@ -379,14 +377,13 @@ export function ExpenseFormPanel({
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="expense-entry-type">Tipo de movimiento</Label>
-              <select
+              <Select
                 id="expense-entry-type"
-                className={SELECT_CLASS_NAME}
                 {...register("entry_type")}
               >
                 <option value="expense">Gasto</option>
                 <option value="refund">Reintegro / devolución</option>
-              </select>
+              </Select>
             </div>
 
             {currentEntryType === "refund" ? (
@@ -404,9 +401,8 @@ export function ExpenseFormPanel({
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="expense-currency">Moneda</Label>
-              <select
+              <Select
                 id="expense-currency"
-                className={SELECT_CLASS_NAME}
                 {...register("currency", {
                   onChange: () => {
                     setEnabledRuleIds(null);
@@ -416,7 +412,7 @@ export function ExpenseFormPanel({
               >
                 <option value="ARS">Pesos (ARS)</option>
                 <option value="USD">Dólares (USD)</option>
-              </select>
+              </Select>
             </div>
 
             <div className="flex flex-col gap-2">
@@ -441,9 +437,8 @@ export function ExpenseFormPanel({
               <>
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="expense-origin">Origen del gasto USD</Label>
-                  <select
+                  <Select
                     id="expense-origin"
-                    className={SELECT_CLASS_NAME}
                     {...register("expense_origin", {
                       onChange: () => {
                         setEnabledRuleIds(null);
@@ -456,14 +451,13 @@ export function ExpenseFormPanel({
                         {label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="expense-usd-settlement">Liquidación</Label>
-                  <select
+                  <Select
                     id="expense-usd-settlement"
-                    className={SELECT_CLASS_NAME}
                     {...register("usd_settlement", {
                       onChange: () => {
                         setEnabledRuleIds(null);
@@ -476,7 +470,7 @@ export function ExpenseFormPanel({
                         {label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="flex flex-col gap-2 sm:col-span-2">
@@ -516,9 +510,8 @@ export function ExpenseFormPanel({
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="expense-payment-method">Medio de pago</Label>
-              <select
+              <Select
                 id="expense-payment-method"
-                className={SELECT_CLASS_NAME}
                 {...register("payment_method", {
                   onChange: () => {
                     previewMutation.reset();
@@ -529,15 +522,14 @@ export function ExpenseFormPanel({
                 <option value="cash">{PAYMENT_METHOD_LABELS.cash}</option>
                 <option value="transfer_wallet">{PAYMENT_METHOD_LABELS.transfer_wallet}</option>
                 <option value="credit_card">{PAYMENT_METHOD_LABELS.credit_card}</option>
-              </select>
+              </Select>
             </div>
 
             {currentPaymentMethod === "credit_card" ? (
               <div className="flex flex-col gap-2 sm:col-span-2">
                 <Label htmlFor="expense-card">Tarjeta</Label>
-                <select
+                <Select
                   id="expense-card"
-                  className={SELECT_CLASS_NAME}
                   {...fieldErrorProps("expense-card", errors.card_id)}
                   {...register("card_id")}
                 >
@@ -547,16 +539,15 @@ export function ExpenseFormPanel({
                       {card.name}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <FieldError fieldId="expense-card" message={errors.card_id?.message} />
               </div>
             ) : null}
 
             <div className="flex flex-col gap-2 sm:col-span-2">
               <Label htmlFor="expense-category">Categoría</Label>
-              <select
+              <Select
                 id="expense-category"
-                className={SELECT_CLASS_NAME}
                 {...register("category_id")}
               >
                 <option value="">Sin categoría</option>
@@ -565,7 +556,7 @@ export function ExpenseFormPanel({
                     {cat.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
 
@@ -612,7 +603,7 @@ export function ExpenseFormPanel({
             <div className="flex flex-col gap-3 rounded-lg border border-border bg-secondary/40 p-4 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-medium">Vista previa del backend</span>
+                  <span className="font-medium">Así queda tu gasto</span>
                   <span className="text-xs text-muted-foreground">
                     {previewMutation.data.exchange_rate && previewMutation.data.rate_date
                       ? `Cotización base: ${formatRateAr(previewMutation.data.exchange_rate)} (${RATE_SOURCE_LABELS[previewMutation.data.rate_source ?? ""] ?? previewMutation.data.rate_source} · ${formatDateAr(previewMutation.data.rate_date)})`

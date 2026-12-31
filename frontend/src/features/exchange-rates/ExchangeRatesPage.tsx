@@ -25,6 +25,7 @@ import {
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { PageSectionSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { RATE_SOURCE_LABELS } from "@/config/tokens";
@@ -44,9 +45,6 @@ import {
   MAX_EXCHANGE_RATE,
   normalizeDecimalInput,
 } from "@/utils/format";
-
-const SELECT_CLASS_NAME =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const manualRateSchema = z.object({
   quote_kind: z.enum(["billete", "divisa"]),
@@ -94,7 +92,7 @@ function QuoteCard({
           <CardDescription>{description}</CardDescription>
         </div>
         {data?.is_fallback_date ? (
-          <Badge variant="outline">
+          <Badge variant="outline" className="shrink-0 whitespace-nowrap">
             <CalendarClock className="mr-1 size-3.5" />
             Última hábil
           </Badge>
@@ -203,7 +201,7 @@ export function ExchangeRatesPage() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Cambio y cotizaciones BNA</h1>
         <p className="text-sm text-muted-foreground">
-          Cotización base sin impuestos (RG 5617 se calcula aparte mediante reglas fiscales).
+          Cotización sin impuestos. Los impuestos se suman aparte, según tus reglas fiscales.
         </p>
       </div>
 
@@ -231,8 +229,7 @@ export function ExchangeRatesPage() {
           <CardHeader>
             <CardTitle>Carga manual de cotización oficial</CardTitle>
             <CardDescription>
-              Disponible solo para administradores. Se guarda con origen manual_admin y tiene
-              prioridad sobre scrapers en la misma fecha.
+              Solo para administradores. Reemplaza a la cotización automática de la misma fecha.
             </CardDescription>
           </CardHeader>
           <form onSubmit={handleSubmit(onSubmitManual)} noValidate>
@@ -249,14 +246,13 @@ export function ExchangeRatesPage() {
               <div className="grid gap-4 sm:grid-cols-4">
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="rate-quote-kind">Tipo</Label>
-                  <select
+                  <Select
                     id="rate-quote-kind"
-                    className={SELECT_CLASS_NAME}
                     {...register("quote_kind")}
                   >
                     <option value="billete">Billete</option>
                     <option value="divisa">Divisa</option>
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -310,12 +306,12 @@ export function ExchangeRatesPage() {
           <div className="flex flex-col gap-1">
             <CardTitle>Historial de cotizaciones</CardTitle>
             <CardDescription>
-              Registros almacenados por fecha hábil y fuente de origen.
+              Cotizaciones guardadas por día hábil y de dónde salió cada una.
             </CardDescription>
           </div>
-          <select
+          <Select
             aria-label="Filtrar por tipo de cotización"
-            className="flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="w-auto"
             value={quoteKindFilter}
             onChange={(e) => {
               setQuoteKindFilter(e.target.value as QuoteKind | "");
@@ -325,7 +321,7 @@ export function ExchangeRatesPage() {
             <option value="">Todos los tipos</option>
             <option value="billete">Billete</option>
             <option value="divisa">Divisa</option>
-          </select>
+          </Select>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {historyQuery.isPending ? (

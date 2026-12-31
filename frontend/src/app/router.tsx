@@ -1,25 +1,24 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
+import {
+  BudgetsPage,
+  CardsPage,
+  DashboardPage,
+  DueDatesPage,
+  ExchangeRatesPage,
+  ExpensesPage,
+  HomePage,
+  IncomesPage,
+  LoginPage,
+  RegisterPage,
+  SettingsPage,
+  StatisticsPage,
+} from "@/app/pages";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/config/routes";
 import { RouteMetaSync } from "@/utils/usePageMeta";
-import { LoginPage } from "@/features/auth/LoginPage";
-import { RegisterPage } from "@/features/auth/RegisterPage";
-import { BudgetsPage } from "@/features/budgets/BudgetsPage";
-import { CardsPage } from "@/features/cards/CardsPage";
-import { DashboardPage } from "@/features/dashboard/DashboardPage";
-import { DueDatesPage } from "@/features/due-dates/DueDatesPage";
-import { ExchangeRatesPage } from "@/features/exchange-rates/ExchangeRatesPage";
-import { ExpensesPage } from "@/features/expenses/ExpensesPage";
-import { IncomesPage } from "@/features/incomes/IncomesPage";
-import { SettingsPage } from "@/features/settings/SettingsPage";
-import { StatisticsPage } from "@/features/statistics/StatisticsPage";
-
-const HomePage = lazy(() =>
-  import("@/features/home/HomePage").then((mod) => ({ default: mod.HomePage })),
-);
 
 function RouteFallback() {
   return (

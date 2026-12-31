@@ -22,6 +22,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
 import { TabList } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
@@ -53,9 +54,6 @@ import {
   normalizeDecimalInput,
   toDecimalInput,
 } from "@/utils/format";
-
-const SELECT_CLASS_NAME =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const incomeSchema = z.object({
   concept: z.string().trim().min(1, "Ingresá un concepto.").max(160),
@@ -273,7 +271,7 @@ export function IncomesPage() {
           <Input
             aria-label="Seleccionar período"
             type="month"
-            className="w-40"
+            className="w-44"
             value={monthValue}
             onChange={(e) => {
               if (e.target.value) setMonthValue(e.target.value);
@@ -408,9 +406,8 @@ export function IncomesPage() {
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="income-source">Tipo</Label>
-                <select
+                <Select
                   id="income-source"
-                  className={SELECT_CLASS_NAME}
                   {...register("source_type")}
                 >
                   {Object.entries(INCOME_SOURCE_LABELS).map(([value, label]) => (
@@ -418,7 +415,7 @@ export function IncomesPage() {
                       {label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -434,14 +431,13 @@ export function IncomesPage() {
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="income-currency">Moneda</Label>
-                <select
+                <Select
                   id="income-currency"
-                  className={SELECT_CLASS_NAME}
                   {...register("currency")}
                 >
                   <option value="ARS">Pesos (ARS)</option>
                   <option value="USD">Dólares (USD)</option>
-                </select>
+                </Select>
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -466,26 +462,24 @@ export function IncomesPage() {
                 <>
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor="income-quote-kind">Tipo de cotización BNA</Label>
-                    <select
+                    <Select
                       id="income-quote-kind"
-                      className={SELECT_CLASS_NAME}
                       {...register("quote_kind")}
                     >
                       <option value="billete">Billete</option>
                       <option value="divisa">Divisa</option>
-                    </select>
+                    </Select>
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="income-rate-side">Punta BNA</Label>
-                    <select
+                    <Label htmlFor="income-rate-side">Valor de compra o venta</Label>
+                    <Select
                       id="income-rate-side"
-                      className={SELECT_CLASS_NAME}
                       {...register("rate_side")}
                     >
                       <option value="buy">Compra</option>
                       <option value="sell">Venta</option>
-                    </select>
+                    </Select>
                   </div>
 
                   <div className="flex flex-col gap-1.5">
@@ -560,16 +554,16 @@ export function IncomesPage() {
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
-        <select
+        <Select
           aria-label="Filtrar ingresos por moneda"
-          className={cn(SELECT_CLASS_NAME, "w-40")}
+          className="w-48"
           value={currencyFilter}
           onChange={(e) => setCurrencyFilter(e.target.value as "" | "ARS" | "USD")}
         >
           <option value="">Todas las monedas</option>
           <option value="ARS">ARS</option>
           <option value="USD">USD</option>
-        </select>
+        </Select>
       </div>
 
       {incomesQuery.isPending ? (

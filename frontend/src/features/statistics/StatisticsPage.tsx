@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
 import { TabList } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
@@ -43,9 +44,6 @@ import {
 } from "@/features/reports/useReports";
 import { cn } from "@/lib/utils";
 import { formatArs, formatPercentAr, formatUsd, getCurrentMonthAr } from "@/utils/format";
-
-const SELECT_CLASS_NAME =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function StatisticsPage() {
   const [dateFrom, setDateFrom] = useState("");
@@ -266,9 +264,8 @@ export function StatisticsPage() {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="stats-category">Categoría</Label>
-            <select
+            <Select
               id="stats-category"
-              className={SELECT_CLASS_NAME}
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
             >
@@ -278,26 +275,24 @@ export function StatisticsPage() {
                   {cat.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="stats-currency">Moneda</Label>
-            <select
+            <Select
               id="stats-currency"
-              className={SELECT_CLASS_NAME}
               value={currency}
               onChange={(e) => setCurrency(e.target.value as "ARS" | "USD" | "")}
             >
               <option value="">Todas</option>
               <option value="ARS">ARS</option>
               <option value="USD">USD</option>
-            </select>
+            </Select>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="stats-method">Medio de pago</Label>
-            <select
+            <Select
               id="stats-method"
-              className={SELECT_CLASS_NAME}
               value={paymentMethod}
               onChange={(e) =>
                 setPaymentMethod(
@@ -311,13 +306,12 @@ export function StatisticsPage() {
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="stats-origin">Origen USD</Label>
-            <select
+            <Select
               id="stats-origin"
-              className={SELECT_CLASS_NAME}
               value={expenseOrigin}
               onChange={(e) =>
                 setExpenseOrigin(
@@ -336,13 +330,12 @@ export function StatisticsPage() {
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="stats-card">Tarjeta</Label>
-            <select
+            <Select
               id="stats-card"
-              className={SELECT_CLASS_NAME}
               value={cardId}
               onChange={(e) => setCardId(e.target.value)}
             >
@@ -352,7 +345,7 @@ export function StatisticsPage() {
                   {card.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="stats-search">Buscar concepto</Label>
@@ -458,7 +451,7 @@ export function StatisticsPage() {
                       </span>
                     </div>
                     <div className="flex items-center justify-between border-t border-border pt-3">
-                      <span className="text-sm font-medium">Variación YoY</span>
+                      <span className="text-sm font-medium">Variación interanual</span>
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-sm">
                           {formatArs(yoy.delta_ars)}

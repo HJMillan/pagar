@@ -16,6 +16,7 @@ import {
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import {
@@ -30,9 +31,6 @@ import {
   useDeleteCardMutation,
 } from "@/features/cards/useCards";
 import { cn } from "@/lib/utils";
-
-const SELECT_CLASS_NAME =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function CardPreviewVisual({ card }: { card: CreditCard }) {
   return (
@@ -184,9 +182,8 @@ export function CardsTab() {
 
             <div className="flex flex-col gap-1.5 sm:col-span-2">
               <Label htmlFor="card-color">Color</Label>
-              <select
+              <Select
                 id="card-color"
-                className={SELECT_CLASS_NAME}
                 value={colorToken}
                 onChange={(e) => setColorToken(e.target.value)}
               >
@@ -195,7 +192,7 @@ export function CardsTab() {
                     {opt.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div className="flex items-end sm:col-span-2">

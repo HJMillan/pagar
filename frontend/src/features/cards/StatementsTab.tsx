@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import {
@@ -38,9 +39,6 @@ import {
   normalizeDecimalInput,
   toDecimalInput,
 } from "@/utils/format";
-
-const SELECT_CLASS_NAME =
-  "flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const STATEMENT_STATUS_LABELS: Record<StatementStatus, string> = {
   open: "Abierto",
@@ -146,9 +144,9 @@ function StatementExpensesList({
                     setRates((prev) => ({ ...prev, [exp.id]: e.target.value }))
                   }
                 />
-                <select
+                <Select
                   aria-label={`Liquidación USD ${exp.concept}`}
-                  className="flex h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-8 w-auto px-2 py-1 text-xs"
                   value={settlements[exp.id] ?? exp.usd_settlement ?? "ars_card"}
                   onChange={(e) =>
                     setSettlements((prev) => ({
@@ -159,7 +157,7 @@ function StatementExpensesList({
                 >
                   <option value="ars_card">Dólar tarjeta</option>
                   <option value="own_usd">Dólares propios</option>
-                </select>
+                </Select>
                 <Button
                   type="button"
                   size="sm"
@@ -376,9 +374,9 @@ export function StatementsTab() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <select
+        <Select
           aria-label="Filtrar resúmenes por tarjeta"
-          className={SELECT_CLASS_NAME}
+          className="w-auto"
           value={cardId}
           onChange={(e) => setCardId(e.target.value)}
         >
@@ -388,11 +386,11 @@ export function StatementsTab() {
               {card.name}
             </option>
           ))}
-        </select>
+        </Select>
 
-        <select
+        <Select
           aria-label="Filtrar resúmenes por estado"
-          className={SELECT_CLASS_NAME}
+          className="w-auto"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as StatementStatus | "")}
         >
@@ -400,7 +398,7 @@ export function StatementsTab() {
           <option value="open">Abierto</option>
           <option value="closed">Confirmado</option>
           <option value="paid">Pagado</option>
-        </select>
+        </Select>
       </div>
 
       {statementsQuery.isPending ? (

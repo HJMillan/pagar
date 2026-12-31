@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -28,6 +29,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Select } from "@/components/ui/select";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
@@ -57,8 +59,9 @@ import {
 import { cn } from "@/lib/utils";
 import { formatArs, formatDateAr, formatUsd } from "@/utils/format";
 
-const SELECT_CLASS_NAME =
-  "flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+/** Columns apply when the list itself has room, regardless of the sidebar being collapsed. */
+const WIDE_COLUMNS =
+  "@min-[52rem]:grid-cols-[84px_minmax(0,1fr)_130px_132px_100px_120px]";
 
 export function ExpensesPage() {
   const [page, setPage] = useState(1);
@@ -72,6 +75,7 @@ export function ExpensesPage() {
   const [cardId, setCardId] = useState("");
   const [monthFilter, setMonthFilter] = useState("");
 
+  const [showFilters, setShowFilters] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showCsvImport, setShowCsvImport] = useState(false);
@@ -131,6 +135,17 @@ export function ExpensesPage() {
       cardId ||
       monthFilter,
   );
+
+  // The search box is always visible, so only the collapsible filters are counted.
+  const collapsedFilterCount = [
+    categoryId,
+    tagId,
+    currencyFilter,
+    entryTypeFilter,
+    paymentMethod,
+    cardId,
+    monthFilter,
+  ].filter(Boolean).length;
 
   const clearFilters = () => {
     setSearch("");
@@ -235,13 +250,13 @@ export function ExpensesPage() {
             Registrá, filtrá, repetí o cargá gastos frecuentes con plantillas.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-3 gap-2 max-sm:[&>button]:px-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <Button
             variant="outline"
             disabled={exportCsvMutation.isPending}
             onClick={handleExportCsv}
           >
-            <Download data-icon="inline-start" />
+            <Download data-icon="inline-start" className="max-sm:hidden" />
             Exportar CSV
           </Button>
           <Button
@@ -252,7 +267,7 @@ export function ExpensesPage() {
               setShowForm(false);
             }}
           >
-            <Upload data-icon="inline-start" />
+            <Upload data-icon="inline-start" className="max-sm:hidden" />
             Importar CSV
           </Button>
           <Button
@@ -263,10 +278,11 @@ export function ExpensesPage() {
               setShowForm(false);
             }}
           >
-            <Bookmark data-icon="inline-start" />
+            <Bookmark data-icon="inline-start" className="max-sm:hidden" />
             Plantillas
           </Button>
           <Button
+            className="col-span-3"
             onClick={() => {
               setShowCsvImport(false);
               openNewForm();
@@ -325,7 +341,7 @@ export function ExpensesPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="relative min-w-52 flex-1">
+            <div className="relative min-w-36 flex-1 md:min-w-52">
               <Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" />
               <Input
                 aria-label="Buscar por concepto"
@@ -339,113 +355,133 @@ export function ExpensesPage() {
               />
             </div>
 
-            <Input
-              aria-label="Filtrar por mes"
-              type="month"
-              className="w-44"
-              value={monthFilter}
-              onChange={(e) => {
-                setMonthFilter(e.target.value);
-                setPage(1);
-              }}
-            />
-
-            <select
-              aria-label="Filtrar por categoría"
-              className={SELECT_CLASS_NAME}
-              value={categoryId}
-              onChange={(e) => {
-                setCategoryId(e.target.value);
-                setPage(1);
-              }}
+            <Button
+              type="button"
+              variant="outline"
+              className="md:hidden"
+              aria-expanded={showFilters}
+              aria-controls="expense-filters"
+              onClick={() => setShowFilters((prev) => !prev)}
             >
-              <option value="">Todas las categorías</option>
-              {(categoriesQuery.data ?? []).map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+              <SlidersHorizontal data-icon="inline-start" />
+              {collapsedFilterCount > 0 ? `Filtros (${collapsedFilterCount})` : "Filtros"}
+            </Button>
 
-            <select
-              aria-label="Filtrar por etiqueta"
-              className={SELECT_CLASS_NAME}
-              value={tagId}
-              onChange={(e) => {
-                setTagId(e.target.value);
-                setPage(1);
-              }}
+            <div
+              id="expense-filters"
+              className={cn(
+                "w-full grid-cols-2 gap-2 md:contents",
+                showFilters ? "grid" : "hidden",
+              )}
             >
-              <option value="">Todas las etiquetas</option>
-              {(tagsQuery.data ?? []).map((tag) => (
-                <option key={tag.id} value={tag.id}>
-                  {tag.name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filtrar por moneda"
-              className={SELECT_CLASS_NAME}
-              value={currencyFilter}
-              onChange={(e) => {
-                setCurrencyFilter(e.target.value as "ARS" | "USD" | "");
-                setPage(1);
-              }}
-            >
-              <option value="">Todas las monedas</option>
-              <option value="ARS">ARS</option>
-              <option value="USD">USD</option>
-            </select>
-
-            <select
-              aria-label="Filtrar por medio de pago"
-              className={SELECT_CLASS_NAME}
-              value={paymentMethod}
-              onChange={(e) => {
-                setPaymentMethod(e.target.value as PaymentMethod | "");
-                setPage(1);
-              }}
-            >
-              <option value="">Todos los medios</option>
-              <option value="debit">{PAYMENT_METHOD_LABELS.debit}</option>
-              <option value="cash">{PAYMENT_METHOD_LABELS.cash}</option>
-              <option value="transfer_wallet">{PAYMENT_METHOD_LABELS.transfer_wallet}</option>
-              <option value="credit_card">{PAYMENT_METHOD_LABELS.credit_card}</option>
-            </select>
-
-            {(cardsQuery.data ?? []).length > 0 ? (
-              <select
-                aria-label="Filtrar por tarjeta"
-                className={SELECT_CLASS_NAME}
-                value={cardId}
+              <Input
+                aria-label="Filtrar por mes"
+                type="month"
+                className="col-span-2 md:w-44"
+                value={monthFilter}
                 onChange={(e) => {
-                  setCardId(e.target.value);
+                  setMonthFilter(e.target.value);
+                  setPage(1);
+                }}
+              />
+
+              <Select
+                aria-label="Filtrar por categoría"
+                className="md:w-auto"
+                value={categoryId}
+                onChange={(e) => {
+                  setCategoryId(e.target.value);
                   setPage(1);
                 }}
               >
-                <option value="">Todas las tarjetas</option>
-                {(cardsQuery.data ?? []).map((card) => (
-                  <option key={card.id} value={card.id}>
-                    {card.name}
+                <option value="">Categoría</option>
+                {(categoriesQuery.data ?? []).map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
                   </option>
                 ))}
-              </select>
-            ) : null}
+              </Select>
 
-            <select
-              aria-label="Filtrar por tipo de movimiento"
-              className={SELECT_CLASS_NAME}
-              value={entryTypeFilter}
-              onChange={(e) => {
-                setEntryTypeFilter(e.target.value as "expense" | "refund" | "");
-                setPage(1);
-              }}
-            >
-              <option value="">Gastos y reintegros</option>
-              <option value="expense">Solo gastos</option>
-              <option value="refund">Solo reintegros</option>
-            </select>
+              <Select
+                aria-label="Filtrar por etiqueta"
+                className="md:w-auto"
+                value={tagId}
+                onChange={(e) => {
+                  setTagId(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">Etiqueta</option>
+                {(tagsQuery.data ?? []).map((tag) => (
+                  <option key={tag.id} value={tag.id}>
+                    {tag.name}
+                  </option>
+                ))}
+              </Select>
+
+              <Select
+                aria-label="Filtrar por moneda"
+                className="md:w-auto"
+                value={currencyFilter}
+                onChange={(e) => {
+                  setCurrencyFilter(e.target.value as "ARS" | "USD" | "");
+                  setPage(1);
+                }}
+              >
+                <option value="">Moneda</option>
+                <option value="ARS">ARS</option>
+                <option value="USD">USD</option>
+              </Select>
+
+              <Select
+                aria-label="Filtrar por medio de pago"
+                className="md:w-auto"
+                value={paymentMethod}
+                onChange={(e) => {
+                  setPaymentMethod(e.target.value as PaymentMethod | "");
+                  setPage(1);
+                }}
+              >
+                <option value="">Medio de pago</option>
+                <option value="debit">{PAYMENT_METHOD_LABELS.debit}</option>
+                <option value="cash">{PAYMENT_METHOD_LABELS.cash}</option>
+                <option value="transfer_wallet">{PAYMENT_METHOD_LABELS.transfer_wallet}</option>
+                <option value="credit_card">{PAYMENT_METHOD_LABELS.credit_card}</option>
+              </Select>
+
+              {(cardsQuery.data ?? []).length > 0 ? (
+                <Select
+                  aria-label="Filtrar por tarjeta"
+                  className="md:w-auto"
+                  value={cardId}
+                  onChange={(e) => {
+                    setCardId(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">Tarjeta</option>
+                  {(cardsQuery.data ?? []).map((card) => (
+                    <option key={card.id} value={card.id}>
+                      {card.name}
+                    </option>
+                  ))}
+                </Select>
+              ) : null}
+
+              <Select
+                aria-label="Filtrar por tipo de movimiento"
+                className="md:w-auto"
+                value={entryTypeFilter}
+                onChange={(e) => {
+                  setEntryTypeFilter(e.target.value as "expense" | "refund" | "");
+                  setPage(1);
+                }}
+              >
+                <option value="">Tipo</option>
+                <option value="expense">Solo gastos</option>
+                <option value="refund">Solo reintegros</option>
+              </Select>
+            </div>
 
             {hasActiveFilters ? (
               <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
@@ -471,11 +507,15 @@ export function ExpensesPage() {
               </Button>
             </div>
           ) : (
-            <div className="flex flex-col gap-2">
-              <div className="hidden grid-cols-[100px_1fr_140px_150px_130px_110px_120px] gap-3 border-b border-border px-3 pb-2 text-xs font-medium text-muted-foreground lg:grid">
+            <div className="@container flex flex-col gap-2">
+              <div
+                className={cn(
+                  "hidden gap-3 border-b border-border px-3 pb-2 text-xs font-medium text-muted-foreground @min-[52rem]:grid",
+                  WIDE_COLUMNS,
+                )}
+              >
                 <span>Fecha</span>
                 <span>Concepto</span>
-                <span>Categoría</span>
                 <span>Medio</span>
                 <span className="text-right">Total</span>
                 <span>Estado</span>
@@ -506,40 +546,31 @@ export function ExpensesPage() {
                         },
                       ]}
                     >
-                      <div className="grid items-center gap-3 rounded-lg border border-border/70 bg-card px-3 py-3 text-sm lg:grid-cols-[100px_1fr_140px_150px_130px_110px_120px]">
-                        <span className="font-mono whitespace-nowrap text-xs text-muted-foreground tabular-nums lg:text-sm">
-                          {formatDateAr(expense.expense_date)}
-                        </span>
-
-                        <div className="flex min-w-0 flex-col gap-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="truncate font-medium">{expense.concept}</span>
-                            {expense.entry_type === "refund" ? (
-                              <Badge variant="success" className="px-2 py-0 text-xs">
-                                {ENTRY_TYPE_LABELS.refund}
-                              </Badge>
-                            ) : null}
-                          </div>
-                          {expense.tags.length > 0 ? (
-                            <div className="flex flex-wrap gap-1">
-                              {expense.tags.map((tag) => (
-                                <Badge
-                                  key={tag.id}
-                                  className={cn(
-                                    "px-2 py-0 text-xs",
-                                    getColorBadgeClass(tag.color_token),
-                                  )}
-                                >
-                                  {tag.name}
-                                </Badge>
-                              ))}
-                            </div>
+                      <div
+                        className={cn(
+                          "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 rounded-lg border border-border/70 bg-card px-3 py-3 text-sm @min-[52rem]:items-center",
+                          WIDE_COLUMNS,
+                        )}
+                      >
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5 @min-[52rem]:col-start-2 @min-[52rem]:row-start-1 @min-[52rem]:self-end">
+                          <span className="min-w-0 font-medium break-words">
+                            {expense.concept}
+                          </span>
+                          {expense.entry_type === "refund" ? (
+                            <Badge variant="success" className="px-2 py-0 text-xs">
+                              {ENTRY_TYPE_LABELS.refund}
+                            </Badge>
                           ) : null}
                         </div>
 
-                        <div className="whitespace-nowrap">
+                        <div className="col-span-2 row-start-2 flex flex-wrap gap-1 @min-[52rem]:col-span-1 @min-[52rem]:col-start-2 @min-[52rem]:self-start">
                           {expense.category ? (
-                            <Badge className={getColorBadgeClass(expense.category.color_token)}>
+                            <Badge
+                              className={cn(
+                                "px-2 py-0 text-xs",
+                                getColorBadgeClass(expense.category.color_token),
+                              )}
+                            >
                               <span
                                 className={cn(
                                   "size-1.5 rounded-full",
@@ -552,20 +583,27 @@ export function ExpensesPage() {
                           ) : (
                             <span className="text-xs text-muted-foreground">Sin categoría</span>
                           )}
+                          {expense.tags.map((tag) => (
+                            <Badge
+                              key={tag.id}
+                              className={cn(
+                                "px-2 py-0 text-xs",
+                                getColorBadgeClass(tag.color_token),
+                              )}
+                            >
+                              {tag.name}
+                            </Badge>
+                          ))}
                         </div>
-
-                        <span className="truncate text-muted-foreground">
-                          {PAYMENT_METHOD_LABELS[expense.payment_method] ?? expense.payment_method}
-                        </span>
 
                         <div
                           className={cn(
-                            "font-mono font-medium whitespace-nowrap tabular-nums lg:text-right",
+                            "text-right font-mono font-medium whitespace-nowrap tabular-nums @min-[52rem]:col-start-4 @min-[52rem]:row-span-2 @min-[52rem]:row-start-1",
                             expense.entry_type === "refund" && "text-success",
                           )}
                         >
                           {expense.currency === "USD" ? (
-                            <div className="flex flex-col lg:items-end">
+                            <div className="flex flex-col items-end">
                               <span>
                                 {expense.entry_type === "refund" ? "- " : ""}
                                 {formatUsd(expense.amount)}
@@ -583,13 +621,26 @@ export function ExpensesPage() {
                           )}
                         </div>
 
-                        <div className="whitespace-nowrap">
-                          <Badge variant="outline">
-                            {EXPENSE_STATUS_LABELS[expense.status] ?? expense.status}
-                          </Badge>
+                        {/* Narrow: one wrapped line. Wide: each child becomes its own column. */}
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 self-center text-xs text-muted-foreground @min-[52rem]:contents">
+                          <span className="font-mono whitespace-nowrap tabular-nums @min-[52rem]:col-start-1 @min-[52rem]:row-span-2 @min-[52rem]:row-start-1">
+                            {formatDateAr(expense.expense_date)}
+                          </span>
+                          <span className="whitespace-nowrap @min-[52rem]:col-start-5 @min-[52rem]:row-span-2 @min-[52rem]:row-start-1">
+                            <Badge
+                              variant="outline"
+                              className="border-0 p-0 font-normal text-muted-foreground @min-[52rem]:border @min-[52rem]:px-2 @min-[52rem]:font-medium @min-[52rem]:text-foreground"
+                            >
+                              {EXPENSE_STATUS_LABELS[expense.status] ?? expense.status}
+                            </Badge>
+                          </span>
+                          <span className="@min-[52rem]:col-start-3 @min-[52rem]:row-span-2 @min-[52rem]:row-start-1 @min-[52rem]:text-sm">
+                            {PAYMENT_METHOD_LABELS[expense.payment_method] ??
+                              expense.payment_method}
+                          </span>
                         </div>
 
-                        <div className="flex items-center gap-1 lg:justify-end">
+                        <div className="flex items-center justify-end self-center @min-[52rem]:col-start-6 @min-[52rem]:row-span-2 @min-[52rem]:row-start-1">
                           <Button
                             variant="ghost"
                             size="icon"

@@ -14,6 +14,7 @@ import {
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { EXPENSE_ORIGIN_LABELS, USD_SETTLEMENT_LABELS } from "@/config/tokens";
@@ -32,9 +33,6 @@ import {
   isValidPositiveDecimal,
   normalizeDecimalInput,
 } from "@/utils/format";
-
-const SELECT_CLASS_NAME =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const PLAN_STATUS_LABELS: Record<string, string> = {
   active: "Activo",
@@ -169,9 +167,8 @@ export function InstallmentsTab() {
             >
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="plan-card">Tarjeta</Label>
-                <select
+                <Select
                   id="plan-card"
-                  className={SELECT_CLASS_NAME}
                   value={effectiveCardId}
                   onChange={(e) => setCardId(e.target.value)}
                 >
@@ -180,7 +177,7 @@ export function InstallmentsTab() {
                       {card.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div className="flex flex-col gap-1.5 sm:col-span-2">
@@ -205,22 +202,20 @@ export function InstallmentsTab() {
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="plan-currency">Moneda</Label>
-                <select
+                <Select
                   id="plan-currency"
-                  className={SELECT_CLASS_NAME}
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value as "ARS" | "USD")}
                 >
                   <option value="ARS">ARS</option>
                   <option value="USD">USD</option>
-                </select>
+                </Select>
               </div>
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="plan-input-mode">Modo de ingreso</Label>
-                <select
+                <Select
                   id="plan-input-mode"
-                  className={SELECT_CLASS_NAME}
                   value={inputMode}
                   onChange={(e) =>
                     setInputMode(e.target.value as "total" | "per_installment")
@@ -228,7 +223,7 @@ export function InstallmentsTab() {
                 >
                   <option value="total">Monto total</option>
                   <option value="per_installment">Valor por cuota</option>
-                </select>
+                </Select>
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -297,9 +292,8 @@ export function InstallmentsTab() {
                 <>
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor="plan-origin">Origen USD</Label>
-                    <select
+                    <Select
                       id="plan-origin"
-                      className={SELECT_CLASS_NAME}
                       value={expenseOrigin}
                       onChange={(e) =>
                         setExpenseOrigin(
@@ -316,14 +310,13 @@ export function InstallmentsTab() {
                           {label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
 
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor="plan-settlement">Liquidación USD</Label>
-                    <select
+                    <Select
                       id="plan-settlement"
-                      className={SELECT_CLASS_NAME}
                       value={usdSettlement}
                       onChange={(e) =>
                         setUsdSettlement(e.target.value as "own_usd" | "ars_card")
@@ -334,7 +327,7 @@ export function InstallmentsTab() {
                           {label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
                 </>
               ) : null}

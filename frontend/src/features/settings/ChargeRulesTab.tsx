@@ -16,6 +16,7 @@ import {
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { CALCULATION_BASE_LABELS } from "@/config/tokens";
@@ -27,9 +28,6 @@ import {
   useUpdateChargeRuleMutation,
 } from "@/features/exchange-rates/useExchangeRates";
 import { formatDateAr, normalizeDecimalInput, toDecimalInput } from "@/utils/format";
-
-const SELECT_CLASS_NAME =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 interface RuleRowProps {
   rule: ChargeRule;
@@ -313,22 +311,20 @@ export function ChargeRulesTab() {
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="new-rule-currency">Moneda</Label>
-              <select
+              <Select
                 id="new-rule-currency"
-                className={SELECT_CLASS_NAME}
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value as "USD" | "ARS")}
               >
                 <option value="USD">USD</option>
                 <option value="ARS">ARS</option>
-              </select>
+              </Select>
             </div>
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="new-rule-base">Base de cálculo</Label>
-              <select
+              <Select
                 id="new-rule-base"
-                className={SELECT_CLASS_NAME}
                 value={calculationBase}
                 onChange={(e) =>
                   setCalculationBase(e.target.value as "BASE_AMOUNT" | "AMOUNT_WITH_TAX")
@@ -336,7 +332,7 @@ export function ChargeRulesTab() {
               >
                 <option value="BASE_AMOUNT">Base sin impuestos</option>
                 <option value="AMOUNT_WITH_TAX">Base + impuestos previos</option>
-              </select>
+              </Select>
             </div>
 
             <div className="flex flex-col gap-1.5">

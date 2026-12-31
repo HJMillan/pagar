@@ -17,6 +17,7 @@ import {
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import {
   COLOR_TOKEN_OPTIONS,
@@ -26,9 +27,6 @@ import {
 import { EXPENSE_QUERY_KEYS, useTags } from "@/features/expenses/useExpenses";
 import { cn } from "@/lib/utils";
 import { apiClient, extractApiErrorMessage } from "@/services/api/client";
-
-const SELECT_CLASS_NAME =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function TagsTab() {
   const queryClient = useQueryClient();
@@ -126,9 +124,8 @@ export function TagsTab() {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="tag-color">Color</Label>
-            <select
+            <Select
               id="tag-color"
-              className={SELECT_CLASS_NAME}
               value={colorToken}
               onChange={(e) => setColorToken(e.target.value)}
             >
@@ -137,7 +134,7 @@ export function TagsTab() {
                   {opt.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="flex items-end">
             <Button type="submit" disabled={createMutation.isPending}>

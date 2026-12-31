@@ -182,6 +182,13 @@ describe("DueDatesPage", () => {
     await user.type(screen.getByLabelText("Concepto"), "Spotify");
     await user.selectOptions(screen.getByLabelText("Tipo"), "subscription");
     await user.type(screen.getByLabelText("Importe"), "5500");
+
+    // Checking another tab must not discard what was already typed.
+    await user.click(screen.getByRole("tab", { name: "Calendario" }));
+    await user.click(screen.getByRole("tab", { name: "Recurrentes y suscripciones" }));
+    expect(screen.getByLabelText("Concepto")).toHaveValue("Spotify");
+    expect(screen.getByLabelText("Importe")).toHaveValue("5500");
+
     await user.click(screen.getByRole("button", { name: "Crear recurrente" }));
 
     await waitFor(() => {

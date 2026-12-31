@@ -18,6 +18,7 @@ import {
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { TabList, TabPanel } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { AUTH_QUERY_KEYS, useProvinces } from "@/features/auth/useAuth";
@@ -39,9 +40,6 @@ const settingsSchema = z.object({
 });
 
 type SettingsFormValues = z.infer<typeof settingsSchema>;
-
-const SELECT_CLASS_NAME =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const SETTINGS_TABS = [
   { id: "preferences", label: "Preferencias" },
@@ -187,21 +185,19 @@ export function SettingsPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="settings-currency">Moneda por defecto</Label>
-                <select
+                <Select
                   id="settings-currency"
-                  className={SELECT_CLASS_NAME}
                   {...register("default_currency")}
                 >
                   <option value="ARS">Pesos (ARS)</option>
                   <option value="USD">Dólares (USD)</option>
-                </select>
+                </Select>
               </div>
 
               <div className="flex flex-col gap-2">
                 <Label htmlFor="settings-province">Provincia (referencia IIBB)</Label>
-                <select
+                <Select
                   id="settings-province"
-                  className={SELECT_CLASS_NAME}
                   {...register("province_code")}
                 >
                   {(provincesQuery.data ?? []).map((province) => (
@@ -209,56 +205,52 @@ export function SettingsPage() {
                       {province.name} ({formatPercentAr(province.default_iibb_percentage)})
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div className="flex flex-col gap-2">
                 <Label htmlFor="settings-quote-kind">Tipo de cotización BNA</Label>
-                <select
+                <Select
                   id="settings-quote-kind"
-                  className={SELECT_CLASS_NAME}
                   {...register("default_quote_kind")}
                 >
                   <option value="billete">Billete</option>
                   <option value="divisa">Divisa</option>
-                </select>
+                </Select>
               </div>
 
               <div className="flex flex-col gap-2">
-                <Label htmlFor="settings-rate-side">Punta BNA por defecto</Label>
-                <select
+                <Label htmlFor="settings-rate-side">Valor de compra o venta</Label>
+                <Select
                   id="settings-rate-side"
-                  className={SELECT_CLASS_NAME}
                   {...register("default_rate_side")}
                 >
                   <option value="sell">Venta</option>
                   <option value="buy">Compra</option>
-                </select>
+                </Select>
               </div>
 
               <div ref={themeFieldRef} className="flex flex-col gap-2">
                 <Label htmlFor="settings-theme">Tema visual</Label>
-                <select
+                <Select
                   id="settings-theme"
-                  className={SELECT_CLASS_NAME}
                   {...register("theme")}
                 >
                   <option value="system">Sistema</option>
                   <option value="dark">Oscuro</option>
                   <option value="light">Claro</option>
-                </select>
+                </Select>
               </div>
 
               <div className="flex flex-col gap-2">
                 <Label htmlFor="settings-dashboard-view">Vista del dashboard</Label>
-                <select
+                <Select
                   id="settings-dashboard-view"
-                  className={SELECT_CLASS_NAME}
                   {...register("default_dashboard_view")}
                 >
                   <option value="accrual">Devengado (fecha de compra/cuota)</option>
                   <option value="cash">Caja (mes de pago del resumen)</option>
-                </select>
+                </Select>
               </div>
             </div>
           </CardContent>

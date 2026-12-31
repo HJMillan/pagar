@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
+import { Select } from "@/components/ui/select";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,9 +62,6 @@ import {
   normalizeDecimalInput,
   toDecimalInput,
 } from "@/utils/format";
-
-const SELECT_CLASS_NAME =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const budgetSchema = z.object({
   category_id: z.string(),
@@ -248,7 +246,7 @@ export function BudgetsPage() {
           <Input
             aria-label="Seleccionar período"
             type="month"
-            className="w-40"
+            className="w-44"
             value={monthValue}
             onChange={(e) => {
               if (e.target.value) setMonthValue(e.target.value);
@@ -314,9 +312,8 @@ export function BudgetsPage() {
             >
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="budget-category">Alcance / Categoría</Label>
-                <select
+                <Select
                   id="budget-category"
-                  className={SELECT_CLASS_NAME}
                   disabled={Boolean(editing)}
                   {...register("category_id")}
                 >
@@ -326,7 +323,7 @@ export function BudgetsPage() {
                       {cat.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div className="flex flex-col gap-1.5">

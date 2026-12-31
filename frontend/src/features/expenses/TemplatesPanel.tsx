@@ -16,6 +16,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import { PAYMENT_METHOD_LABELS } from "@/config/tokens";
 import {
@@ -30,9 +31,6 @@ import {
   isValidPositiveDecimal,
   normalizeDecimalInput,
 } from "@/utils/format";
-
-const SELECT_CLASS_NAME =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const templateSchema = z.object({
   name: z.string().trim().min(1, "Ingresá un nombre.").max(80),
@@ -194,22 +192,22 @@ export function TemplatesPanel({
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="tpl-method">Medio de pago</Label>
-              <select id="tpl-method" className={SELECT_CLASS_NAME} {...register("payment_method")}>
+              <Select id="tpl-method" {...register("payment_method")}>
                 <option value="debit">{PAYMENT_METHOD_LABELS.debit}</option>
                 <option value="cash">{PAYMENT_METHOD_LABELS.cash}</option>
                 <option value="transfer_wallet">{PAYMENT_METHOD_LABELS.transfer_wallet}</option>
-              </select>
+              </Select>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="tpl-category">Categoría</Label>
-              <select id="tpl-category" className={SELECT_CLASS_NAME} {...register("category_id")}>
+              <Select id="tpl-category" {...register("category_id")}>
                 <option value="">Sin categoría</option>
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
           <div>

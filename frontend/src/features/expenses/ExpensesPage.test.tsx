@@ -167,6 +167,38 @@ describe("ExpensesPage", () => {
     });
   });
 
+  it("collapses the filters on small screens and shows how many are active", async () => {
+    let lastCurrency: string | null = null;
+    server.use(
+      http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
+      http.get("*/api/v1/tags", () => HttpResponse.json([])),
+      http.get("*/api/v1/cards", () => HttpResponse.json([])),
+      http.get("*/api/v1/expense-templates", () => HttpResponse.json([])),
+      http.get("*/api/v1/expenses", ({ request }) => {
+        lastCurrency = new URL(request.url).searchParams.get("currency");
+        return HttpResponse.json({
+          items: [SAMPLE_EXPENSE],
+          page: 1,
+          page_size: 10,
+          total: 1,
+          total_pages: 1,
+        });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderExpenses();
+
+    const toggle = screen.getByRole("button", { name: "Filtros" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    await user.selectOptions(screen.getByLabelText("Filtrar por moneda"), "USD");
+    await waitFor(() => expect(lastCurrency).toBe("USD"));
+    expect(screen.getByRole("button", { name: "Filtros (1)" })).toBeInTheDocument();
+  });
+
   it("asks for confirmation before deleting an expense", async () => {
     let deleteCalls = 0;
     server.use(

@@ -18,6 +18,7 @@ import {
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/config/routes";
 import {
@@ -36,9 +37,6 @@ const registerSchema = z.object({
 });
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
-
-const SELECT_CLASS_NAME =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -171,9 +169,8 @@ export function RegisterPage() {
 
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="register-province">Provincia (referencia IIBB)</Label>
-                  <select
+                  <Select
                     id="register-province"
-                    className={SELECT_CLASS_NAME}
                     {...fieldErrorProps("register-province", errors.province_code)}
                     {...register("province_code")}
                   >
@@ -188,7 +185,7 @@ export function RegisterPage() {
                         Ciudad Autónoma de Buenos Aires (CABA) (2.00%)
                       </option>
                     )}
-                  </select>
+                  </Select>
                   <p className="text-xs text-muted-foreground">
                     Se usa para crear tus reglas iniciales de IIBB digital; podés editarlas luego en
                     Ajustes.

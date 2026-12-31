@@ -1,11 +1,20 @@
+import { Suspense, useEffect } from "react";
 import { Navigate } from "react-router-dom";
 
+import { prefetchPrivatePages } from "@/app/pages";
 import { AppShell } from "@/components/layout/AppShell";
+import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/config/routes";
 import { useCurrentUser } from "@/features/auth/useAuth";
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { data: user, isPending } = useCurrentUser();
+  const isAuthenticated = Boolean(user);
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    return prefetchPrivatePages();
+  }, [isAuthenticated]);
 
   if (isPending) {
     return (
@@ -19,5 +28,11 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to={ROUTES.login} replace />;
   }
 
-  return <AppShell>{children}</AppShell>;
+  return (
+    <AppShell>
+      <Suspense fallback={<PageSectionSkeleton rows={6} label="Cargando sección..." />}>
+        {children}
+      </Suspense>
+    </AppShell>
+  );
 }

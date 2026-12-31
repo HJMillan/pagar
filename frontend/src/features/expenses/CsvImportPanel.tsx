@@ -73,7 +73,7 @@ export function CsvImportPanel({ onClose }: CsvImportPanelProps) {
         <div className="flex flex-col gap-1">
           <CardTitle>Importar gastos desde CSV</CardTitle>
           <CardDescription>
-            Validación todo-o-nada: si una sola fila tiene error, no se importa ningún gasto.
+            Si una sola fila tiene un error, no se importa ningún gasto y te mostramos qué corregir.
           </CardDescription>
         </div>
         <Button type="button" variant="ghost" size="icon" aria-label="Cerrar importación" onClick={onClose}>

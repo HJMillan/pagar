@@ -103,7 +103,7 @@ export function DashboardPage() {
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
           <p className="text-sm text-muted-foreground">
-            Resumen mensual sincronizado al centavo con tus movimientos.
+            Tus gastos, ingresos y próximos vencimientos del mes.
           </p>
         </div>
 
