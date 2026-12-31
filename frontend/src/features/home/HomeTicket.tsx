@@ -104,7 +104,13 @@ const TICKET_TAB = "rounded-none py-2.5 sm:text-[0.95rem]";
 const TICKET_TABS =
   "gap-2 rounded-none border-0 bg-transparent p-0 font-display [&>[aria-selected=false]]:bg-secondary [&>[aria-selected=true]]:bg-mark [&>[aria-selected=true]]:text-mark-foreground [&>[aria-selected=true]]:shadow-none";
 
-export function HomeTicket({ actions }: { actions: ReactNode }) {
+interface HomeTicketProps {
+  actions: ReactNode;
+  /** The first stretch finished printing, so its total can roll up. */
+  totalReady: boolean;
+}
+
+export function HomeTicket({ actions, totalReady }: HomeTicketProps) {
   const [settlement, setSettlement] = useState<SettlementMode>("own_usd");
   const [viewMode, setViewMode] = useState<ViewMode>("accrual");
   const paid = SETTLEMENTS[settlement];
@@ -147,10 +153,14 @@ export function HomeTicket({ actions }: { actions: ReactNode }) {
               />
               <TicketLine label="Impuestos" value={paid.taxes} strong rolling />
             </div>
-            <div className="flex flex-col gap-1 border-t-2 border-card-foreground pt-5">
+            <div
+              data-ticket-total
+              className="flex flex-col gap-1 border-t-2 border-card-foreground pt-5"
+            >
               <span className="font-bold">Total</span>
               <NumberOdometer
                 value={paid.total}
+                waiting={!totalReady}
                 className="self-end text-[clamp(2rem,9vw,2.75rem)] leading-tight font-bold"
               />
               <span className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">

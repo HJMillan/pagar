@@ -82,7 +82,7 @@ export function DepthCarousel({ items, ariaLabel, className }: DepthCarouselProp
         className,
       )}
     >
-      <div className="relative mx-auto flex min-h-[300px] w-full items-center justify-center overflow-hidden py-4 md:min-h-[320px]">
+      <div className="relative mx-auto flex w-full items-center justify-center overflow-hidden py-4">
         {items.map((item, index) => {
           const position = getPosition(index);
           const isCenter = position === "center";

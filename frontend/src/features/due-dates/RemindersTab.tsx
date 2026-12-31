@@ -251,7 +251,7 @@ export function RemindersTab({ editor, actions }: RemindersTabProps) {
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         {rem.amount ? (
-                          <span className="font-mono text-sm font-medium">
+                          <span className="font-mono text-sm font-medium max-sm:w-full">
                             {rem.currency === "USD"
                               ? formatUsd(rem.amount)
                               : formatArs(rem.amount)}

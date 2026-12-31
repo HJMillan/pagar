@@ -153,7 +153,7 @@ export function TagsTab() {
                 <DeleteCollapseItem key={tag.id}>
                   <div className="flex items-center justify-between rounded-lg border border-border px-4 py-2.5">
                     <Badge className={getColorBadgeClass(tag.color_token)}>
-                      <span className={cn("size-2 rounded-full", getColorDotClass(tag.color_token))} />
+                      <span className={cn("size-2 shrink-0 rounded-full", getColorDotClass(tag.color_token))} />
                       {tag.name}
                     </Badge>
                     <Button

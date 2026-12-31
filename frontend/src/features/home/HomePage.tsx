@@ -72,7 +72,8 @@ function HealthLine({ label, query, connectedLabel }: HealthLineProps) {
 export function HomePage() {
   const pageRef = useRef<HTMLDivElement>(null);
   const [openFaqId, setOpenFaqId] = useState<string | null>(HOME_FAQ_ITEMS[0]?.id ?? null);
-  useHomeAnimations(pageRef, openFaqId);
+  const [totalReady, setTotalReady] = useState(false);
+  useHomeAnimations(pageRef, openFaqId, setTotalReady);
   const [isDark, setIsDark] = useState(isHomeDark);
   useLayoutEffect(applyHomeTheme, []);
 
@@ -189,7 +190,7 @@ export function HomePage() {
         tabIndex={-1}
         className="mx-auto max-w-[75rem] px-5 pt-6 pb-24 focus:outline-none sm:px-10 lg:pt-0"
       >
-        <HomeTicket actions={actions} />
+        <HomeTicket actions={actions} totalReady={totalReady} />
 
         <section
           aria-labelledby="examples-heading"

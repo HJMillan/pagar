@@ -28,9 +28,9 @@ export function TicketLine({ label, value, struck, strong, rolling }: TicketLine
     >
       <span className="min-w-0">{label}</span>
       {rolling ? (
-        <NumberOdometer value={value} className="shrink-0" />
+        <NumberOdometer value={value} rollOnMount={false} className="shrink-0" />
       ) : (
-        <span className="text-right">{value}</span>
+        <span className="text-right whitespace-nowrap">{value}</span>
       )}
     </div>
   );

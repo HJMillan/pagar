@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient, extractApiErrorMessage } from "@/services/api/client";
 import type { components } from "@/services/api/schema";
@@ -57,6 +57,7 @@ export function useIncomes(filters: IncomeListFilters) {
 export function useMonthlyBalance(year: number, month: number, viewMode: ViewMode) {
   return useQuery({
     queryKey: INCOME_QUERY_KEYS.balance(year, month, viewMode),
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/incomes/balance", {
         params: {

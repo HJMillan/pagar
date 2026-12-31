@@ -15,18 +15,18 @@ import {
 
 describe("format utils (es-AR)", () => {
   it("formats ARS decimal strings with dot thousands and comma decimals", () => {
-    expect(formatArs("1234.56")).toBe("$ 1.234,56");
-    expect(formatArs("153000.00")).toBe("$ 153.000,00");
-    expect(formatArs("0.00")).toBe("$ 0,00");
-    expect(formatArs("-0.00")).toBe("$ 0,00");
-    expect(formatArs("-1234.56")).toBe("- $ 1.234,56");
+    expect(formatArs("1234.56")).toBe("$\u00a01.234,56");
+    expect(formatArs("153000.00")).toBe("$\u00a0153.000,00");
+    expect(formatArs("0.00")).toBe("$\u00a00,00");
+    expect(formatArs("-0.00")).toBe("$\u00a00,00");
+    expect(formatArs("-1234.56")).toBe("-\u00a0$\u00a01.234,56");
   });
 
   it("formats USD decimal strings", () => {
-    expect(formatUsd("100.00")).toBe("USD 100,00");
-    expect(formatUsd("1250.50")).toBe("USD 1.250,50");
-    expect(formatUsd("-0.00")).toBe("USD 0,00");
-    expect(formatUsd("-50.00")).toBe("- USD 50,00");
+    expect(formatUsd("100.00")).toBe("USD\u00a0100,00");
+    expect(formatUsd("1250.50")).toBe("USD\u00a01.250,50");
+    expect(formatUsd("-0.00")).toBe("USD\u00a00,00");
+    expect(formatUsd("-50.00")).toBe("-\u00a0USD\u00a050,00");
   });
 
   it("resolves Argentina timezone ISO date and month across UTC midnight", () => {

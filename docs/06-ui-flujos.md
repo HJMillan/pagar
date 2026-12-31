@@ -152,13 +152,13 @@ flowchart LR
    * **Accesibilidad:** respeto obligatorio a `prefers-reduced-motion` en ambas capas.
    * **Patrones globales obligatorios (aplicar donde correspondan en todo el sitio):**
      1. **`darkmode wipe`:** al cambiar tema claro/oscuro, transición circular (*View Transition*) que se expande desde el selector de tema (con fallback instantáneo sin soporte o con `prefers-reduced-motion`).
-     2. **`number odometer`:** en cifras monetarias, KPIs y vistas previas, cada dígito rueda verticalmente hasta su sitio (nunca cambio brusco).
+     2. **`number odometer`:** en cifras monetarias, KPIs y vistas previas, cada dígito rueda verticalmente hasta su sitio (nunca cambio brusco). Los totales ruedan desde cero al aparecer; al cambiar de período, vista o filtros, los valores anteriores quedan atenuados y sin uso hasta que llegan los nuevos. En listas, los importes aparecen quietos.
      3. **`toast`:** las notificaciones de éxito, aviso y error se presentan en toasts efímeros (con `checkmark draw` en éxitos).
      4. **`swipe actions`:** en filas de listas (ej. gastos), el deslizamiento horizontal descubre y estira las acciones por detrás (conservando controles accesibles en escritorio/teclado).
      5. **`checkmark draw`:** en confirmaciones, el círculo se cierra y el tilde se dibuja solo (`pathLength`).
      6. **`carousel depth`:** en carruseles de tarjetas, las laterales se desenfocan en profundidad mientras la tarjeta central permanece nítida.
      7. **`delete collapse`:** al eliminar una fila, se pliega (`height` / `opacity`) y la lista cierra el hueco suavemente.
-5. **Responsive mobile-first:** navegación adaptable (barra lateral en escritorio, navegación inferior/drawer en móvil) y tablas que colapsan a tarjetas legibles en pantallas pequeñas.
+5. **Responsive mobile-first:** navegación adaptable (barra lateral en escritorio, navegación inferior/drawer en móvil) y tablas que colapsan a tarjetas legibles en pantallas pequeñas. Ninguna pantalla se desplaza hacia el costado desde 320 px. Los importes nunca se parten en dos renglones. Las grillas de indicadores pasan a cuatro columnas recién en `xl`, porque la barra lateral ocupa ancho desde `lg`. En pantallas de menos de 768 px los campos usan texto de 16 px, para que iOS no haga zoom al tocarlos.
 6. **Accesibilidad y UX básica:** etiquetas claras en formularios, mensajes de error inline sincronizados con el catálogo del backend, contraste legible tanto en modo claro como oscuro y formatos regionales consistentes (`es-AR`).
    * **Montos y porcentajes:** se muestran con coma decimal (`17,99%`). Los campos aceptan `1.234,56`, `1234,56` y `1234.56`; `1.234` (un único punto y tres dígitos) se rechaza por ambiguo.
    * **Acciones destructivas:** eliminar un registro o anular cuotas pide confirmación en un diálogo que explica la consecuencia, con el foco inicial en «Cancelar».

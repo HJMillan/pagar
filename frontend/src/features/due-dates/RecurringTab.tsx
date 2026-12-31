@@ -293,7 +293,7 @@ export function RecurringTab({ editor, onGenerate, actions }: RecurringTabProps)
                   </div>
 
                   <div className="flex flex-wrap items-center gap-6 sm:col-span-2 lg:col-span-3">
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
+                    <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm">
                       <input
                         type="checkbox"
                         className="size-4 accent-primary"
@@ -301,7 +301,7 @@ export function RecurringTab({ editor, onGenerate, actions }: RecurringTabProps)
                       />
                       Cargar automáticamente en cada vencimiento (importe fijo)
                     </label>
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
+                    <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm">
                       <input
                         type="checkbox"
                         className="size-4 accent-primary"
@@ -402,7 +402,7 @@ export function RecurringTab({ editor, onGenerate, actions }: RecurringTabProps)
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-medium">
+                        <span className="font-mono text-sm font-medium max-sm:w-full">
                           {rec.currency === "USD"
                             ? formatUsd(rec.amount)
                             : formatArs(rec.amount)}

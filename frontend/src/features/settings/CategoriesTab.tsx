@@ -150,7 +150,7 @@ export function CategoriesTab() {
               <DeleteCollapseItem key={cat.id}>
                 <div className="flex items-center justify-between rounded-lg border border-border px-4 py-2.5">
                   <Badge className={getColorBadgeClass(cat.color_token)}>
-                    <span className={cn("size-2 rounded-full", getColorDotClass(cat.color_token))} />
+                    <span className={cn("size-2 shrink-0 rounded-full", getColorDotClass(cat.color_token))} />
                     {cat.name}
                   </Badge>
                   <Button

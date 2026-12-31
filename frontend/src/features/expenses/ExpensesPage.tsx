@@ -250,7 +250,7 @@ export function ExpensesPage() {
             Registrá, filtrá, repetí o cargá gastos frecuentes con plantillas.
           </p>
         </div>
-        <div className="grid w-full grid-cols-3 gap-2 max-sm:[&>button]:px-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+        <div className="grid w-full grid-cols-3 gap-2 max-sm:[&>button]:px-2 max-[22rem]:[&>button]:text-xs sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <Button
             variant="outline"
             disabled={exportCsvMutation.isPending}
@@ -377,7 +377,7 @@ export function ExpensesPage() {
               <Input
                 aria-label="Filtrar por mes"
                 type="month"
-                className="col-span-2 md:w-44"
+                className="col-span-2 md:w-52"
                 value={monthFilter}
                 onChange={(e) => {
                   setMonthFilter(e.target.value);
@@ -573,7 +573,7 @@ export function ExpensesPage() {
                             >
                               <span
                                 className={cn(
-                                  "size-1.5 rounded-full",
+                                  "size-1.5 shrink-0 rounded-full",
                                   getColorDotClass(expense.category.color_token),
                                 )}
                               />
@@ -622,7 +622,7 @@ export function ExpensesPage() {
                         </div>
 
                         {/* Narrow: one wrapped line. Wide: each child becomes its own column. */}
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 self-center text-xs text-muted-foreground @min-[52rem]:contents">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 self-center text-xs @max-[17rem]:col-span-2 text-muted-foreground @min-[52rem]:contents">
                           <span className="font-mono whitespace-nowrap tabular-nums @min-[52rem]:col-start-1 @min-[52rem]:row-span-2 @min-[52rem]:row-start-1">
                             {formatDateAr(expense.expense_date)}
                           </span>
@@ -640,7 +640,7 @@ export function ExpensesPage() {
                           </span>
                         </div>
 
-                        <div className="flex items-center justify-end self-center @min-[52rem]:col-start-6 @min-[52rem]:row-span-2 @min-[52rem]:row-start-1">
+                        <div className="flex items-center justify-end self-center @max-[17rem]:col-span-2 @min-[52rem]:col-start-6 @min-[52rem]:row-span-2 @min-[52rem]:row-start-1">
                           <Button
                             variant="ghost"
                             size="icon"

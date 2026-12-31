@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { EXPENSE_QUERY_KEYS } from "@/features/expenses/useExpenses";
 import { apiClient, extractApiErrorMessage, type ApiErrorEnvelope } from "@/services/api/client";
@@ -45,6 +45,7 @@ export const ANALYTICS_QUERY_KEYS = {
 export function useDashboardSummary(year: number, month: number, viewMode: ViewMode) {
   return useQuery({
     queryKey: ANALYTICS_QUERY_KEYS.dashboard(year, month, viewMode),
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/dashboard/summary", {
         params: {
@@ -66,6 +67,7 @@ export function useDashboardSummary(year: number, month: number, viewMode: ViewM
 export function useStatistics(filters: StatisticsFilters) {
   return useQuery({
     queryKey: ANALYTICS_QUERY_KEYS.statistics(filters),
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/statistics", {
         params: {

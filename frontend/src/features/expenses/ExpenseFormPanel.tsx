@@ -579,7 +579,7 @@ export function ExpenseFormPanel({
                           : "border-border bg-secondary/40 text-foreground hover:bg-accent",
                       )}
                     >
-                      <span className={cn("size-2 rounded-full", getColorDotClass(tag.color_token))} />
+                      <span className={cn("size-2 shrink-0 rounded-full", getColorDotClass(tag.color_token))} />
                       {tag.name}
                     </button>
                   );
@@ -648,7 +648,7 @@ export function ExpenseFormPanel({
                           {charge.name} ({formatPercentAr(charge.percentage)})
                         </span>
                       </span>
-                      <span className="font-mono font-medium tabular-nums">
+                      <span className="font-mono font-medium whitespace-nowrap tabular-nums">
                         {formatArs(charge.amount_ars)}
                       </span>
                     </label>

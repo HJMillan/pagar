@@ -31,6 +31,7 @@ import {
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Select } from "@/components/ui/select";
+import { RefreshingRegion } from "@/components/ui/refreshing-region";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -246,7 +247,7 @@ export function BudgetsPage() {
           <Input
             aria-label="Seleccionar período"
             type="month"
-            className="w-44"
+            className="min-w-56 flex-1 md:w-52 md:min-w-0 md:flex-none"
             value={monthValue}
             onChange={(e) => {
               if (e.target.value) setMonthValue(e.target.value);
@@ -384,10 +385,15 @@ export function BudgetsPage() {
           <AlertDescription>{budgetsQuery.error.message}</AlertDescription>
         </Alert>
       ) : (
-        <>
+        <RefreshingRegion
+          busy={budgetsQuery.isPlaceholderData}
+          label="Actualizando presupuestos..."
+          className="flex flex-col gap-6"
+        >
           <AnimatePresence initial={false}>
           {general ? (
-            <DeleteCollapseItem key={general.id}>
+            // Same key every month, so the figures roll instead of swapping the whole card
+            <DeleteCollapseItem key="general-budget">
               <Card>
                 <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 pb-3">
                   <div className="flex flex-col gap-1">
@@ -408,7 +414,7 @@ export function BudgetsPage() {
                       {viewMode === "accrual" ? "Devengado" : "Caja"}
                     </CardDescription>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 max-sm:-ml-3">
                     <Button
                       type="button"
                       variant="ghost"
@@ -514,7 +520,7 @@ export function BudgetsPage() {
                   const pctWidth = Math.min(Math.max(Number(item.spent_pct), 0), 100);
                   const catName = item.category?.name ?? "Categoría";
                   return (
-                    <DeleteCollapseItem key={item.id}>
+                    <DeleteCollapseItem key={item.category_id ?? item.id}>
                       <SwipeActionRow
                         actions={[
                           {
@@ -532,11 +538,11 @@ export function BudgetsPage() {
                       >
                         <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               {item.category ? (
                                 <span
                                   className={cn(
-                                    "size-2.5 rounded-full",
+                                    "size-2.5 shrink-0 rounded-full",
                                     getColorDotClass(item.category.color_token),
                                   )}
                                 />
@@ -617,7 +623,7 @@ export function BudgetsPage() {
               </div>
             )}
           </div>
-        </>
+        </RefreshingRegion>
       )}
       {confirmDialog}
     </div>

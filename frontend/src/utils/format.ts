@@ -1,3 +1,6 @@
+/** Keeps the currency and its amount on the same line. */
+const NBSP = "\u00a0";
+
 const arsFormatter = new Intl.NumberFormat("es-AR", {
   style: "decimal",
   minimumFractionDigits: 2,
@@ -17,18 +20,18 @@ function parseDecimalString(value: string): number {
 
 export function formatArs(amount: string): string {
   const num = parseDecimalString(amount);
-  if (Math.abs(num) < 1e-9) return `$ ${arsFormatter.format(0)}`;
+  if (Math.abs(num) < 1e-9) return `$${NBSP}${arsFormatter.format(0)}`;
   return num < 0
-    ? `- $ ${arsFormatter.format(Math.abs(num))}`
-    : `$ ${arsFormatter.format(num)}`;
+    ? `-${NBSP}$${NBSP}${arsFormatter.format(Math.abs(num))}`
+    : `$${NBSP}${arsFormatter.format(num)}`;
 }
 
 export function formatUsd(amount: string): string {
   const num = parseDecimalString(amount);
-  if (Math.abs(num) < 1e-9) return `USD ${arsFormatter.format(0)}`;
+  if (Math.abs(num) < 1e-9) return `USD${NBSP}${arsFormatter.format(0)}`;
   return num < 0
-    ? `- USD ${arsFormatter.format(Math.abs(num))}`
-    : `USD ${arsFormatter.format(num)}`;
+    ? `-${NBSP}USD${NBSP}${arsFormatter.format(Math.abs(num))}`
+    : `USD${NBSP}${arsFormatter.format(num)}`;
 }
 
 /** Formats a backend percentage string ("17.99") as "17,99%". */
@@ -37,7 +40,7 @@ export function formatPercentAr(value: string): string {
 }
 
 export function formatRateAr(rate: string): string {
-  return `$ ${rateFormatter.format(parseDecimalString(rate))}`;
+  return `$${NBSP}${rateFormatter.format(parseDecimalString(rate))}`;
 }
 
 export function formatDateAr(isoDate: string): string {

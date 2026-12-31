@@ -239,7 +239,7 @@ export function InstallmentsTab() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 items-end gap-2">
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="plan-total-installments">Cuotas</Label>
                   <Input
@@ -389,9 +389,10 @@ export function InstallmentsTab() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-4">
-                    <div className="flex flex-col items-end">
+                    <div className="flex flex-col items-start">
                       <span className="text-xs text-muted-foreground">Saldo pendiente</span>
                       <NumberOdometer
+                        rollOnMount={false}
                         value={
                           plan.currency === "USD"
                             ? formatUsd(plan.remaining_amount)
@@ -438,7 +439,7 @@ export function InstallmentsTab() {
               {commitments.map((item) => (
                 <div
                   key={`${item.year}-${item.month}`}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3 text-sm"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3 text-sm"
                 >
                   <div className="flex flex-col">
                     <span className="font-mono font-medium tabular-nums">
@@ -451,6 +452,7 @@ export function InstallmentsTab() {
                   </div>
                   <div className="flex flex-col items-end">
                     <NumberOdometer
+                      rollOnMount={false}
                       value={formatArs(item.total_ars)}
                       className="font-semibold"
                     />

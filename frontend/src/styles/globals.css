@@ -74,6 +74,11 @@
     color-scheme: light;
   }
 
+  /* An icon beside a long text keeps its size instead of being squeezed */
+  .lucide {
+    flex-shrink: 0;
+  }
+
   * {
     @apply border-border outline-ring/50;
   }

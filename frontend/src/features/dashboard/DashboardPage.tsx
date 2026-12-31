@@ -25,6 +25,7 @@ import { NumberOdometer } from "@/components/motion/NumberOdometer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { RefreshingRegion } from "@/components/ui/refreshing-region";
 import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
 import {
   Card,
@@ -111,7 +112,7 @@ export function DashboardPage() {
           <Input
             aria-label="Seleccionar período"
             type="month"
-            className="w-44"
+            className="min-w-56 flex-1 md:w-52 md:min-w-0 md:flex-none"
             value={monthValue}
             onChange={(e) => {
               if (e.target.value) {
@@ -142,13 +143,17 @@ export function DashboardPage() {
           <AlertDescription>{summaryQuery.error.message}</AlertDescription>
         </Alert>
       ) : summary ? (
-        <>
+        <RefreshingRegion
+          busy={summaryQuery.isPlaceholderData}
+          label="Actualizando resumen..."
+          className="flex flex-col gap-6"
+        >
           {/* KPIs */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Total equivalente (ARS)</CardDescription>
-                <CardTitle className="text-2xl">
+                <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                   <NumberOdometer value={formatArs(summary.totals.total_equivalent_ars)} />
                 </CardTitle>
               </CardHeader>
@@ -171,7 +176,7 @@ export function DashboardPage() {
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Gastos puros en ARS</CardDescription>
-                <CardTitle className="text-2xl">
+                <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                   <NumberOdometer value={formatArs(summary.totals.ars_only_expenses_ars)} />
                 </CardTitle>
               </CardHeader>
@@ -183,7 +188,7 @@ export function DashboardPage() {
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Capital USD + Impuestos ARS</CardDescription>
-                <CardTitle className="text-2xl">
+                <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                   <NumberOdometer value={formatUsd(summary.totals.usd_capital_usd)} />
                 </CardTitle>
               </CardHeader>
@@ -196,7 +201,7 @@ export function DashboardPage() {
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Movimientos del período</CardDescription>
-                <CardTitle className="text-2xl">
+                <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                   <NumberOdometer value={String(summary.totals.expense_count)} />
                 </CardTitle>
               </CardHeader>
@@ -222,12 +227,12 @@ export function DashboardPage() {
                 </div>
                 <Link
                   to={ROUTES.incomes}
-                  className={buttonVariants({ variant: "ghost", size: "sm" })}
+                  className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "max-sm:-ml-3")}
                 >
                   Gestionar ingresos
                 </Link>
               </CardHeader>
-              <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <CardContent className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <div>
                   <p className="text-xs text-muted-foreground">Ingresos</p>
                   <p className="text-lg font-semibold text-success">
@@ -283,7 +288,7 @@ export function DashboardPage() {
                 </div>
                 <Link
                   to={ROUTES.budgets}
-                  className={buttonVariants({ variant: "ghost", size: "sm" })}
+                  className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "max-sm:-ml-3")}
                 >
                   <Target data-icon="inline-start" />
                   Ver presupuestos
@@ -331,7 +336,7 @@ export function DashboardPage() {
                 </div>
                 <Link
                   to={ROUTES.dueDates}
-                  className={buttonVariants({ variant: "ghost", size: "sm" })}
+                  className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "max-sm:-ml-3")}
                 >
                   <CalendarClock data-icon="inline-start" />
                   Ver vencimientos
@@ -393,8 +398,8 @@ export function DashboardPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-12">
-              <Card className="lg:col-span-5">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+              <Card className="xl:col-span-5">
                 <CardHeader>
                   <CardTitle className="text-base">Distribución por categoría</CardTitle>
                   <CardDescription>Participación sobre el total equivalente en ARS.</CardDescription>
@@ -438,7 +443,7 @@ export function DashboardPage() {
                       <div key={cat.category_name} className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-2">
                           <span
-                            className={cn("size-2 rounded-full", getColorDotClass(cat.color_token))}
+                            className={cn("size-2 shrink-0 rounded-full", getColorDotClass(cat.color_token))}
                           />
                           <span>{cat.category_name}</span>
                         </span>
@@ -451,7 +456,7 @@ export function DashboardPage() {
                 </CardContent>
               </Card>
 
-              <Card className="lg:col-span-7">
+              <Card className="xl:col-span-7">
                 <CardHeader>
                   <CardTitle className="text-base">Evolución diaria</CardTitle>
                   <CardDescription>Total equivalente en ARS por día del mes.</CardDescription>
@@ -489,7 +494,7 @@ export function DashboardPage() {
                 </CardContent>
               </Card>
 
-              <Card className="lg:col-span-7">
+              <Card className="xl:col-span-7">
                 <CardHeader>
                   <CardTitle className="text-base">Evolución últimos 6 meses</CardTitle>
                   <CardDescription>Comparativa ARS puros vs. equivalente USD.</CardDescription>
@@ -534,7 +539,7 @@ export function DashboardPage() {
                 </CardContent>
               </Card>
 
-              <Card className="lg:col-span-5">
+              <Card className="xl:col-span-5">
                 <CardHeader className="flex flex-row items-center justify-between gap-2">
                   <div>
                     <CardTitle className="text-base">Gastos recientes</CardTitle>
@@ -593,7 +598,7 @@ export function DashboardPage() {
               </Card>
             </div>
           )}
-        </>
+        </RefreshingRegion>
       ) : null}
     </div>
   );

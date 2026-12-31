@@ -10,13 +10,13 @@ export interface TabItem<T extends string> {
 const VARIANTS = {
   segmented: {
     list: "inline-flex rounded-lg border border-border bg-secondary/40 p-1",
-    tab: "rounded-md px-3 py-1.5 text-xs sm:text-sm",
+    tab: "rounded-md px-3 py-1.5 text-xs max-md:min-h-9 sm:text-sm",
     active: "bg-card text-foreground shadow-sm dark:bg-accent",
     inactive: "text-muted-foreground hover:text-foreground",
   },
   pills: {
     list: "flex flex-wrap gap-2 border-b border-border pb-3",
-    tab: "rounded-md px-3 py-1.5 text-sm",
+    tab: "rounded-md px-3 py-1.5 text-sm max-md:min-h-10",
     active: "bg-secondary text-secondary-foreground",
     inactive: "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
   },

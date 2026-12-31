@@ -24,6 +24,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { RefreshingRegion } from "@/components/ui/refreshing-region";
 import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
 import { TabList } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
@@ -202,7 +203,7 @@ export function StatisticsPage() {
               <Input
                 id="report-month"
                 type="month"
-                className="w-44"
+                className="w-56 md:w-52"
                 value={reportMonth}
                 onChange={(e) => {
                   if (e.target.value) setReportMonth(e.target.value);
@@ -376,12 +377,16 @@ export function StatisticsPage() {
           <AlertDescription>{statsQuery.error.message}</AlertDescription>
         </Alert>
       ) : stats ? (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <RefreshingRegion
+          busy={statsQuery.isPlaceholderData}
+          label="Actualizando estadísticas..."
+          className="flex flex-col gap-6"
+        >
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Total equivalente (ARS)</CardDescription>
-                <CardTitle className="text-2xl">
+                <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                   <NumberOdometer value={formatArs(stats.totals.total_equivalent_ars)} />
                 </CardTitle>
               </CardHeader>
@@ -392,7 +397,7 @@ export function StatisticsPage() {
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Promedio diario</CardDescription>
-                <CardTitle className="text-2xl">
+                <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                   <NumberOdometer value={formatArs(stats.daily_average_ars ?? "0.00")} />
                 </CardTitle>
               </CardHeader>
@@ -403,7 +408,7 @@ export function StatisticsPage() {
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>Capital USD</CardDescription>
-                <CardTitle className="text-2xl">
+                <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                   <NumberOdometer value={formatUsd(stats.totals.usd_capital_usd)} />
                 </CardTitle>
               </CardHeader>
@@ -414,7 +419,7 @@ export function StatisticsPage() {
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>ARS puros</CardDescription>
-                <CardTitle className="text-2xl">
+                <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                   <NumberOdometer value={formatArs(stats.totals.ars_only_expenses_ars)} />
                 </CardTitle>
               </CardHeader>
@@ -425,8 +430,8 @@ export function StatisticsPage() {
           </div>
 
           {/* YoY + Unusual Increases */}
-          <div className="grid gap-4 lg:grid-cols-12">
-            <Card className="lg:col-span-5">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+            <Card className="xl:col-span-5">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">Comparación interanual</CardTitle>
                 <CardDescription>
@@ -438,19 +443,19 @@ export function StatisticsPage() {
               <CardContent className="flex flex-col gap-3">
                 {yoy ? (
                   <>
-                    <div className="flex items-center justify-between text-sm">
+                    <div className="flex items-center justify-between gap-3 text-sm">
                       <span className="text-muted-foreground">Actual ({yoy.current_period_label})</span>
                       <span className="font-mono font-medium">
                         {formatArs(yoy.current_total_ars)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-sm">
+                    <div className="flex items-center justify-between gap-3 text-sm">
                       <span className="text-muted-foreground">Año anterior ({yoy.previous_period_label})</span>
                       <span className="font-mono">
                         {formatArs(yoy.previous_year_total_ars)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between border-t border-border pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border pt-3">
                       <span className="text-sm font-medium">Variación interanual</span>
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-sm">
@@ -480,7 +485,7 @@ export function StatisticsPage() {
               </CardContent>
             </Card>
 
-            <Card className="lg:col-span-7">
+            <Card className="xl:col-span-7">
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-2">
                   <AlertTriangle className="size-4 text-warning" />
@@ -505,7 +510,7 @@ export function StatisticsPage() {
                     >
                       <div className="flex items-center gap-2">
                         <span
-                          className={cn("size-2 rounded-full", getColorDotClass(item.color_token))}
+                          className={cn("size-2 shrink-0 rounded-full", getColorDotClass(item.color_token))}
                         />
                         <span className="font-medium">{item.category_name}</span>
                         <Badge variant="destructive">+{formatPercentAr(item.increase_pct)}</Badge>
@@ -520,8 +525,8 @@ export function StatisticsPage() {
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-12">
-            <Card className="lg:col-span-7">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+            <Card className="xl:col-span-7">
               <CardHeader>
                 <CardTitle className="text-base">Evolución mensual</CardTitle>
                 <CardDescription>ARS puros vs. equivalente en USD por período.</CardDescription>
@@ -567,7 +572,7 @@ export function StatisticsPage() {
               </CardContent>
             </Card>
 
-            <Card className="lg:col-span-5">
+            <Card className="xl:col-span-5">
               <CardHeader>
                 <CardTitle className="text-base">Top categorías y origen USD</CardTitle>
               </CardHeader>
@@ -585,7 +590,7 @@ export function StatisticsPage() {
                           <span className="inline-flex items-center gap-2">
                             <span
                               className={cn(
-                                "size-2 rounded-full",
+                                "size-2 shrink-0 rounded-full",
                                 getColorDotClass(cat.color_token),
                               )}
                             />
@@ -629,7 +634,7 @@ export function StatisticsPage() {
               </CardContent>
             </Card>
           </div>
-        </>
+        </RefreshingRegion>
       ) : null}
     </div>
   );

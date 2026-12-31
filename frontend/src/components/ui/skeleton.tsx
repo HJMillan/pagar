@@ -31,7 +31,7 @@ function KpiGridSkeleton({
     <div
       role="status"
       aria-busy="true"
-      className={cn("grid gap-4 sm:grid-cols-2 lg:grid-cols-4", className)}
+      className={cn("grid gap-4 sm:grid-cols-2 xl:grid-cols-4", className)}
     >
       <span className="sr-only">{label}</span>
       {Array.from({ length: count }).map((_, index) => (

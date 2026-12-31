@@ -54,7 +54,7 @@ Los títulos van apretados (`-0.035em` o menos) y sin punto final. No se resalta
 ## Movimiento
 
 * Cada tramo se imprime de arriba hacia abajo: el primero al cargar y los demás al entrar en pantalla.
-* Los importes ruedan al cambiar la forma de pago.
+* El total del primer ticket rueda desde cero cuando termina de imprimirse y está a la vista. Los importes ruedan al cambiar la forma de pago.
 * El resto no se anima al bajar. Con `prefers-reduced-motion`, todo aparece quieto y completo.
 
 ## Voz

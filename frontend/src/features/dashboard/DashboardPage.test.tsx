@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
@@ -61,6 +61,49 @@ describe("DashboardPage", () => {
 
     expect((await screen.findAllByText("$ 50.000,00")).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("USD 0,00")).toBeInTheDocument();
+  });
+
+  it("keeps the previous figures on screen, unusable, while the other view loads", async () => {
+    server.use(
+      http.get("*/api/v1/dashboard/summary", async ({ request }) => {
+        const mode = new URL(request.url).searchParams.get("view_mode") ?? "accrual";
+        if (mode === "cash") await delay(150);
+        return HttpResponse.json({
+          period: { year: 2026, month: 12, view_mode: mode },
+          totals: {
+            total_equivalent_ars: mode === "cash" ? "90000.00" : "153000.00",
+            ars_only_expenses_ars: "0.00",
+            usd_capital_usd: "0.00",
+            usd_taxes_ars: "0.00",
+            usd_equivalent_ars: "0.00",
+            expense_count: 0,
+          },
+          previous_period_comparison: {
+            previous_total_equivalent_ars: "0.00",
+            delta_ars: "0.00",
+            delta_percentage: null,
+          },
+          by_category: [],
+          daily_evolution: [],
+          monthly_evolution: [],
+          recent_expenses: [],
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderDashboard();
+
+    const total = await screen.findByText("$ 153.000,00");
+    const region = total.closest("[aria-busy]");
+    expect(region).toHaveAttribute("aria-busy", "false");
+
+    await user.click(screen.getByRole("tab", { name: "Caja" }));
+    expect(screen.getByText("Actualizando resumen...")).toBeInTheDocument();
+    expect(total).toBeInTheDocument();
+    expect(region).toHaveAttribute("inert");
+
+    await waitFor(() => expect(total).toHaveTextContent("$ 90.000,00"));
+    expect(region).not.toHaveAttribute("inert");
   });
 
   it("renders empty state CTA when no expenses exist", async () => {

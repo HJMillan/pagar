@@ -37,7 +37,7 @@ function CardPreviewVisual({ card }: { card: CreditCard }) {
     <Card className="border-border/80 bg-surface-elevated">
       <CardHeader className="flex flex-row items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl border border-border bg-secondary">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-secondary">
             <CreditCardIcon className="size-5 text-foreground" />
           </div>
           <div className="flex flex-col">
@@ -46,7 +46,7 @@ function CardPreviewVisual({ card }: { card: CreditCard }) {
           </div>
         </div>
         <Badge className={getColorBadgeClass(card.color_token)}>
-          <span className={cn("size-2 rounded-full", getColorDotClass(card.color_token))} />
+          <span className={cn("size-2 shrink-0 rounded-full", getColorDotClass(card.color_token))} />
           Activa
         </Badge>
       </CardHeader>
@@ -222,11 +222,11 @@ export function CardsTab() {
               <AnimatePresence initial={false}>
                 {cards.map((card) => (
                   <DeleteCollapseItem key={card.id}>
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
-                      <div className="flex items-center gap-3">
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                         <Badge className={getColorBadgeClass(card.color_token)}>
                           <span
-                            className={cn("size-2 rounded-full", getColorDotClass(card.color_token))}
+                            className={cn("size-2 shrink-0 rounded-full", getColorDotClass(card.color_token))}
                           />
                           {card.name}
                         </Badge>

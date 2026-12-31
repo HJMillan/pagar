@@ -105,7 +105,7 @@ export function DueDatesPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Vencidos</CardDescription>
-            <CardTitle className={cn("text-2xl font-mono", overdueCount > 0 && "text-destructive")}>
+            <CardTitle className={cn("text-2xl", overdueCount > 0 && "text-destructive")}>
               <NumberOdometer value={String(overdueCount)} />
             </CardTitle>
           </CardHeader>
@@ -113,7 +113,7 @@ export function DueDatesPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Vencen hoy</CardDescription>
-            <CardTitle className={cn("text-2xl font-mono", dueTodayCount > 0 && "text-warning")}>
+            <CardTitle className={cn("text-2xl", dueTodayCount > 0 && "text-warning")}>
               <NumberOdometer value={String(dueTodayCount)} />
             </CardTitle>
           </CardHeader>
@@ -121,7 +121,7 @@ export function DueDatesPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Próximos en alerta</CardDescription>
-            <CardTitle className="text-2xl font-mono">
+            <CardTitle className="text-2xl">
               <NumberOdometer value={String(dueSoonCount)} />
             </CardTitle>
           </CardHeader>
@@ -129,7 +129,7 @@ export function DueDatesPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Recurrentes activos</CardDescription>
-            <CardTitle className="text-2xl font-mono">
+            <CardTitle className="text-2xl">
               <NumberOdometer value={String(activeRecurringCount)} />
             </CardTitle>
           </CardHeader>

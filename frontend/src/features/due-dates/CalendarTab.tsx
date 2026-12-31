@@ -84,7 +84,7 @@ export function CalendarTab({
           <Input
             aria-label="Mes del calendario"
             type="month"
-            className="w-44"
+            className="min-w-56 flex-1 md:w-52 md:min-w-0 md:flex-none"
             value={monthValue}
             onChange={(e) => {
               if (e.target.value) {
@@ -106,7 +106,7 @@ export function CalendarTab({
             <option value="reminder">Recordatorios</option>
           </Select>
         </div>
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm text-muted-foreground">
           <input
             type="checkbox"
             checked={includeCompleted}
@@ -178,7 +178,7 @@ export function CalendarTab({
                       {dayItems.slice(0, 4).map((it) => (
                         <span
                           key={it.id}
-                          className={cn("size-1.5 rounded-full", getDueDotClass(it.due_status))}
+                          className={cn("size-1.5 shrink-0 rounded-full", getDueDotClass(it.due_status))}
                         />
                       ))}
                     </span>
@@ -251,7 +251,7 @@ export function CalendarTab({
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {formattedAmount ? (
-                      <span className="font-mono text-sm font-medium">{formattedAmount}</span>
+                      <span className="font-mono text-sm font-medium max-sm:w-full">{formattedAmount}</span>
                     ) : null}
                     {isRecurringSource && item.can_action && item.amount && item.currency ? (
                       <>

@@ -336,30 +336,33 @@ export function ExchangeRatesPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
+              <table className="w-full border-collapse text-xs sm:text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs font-medium text-muted-foreground">
-                    <th className="py-3 pr-4">Fecha</th>
-                    <th className="py-3 pr-4">Tipo</th>
-                    <th className="py-3 pr-4 text-right">Compra</th>
-                    <th className="py-3 pr-4 text-right">Venta</th>
-                    <th className="py-3">Fuente</th>
+                    <th className="py-3 pr-2 sm:pr-4">Fecha</th>
+                    <th className="py-3 pr-2 sm:pr-4">Tipo</th>
+                    <th className="py-3 text-right max-sm:pl-2 sm:pr-4">Compra</th>
+                    <th className="py-3 text-right max-sm:pl-2 sm:pr-4">Venta</th>
+                    <th className="py-3 max-sm:hidden">Fuente</th>
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((item) => (
                     <tr key={item.id} className="border-b border-border/60 last:border-none">
-                      <td className="py-3 pr-4 font-mono whitespace-nowrap text-muted-foreground tabular-nums">
+                      <td className="py-3 pr-2 sm:pr-4 font-mono whitespace-nowrap text-muted-foreground tabular-nums">
                         {formatDateAr(item.rate_date)}
+                        <span className="block font-sans whitespace-normal sm:hidden">
+                          {RATE_SOURCE_LABELS[item.source] ?? item.source}
+                        </span>
                       </td>
-                      <td className="py-3 pr-4 whitespace-nowrap capitalize">{item.quote_kind}</td>
-                      <td className="py-3 pr-4 text-right font-mono whitespace-nowrap font-medium tabular-nums">
+                      <td className="py-3 pr-2 sm:pr-4 whitespace-nowrap capitalize">{item.quote_kind}</td>
+                      <td className="py-3 text-right max-sm:pl-2 sm:pr-4 font-mono whitespace-nowrap font-medium tabular-nums">
                         {formatRateAr(item.buy)}
                       </td>
-                      <td className="py-3 pr-4 text-right font-mono whitespace-nowrap font-medium tabular-nums">
+                      <td className="py-3 text-right max-sm:pl-2 sm:pr-4 font-mono whitespace-nowrap font-medium tabular-nums">
                         {formatRateAr(item.sell)}
                       </td>
-                      <td className="py-3 whitespace-nowrap">
+                      <td className="py-3 whitespace-nowrap max-sm:hidden">
                         <Badge variant="outline">
                           {RATE_SOURCE_LABELS[item.source] ?? item.source}
                         </Badge>

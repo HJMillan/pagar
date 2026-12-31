@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient, extractApiErrorMessage } from "@/services/api/client";
 import type { components } from "@/services/api/schema";
@@ -18,6 +18,7 @@ export const BUDGET_QUERY_KEYS = {
 export function useBudgets(year: number, month: number, viewMode: ViewMode) {
   return useQuery({
     queryKey: BUDGET_QUERY_KEYS.period(year, month, viewMode),
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/budgets", {
         params: {

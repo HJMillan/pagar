@@ -23,6 +23,7 @@ import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { RefreshingRegion } from "@/components/ui/refreshing-region";
 import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
 import { TabList } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
@@ -271,7 +272,7 @@ export function IncomesPage() {
           <Input
             aria-label="Seleccionar período"
             type="month"
-            className="w-44"
+            className="min-w-56 flex-1 md:w-52 md:min-w-0 md:flex-none"
             value={monthValue}
             onChange={(e) => {
               if (e.target.value) setMonthValue(e.target.value);
@@ -299,24 +300,28 @@ export function IncomesPage() {
       {balanceQuery.isPending ? (
         <KpiGridSkeleton count={4} label="Cargando balance mensual..." />
       ) : balance ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <RefreshingRegion
+          busy={balanceQuery.isPlaceholderData}
+          label="Actualizando balance mensual..."
+          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        >
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Ingresos del mes (ARS equiv.)</CardDescription>
-              <CardTitle className="text-2xl text-success">
+              <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl text-success">
                 <NumberOdometer value={formatArs(balance.total_income_ars)} />
               </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
-              {balance.income_count} {balance.income_count === 1 ? "ingreso" : "ingresos"} · USD{" "}
-              {formatUsd(balance.usd_income_usd).replace("USD ", "")}
+              {balance.income_count} {balance.income_count === 1 ? "ingreso" : "ingresos"} ·{" "}
+              {formatUsd(balance.usd_income_usd)}
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Gastos del mes ({viewMode === "accrual" ? "Devengado" : "Caja"})</CardDescription>
-              <CardTitle className="text-2xl">
+              <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                 <NumberOdometer value={formatArs(balance.total_expenses_ars)} />
               </CardTitle>
             </CardHeader>
@@ -330,7 +335,7 @@ export function IncomesPage() {
               <CardDescription>Balance neto</CardDescription>
               <CardTitle
                 className={cn(
-                  "text-2xl",
+                  "text-2xl xl:text-xl 2xl:text-2xl",
                   Number(balance.net_balance_ars) < 0 ? "text-destructive" : "text-success",
                 )}
               >
@@ -345,7 +350,7 @@ export function IncomesPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Tasa de ahorro</CardDescription>
-              <CardTitle className="text-2xl">
+              <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                 <NumberOdometer
                   value={
                     balance.savings_rate_pct !== null ? formatPercentAr(balance.savings_rate_pct) : "—"
@@ -359,7 +364,7 @@ export function IncomesPage() {
                 : "Registrá ingresos para calcularla"}
             </CardContent>
           </Card>
-        </div>
+        </RefreshingRegion>
       ) : null}
 
       {showForm ? (

@@ -102,8 +102,8 @@ function StatementExpensesList({
             key={exp.id}
             className="flex flex-col gap-2 rounded-md bg-background/50 px-3 py-2 text-xs"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-col gap-0.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-col gap-0.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-medium">{exp.concept}</span>
                   {exp.entry_type === "refund" ? (
@@ -118,7 +118,7 @@ function StatementExpensesList({
                   {exp.exchange_rate ? ` · TC ${formatRateAr(exp.exchange_rate)}` : ""}
                 </span>
               </div>
-              <div className="flex flex-col items-end font-mono tabular-nums">
+              <div className="flex flex-col items-end font-mono whitespace-nowrap tabular-nums">
                 {exp.currency === "USD" ? (
                   <span className="font-medium">
                     {exp.entry_type === "refund" ? "- " : ""}
@@ -138,7 +138,7 @@ function StatementExpensesList({
                   aria-label={`Cotización individual ${exp.concept}`}
                   inputMode="decimal"
                   placeholder="TC oficial"
-                  className="h-8 w-28 text-xs"
+                  className="w-28 md:h-8 md:text-xs"
                   value={rates[exp.id] ?? toDecimalInput(exp.exchange_rate ?? "")}
                   onChange={(e) =>
                     setRates((prev) => ({ ...prev, [exp.id]: e.target.value }))
@@ -146,7 +146,7 @@ function StatementExpensesList({
                 />
                 <Select
                   aria-label={`Liquidación USD ${exp.concept}`}
-                  className="h-8 w-auto px-2 py-1 text-xs"
+                  className="w-auto px-2 py-1 md:h-8 md:text-xs"
                   value={settlements[exp.id] ?? exp.usd_settlement ?? "ars_card"}
                   onChange={(e) =>
                     setSettlements((prev) => ({
@@ -162,7 +162,7 @@ function StatementExpensesList({
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-8 text-xs"
+                  className="max-md:h-10 md:h-8 md:text-xs"
                   disabled={confirmExpenseMutation.isPending}
                   onClick={() =>
                     void handleConfirmSingle(exp.id, exp.exchange_rate ?? null, exp.usd_settlement ?? null)
@@ -270,6 +270,7 @@ function StatementCard({ statement }: { statement: CardStatement }) {
             <span className="text-xs text-muted-foreground">Total equiv. (ARS)</span>
             <div>
               <NumberOdometer
+                rollOnMount={false}
                 value={formatArs(statement.total_ars)}
                 className="text-lg font-semibold"
               />
@@ -279,6 +280,7 @@ function StatementCard({ statement }: { statement: CardStatement }) {
             <span className="text-xs text-muted-foreground">Capital USD</span>
             <div>
               <NumberOdometer
+                rollOnMount={false}
                 value={formatUsd(statement.total_usd_capital)}
                 className="text-lg font-semibold"
               />
@@ -292,7 +294,7 @@ function StatementCard({ statement }: { statement: CardStatement }) {
 
         {statement.status !== "paid" ? (
           <div className="flex flex-wrap items-end gap-3 rounded-lg border border-dashed border-border p-3">
-            <div className="flex flex-col gap-1.5">
+            <div className="flex w-full flex-col gap-1.5 sm:w-auto">
               <Label htmlFor={`stmt-rate-${statement.id}`}>
                 Cotización oficial resumen ({periodLabel})
               </Label>
@@ -300,7 +302,7 @@ function StatementCard({ statement }: { statement: CardStatement }) {
                 id={`stmt-rate-${statement.id}`}
                 inputMode="decimal"
                 placeholder="Ej. 1.050,0000"
-                className="w-48"
+                className="w-full sm:w-48"
                 value={rateInput}
                 onChange={(e) => setRateInput(e.target.value)}
               />
@@ -308,6 +310,7 @@ function StatementCard({ statement }: { statement: CardStatement }) {
             <Button
               type="button"
               variant="outline"
+              className="max-sm:w-full max-sm:px-2"
               disabled={confirmMutation.isPending}
               onClick={() => void handleConfirm()}
             >

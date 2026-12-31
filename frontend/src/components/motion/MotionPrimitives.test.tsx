@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { AnimatePresence } from "motion/react";
 import { describe, expect, it } from "vitest";
 
 import { CheckmarkDraw } from "@/components/motion/CheckmarkDraw";
@@ -18,14 +19,40 @@ describe("Motion & interaction primitives", () => {
     expect(screen.getByText("$ 153.000,00")).toBeInTheDocument();
   });
 
-  it("NumberOdometer rolls each digit strip by whole cells so the visible digit matches", () => {
+  const visibleDigits = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll<HTMLElement>("span.flex-col"))
+      .map((strip) => {
+        const offset = /translateY\((-?[\d.]+)em\)/.exec(strip.style.transform)?.[1] ?? "0";
+        return Math.round(Math.abs(Number(offset)) / 1.15);
+      })
+      .join("");
+
+  it("NumberOdometer rolls up from zero when it appears and lands on the exact digits", async () => {
     const { container } = render(<NumberOdometer value="$ 2.905,31" />);
-    const strips = Array.from(container.querySelectorAll<HTMLElement>("span.flex-col"));
-    const shown = strips.map((strip) => {
-      const offset = /translateY\((-?[\d.]+)em\)/.exec(strip.style.transform)?.[1] ?? "0";
-      return Math.round(Math.abs(Number(offset)) / 1.15);
-    });
-    expect(shown.join("")).toBe("290531");
+    expect(visibleDigits(container)).toBe("000000");
+    await waitFor(() => expect(visibleDigits(container)).toBe("290531"), { timeout: 3000 });
+  });
+
+  it("NumberOdometer rolls even inside a presence that skips its own first animation", () => {
+    const { container } = render(
+      <AnimatePresence initial={false}>
+        <NumberOdometer key="total" value="$ 153" />
+      </AnimatePresence>,
+    );
+    expect(visibleDigits(container)).toBe("000");
+  });
+
+  it("NumberOdometer shows the final digits right away inside lists", () => {
+    const { container } = render(<NumberOdometer value="$ 2.905,31" rollOnMount={false} />);
+    expect(visibleDigits(container)).toBe("290531");
+  });
+
+  it("NumberOdometer holds at zero while waiting but still announces the value", async () => {
+    const { container, rerender } = render(<NumberOdometer value="$ 153" waiting />);
+    expect(screen.getByText("$ 153")).toBeInTheDocument();
+    expect(visibleDigits(container)).toBe("000");
+    rerender(<NumberOdometer value="$ 153" />);
+    await waitFor(() => expect(visibleDigits(container)).toBe("153"), { timeout: 3000 });
   });
 
   it("CheckmarkDraw renders svg circle and path", () => {
