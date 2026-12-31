@@ -154,7 +154,7 @@ jobs:
             -e ADMIN_PASSWORD=E2eAdminPass123! \
             -e ADMIN_NAME="E2E Admin" \
             -e ADMIN_PROVINCE=AR-C \
-            backend uv run --no-sync python -m app.jobs.create_admin
+            backend /app/.venv/bin/python -m app.jobs.create_admin
       - name: Install Playwright dependencies
         run: |
           npm --prefix e2e ci
