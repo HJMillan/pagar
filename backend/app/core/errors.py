@@ -3,6 +3,7 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -34,6 +35,7 @@ class ErrorCode(StrEnum):
     EXPENSE_CARD_REQUIRED = "EXPENSE_CARD_REQUIRED"
     EXPENSE_STATEMENT_PAID = "EXPENSE_STATEMENT_PAID"
     EXPENSE_PLAN_MANAGED = "EXPENSE_PLAN_MANAGED"
+    EXPENSE_INVALID_REFUND = "EXPENSE_INVALID_REFUND"
 
     # STATEMENT
     STATEMENT_INVALID_TRANSITION = "STATEMENT_INVALID_TRANSITION"
@@ -129,7 +131,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             content=build_error_payload(
                 code=ErrorCode.COMMON_VALIDATION_ERROR,
                 message="Los datos enviados no son válidos.",
-                details={"errors": exc.errors()},
+                details={"errors": jsonable_encoder(exc.errors())},
                 request_id=get_request_id(request),
             ),
         )

@@ -11,6 +11,7 @@ from app.schemas.card_statement import (
     CardStatementConfirmRequest,
     CardStatementDetailResponse,
     CardStatementResponse,
+    StatementExpenseConfirmRequest,
     StatementStatus,
 )
 from app.services.card_statement_service import CardStatementService
@@ -69,6 +70,25 @@ async def confirm_card_statement(
 ) -> CardStatementDetailResponse:
     service = CardStatementService(db)
     return await service.confirm_statement(statement_id, current_user.id, payload)
+
+
+@router.post(
+    "/{statement_id}/expenses/{expense_id}/confirm",
+    response_model=CardStatementDetailResponse,
+    dependencies=[Depends(verify_csrf)],
+    operation_id="confirmCardStatementExpense",
+)
+async def confirm_card_statement_expense(
+    statement_id: UUID,
+    expense_id: UUID,
+    payload: StatementExpenseConfirmRequest,
+    current_user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+) -> CardStatementDetailResponse:
+    service = CardStatementService(db)
+    return await service.confirm_statement_expense(
+        statement_id, expense_id, current_user.id, payload
+    )
 
 
 @router.post(

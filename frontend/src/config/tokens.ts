@@ -139,3 +139,8 @@ export const REMINDER_STATUS_LABELS: Record<string, string> = {
   completed: "Completado",
   dismissed: "Descartado",
 };
+
+export const ENTRY_TYPE_LABELS: Record<string, string> = {
+  expense: "Gasto",
+  refund: "Reintegro",
+};

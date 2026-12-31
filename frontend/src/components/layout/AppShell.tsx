@@ -5,6 +5,7 @@ import {
   BarChart3,
   CalendarClock,
   CreditCard,
+  Download,
   LayoutDashboard,
   LogOut,
   Moon,
@@ -13,6 +14,7 @@ import {
   Sun,
   Target,
   Wallet,
+  WifiOff,
 } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 
@@ -22,6 +24,7 @@ import { AUTH_QUERY_KEYS, useCurrentUser, useLogoutMutation } from "@/features/a
 import { useDueAlerts } from "@/features/due-dates/useDueDates";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/services/api/client";
+import { usePwaStatus } from "@/utils/pwa";
 import {
   applyThemeDom,
   applyThemeWithWipe,
@@ -49,6 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const dueAlertCount = dueAlertsQuery.data?.alert_count ?? 0;
   const dueOverdueCount = dueAlertsQuery.data?.overdue_count ?? 0;
   const logoutMutation = useLogoutMutation();
+  const { canInstall, isOffline, promptInstall } = usePwaStatus();
   const [isDark, setIsDark] = useState<boolean>(() =>
     typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : true,
   );
@@ -148,6 +152,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
+            {canInstall ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void promptInstall();
+                }}
+              >
+                <Download data-icon="inline-start" />
+                Instalar app
+              </Button>
+            ) : null}
             {user ? (
               <span className="hidden text-sm text-muted-foreground sm:inline">{user.email}</span>
             ) : null}
@@ -173,6 +190,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
+      {isOffline ? (
+        <div
+          role="status"
+          className="border-b border-warning/30 bg-warning/15 px-6 py-2 text-center text-xs font-medium text-warning"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <WifiOff className="size-3.5" />
+            Sin conexión a internet. Mostrando datos disponibles; reconectate para guardar cambios.
+          </span>
+        </div>
+      ) : null}
       <main className="mx-auto max-w-6xl px-6 py-10">{children}</main>
     </div>
   );

@@ -243,7 +243,7 @@ def test_build_monthly_excel_has_four_sheets_and_values() -> None:
     assert wb["Gastos"].max_row == 2
     assert wb["Ingresos"].max_row == 2
     assert wb["Presupuestos"].max_row == 2
-    assert wb["Gastos"].cell(row=2, column=15).value == "'=SUM(1,2)"
+    assert wb["Gastos"].cell(row=2, column=16).value == "'=SUM(1,2)"
 
 
 def test_build_monthly_pdf_is_valid_and_latin1_safe() -> None:

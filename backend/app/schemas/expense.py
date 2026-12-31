@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 Currency = Literal["ARS", "USD"]
+EntryType = Literal["expense", "refund"]
 PaymentMethod = Literal["cash", "debit", "transfer_wallet", "credit_card"]
 ExpenseOrigin = Literal[
     "local_usd",
@@ -98,6 +99,8 @@ class ExpenseCreateRequest(BaseModel):
     concept: str = Field(min_length=1, max_length=160)
     amount: Decimal = Field(gt=Decimal("0"))
     currency: Currency = "ARS"
+    entry_type: EntryType = "expense"
+    parent_expense_id: UUID | None = None
     payment_method: PaymentMethod
     category_id: UUID | None = None
     card_id: UUID | None = None
@@ -116,6 +119,8 @@ class ExpenseUpdateRequest(BaseModel):
     concept: str = Field(min_length=1, max_length=160)
     amount: Decimal = Field(gt=Decimal("0"))
     currency: Currency = "ARS"
+    entry_type: EntryType = "expense"
+    parent_expense_id: UUID | None = None
     payment_method: PaymentMethod
     category_id: UUID | None = None
     card_id: UUID | None = None
@@ -135,6 +140,8 @@ class ExpenseResponse(BaseModel):
     concept: str
     amount: str
     currency: Currency
+    entry_type: EntryType = "expense"
+    parent_expense_id: UUID | None = None
     payment_method: PaymentMethod
     category: ExpenseCategorySummary | None
     tags: list[ExpenseTagSummary]

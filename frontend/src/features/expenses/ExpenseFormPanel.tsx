@@ -52,6 +52,8 @@ const expenseFormSchema = z.object({
       return /^\d+(\.\d{1,2})?$/.test(normalized) && Number(normalized) > 0;
     }, "Ingresá un importe positivo con hasta 2 decimales."),
   currency: z.enum(["ARS", "USD"]),
+  entry_type: z.enum(["expense", "refund"]),
+  parent_expense_id: z.string(),
   payment_method: z.enum(["cash", "debit", "transfer_wallet", "credit_card"]),
   card_id: z.string(),
   expense_origin: z.enum([
@@ -116,6 +118,8 @@ export function ExpenseFormPanel({
       concept: "",
       amount: "",
       currency: "ARS",
+      entry_type: "expense",
+      parent_expense_id: "",
       payment_method: "debit",
       card_id: "",
       expense_origin: "foreign_digital_service",
@@ -135,6 +139,8 @@ export function ExpenseFormPanel({
         concept: editingExpense.concept,
         amount: editingExpense.amount,
         currency: editingExpense.currency,
+        entry_type: editingExpense.entry_type ?? "expense",
+        parent_expense_id: editingExpense.parent_expense_id ?? "",
         payment_method: editingExpense.payment_method,
         card_id: editingExpense.card_id ?? "",
         expense_origin: editingExpense.expense_origin ?? "foreign_digital_service",
@@ -159,6 +165,8 @@ export function ExpenseFormPanel({
         concept: selectedTemplate.concept,
         amount: selectedTemplate.amount ?? "",
         currency: selectedTemplate.currency,
+        entry_type: "expense",
+        parent_expense_id: "",
         payment_method: selectedTemplate.payment_method,
         card_id: selectedTemplate.card_id ?? "",
         expense_origin: selectedTemplate.expense_origin ?? "foreign_digital_service",
@@ -176,6 +184,8 @@ export function ExpenseFormPanel({
       concept: "",
       amount: "",
       currency: "ARS",
+      entry_type: "expense",
+      parent_expense_id: "",
       payment_method: "debit",
       card_id: "",
       expense_origin: "foreign_digital_service",
@@ -193,6 +203,7 @@ export function ExpenseFormPanel({
   const selectedTagIds = watch("tag_ids");
   const currentAmount = watch("amount");
   const currentCurrency = watch("currency");
+  const currentEntryType = watch("entry_type");
   const currentPaymentMethod = watch("payment_method");
   const currentOrigin = watch("expense_origin");
   const currentSettlement = watch("usd_settlement");
@@ -256,6 +267,9 @@ export function ExpenseFormPanel({
       concept: values.concept,
       amount: values.amount.replace(",", "."),
       currency: values.currency,
+      entry_type: values.entry_type,
+      parent_expense_id:
+        values.entry_type === "refund" ? values.parent_expense_id.trim() || null : null,
       payment_method: values.payment_method,
       card_id:
         values.payment_method === "credit_card" ? values.card_id || null : null,
@@ -337,6 +351,29 @@ export function ExpenseFormPanel({
                 <p className="text-xs text-destructive">{errors.concept.message}</p>
               ) : null}
             </div>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="expense-entry-type">Tipo de movimiento</Label>
+              <select
+                id="expense-entry-type"
+                className={SELECT_CLASS_NAME}
+                {...register("entry_type")}
+              >
+                <option value="expense">Gasto</option>
+                <option value="refund">Reintegro / devolución</option>
+              </select>
+            </div>
+
+            {currentEntryType === "refund" ? (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="expense-parent-id">Gasto original ID (opcional)</Label>
+                <Input
+                  id="expense-parent-id"
+                  placeholder="UUID del gasto original"
+                  {...register("parent_expense_id")}
+                />
+              </div>
+            ) : null}
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="expense-currency">Moneda</Label>

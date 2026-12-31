@@ -336,4 +336,75 @@ describe("ExpensesPage", () => {
     expect(screen.getByText("category_name")).toBeInTheDocument();
     expect(screen.getByText("La categoría 'Viajes' no existe.")).toBeInTheDocument();
   });
+
+  it("creates an ARS refund and renders the Reintegro badge", async () => {
+    let createdBody: Record<string, unknown> | null = null;
+    const refundItem = {
+      id: "refund-1",
+      concept: "Reintegro banco",
+      amount: "15000.00",
+      currency: "ARS",
+      entry_type: "refund",
+      parent_expense_id: null,
+      payment_method: "debit",
+      category: null,
+      tags: [],
+      card_id: null,
+      statement_id: null,
+      installment_plan_id: null,
+      installment_number: null,
+      expense_origin: null,
+      usd_settlement: null,
+      expense_date: "2026-12-30",
+      exchange_rate: null,
+      quote_kind: null,
+      rate_side: null,
+      rate_source: null,
+      rate_date: null,
+      is_manual_rate: false,
+      base_amount_ars: "15000.00",
+      charges_ars: "0.00",
+      total_ars: "15000.00",
+      charges: [],
+      status: "confirmed",
+      notes: null,
+      created_at: "2026-12-30T00:00:00Z",
+      updated_at: "2026-12-30T00:00:00Z",
+    };
+
+    server.use(
+      http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
+      http.get("*/api/v1/tags", () => HttpResponse.json([])),
+      http.get("*/api/v1/cards", () => HttpResponse.json([])),
+      http.get("*/api/v1/expense-templates", () => HttpResponse.json([])),
+      http.get("*/api/v1/expenses", () =>
+        HttpResponse.json({
+          items: createdBody ? [refundItem] : [],
+          page: 1,
+          page_size: 10,
+          total: createdBody ? 1 : 0,
+          total_pages: createdBody ? 1 : 0,
+        }),
+      ),
+      http.post("*/api/v1/expenses", async ({ request }) => {
+        createdBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(refundItem, { status: 201 });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderExpenses();
+
+    await user.click(await screen.findByRole("button", { name: /nuevo gasto/i }));
+    await user.selectOptions(screen.getByLabelText("Tipo de movimiento"), "refund");
+    await user.type(screen.getByLabelText("Concepto"), "Reintegro banco");
+    await user.type(screen.getByLabelText("Monto (ARS)"), "15000");
+    await user.click(screen.getByRole("button", { name: /guardar gasto/i }));
+
+    await waitFor(() => {
+      expect(createdBody?.["entry_type"]).toBe("refund");
+    });
+    expect(await screen.findByText("Reintegro")).toBeInTheDocument();
+    expect(screen.getByText("- $ 15.000,00")).toBeInTheDocument();
+  });
 });

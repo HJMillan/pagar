@@ -198,7 +198,7 @@ async def test_reports_csv_xlsx_pdf_auth_view_mode_and_user_isolation(
     assert "spreadsheetml.sheet" in xlsx_resp.headers["content-type"]
     wb = load_workbook(io.BytesIO(xlsx_resp.content))
     assert wb.sheetnames == ["Resumen", "Gastos", "Ingresos", "Presupuestos"]
-    assert wb["Gastos"].cell(row=2, column=3).value == "Secreto Usuario A"
+    assert wb["Gastos"].cell(row=2, column=4).value == "Secreto Usuario A"
 
     # PDF report is valid binary PDF
     pdf_resp = await client.get(

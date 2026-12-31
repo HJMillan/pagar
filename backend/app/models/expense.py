@@ -90,6 +90,14 @@ class Expense(Base):
             name="ck_expenses_status",
         ),
         CheckConstraint(
+            "entry_type IN ('expense', 'refund')",
+            name="ck_expenses_entry_type",
+        ),
+        CheckConstraint(
+            "parent_expense_id IS NULL OR parent_expense_id != id",
+            name="ck_expenses_parent_not_self",
+        ),
+        CheckConstraint(
             "currency = 'ARS' OR (expense_origin IS NOT NULL AND usd_settlement IS NOT NULL "
             "AND exchange_rate IS NOT NULL)",
             name="ck_expenses_usd_required_fields",
@@ -125,6 +133,11 @@ class Expense(Base):
             unique=True,
             postgresql_where=text("recurring_expense_id IS NOT NULL AND deleted_at IS NULL"),
         ),
+        Index(
+            "ix_expenses_parent_expense_id",
+            "parent_expense_id",
+            postgresql_where=text("parent_expense_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
@@ -154,6 +167,14 @@ class Expense(Base):
         nullable=True,
     )
     recurring_due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    entry_type: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="expense", server_default="expense"
+    )
+    parent_expense_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("expenses.id", ondelete="SET NULL"),
+        nullable=True,
+    )
 
     concept: Mapped[str] = mapped_column(String(160), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)

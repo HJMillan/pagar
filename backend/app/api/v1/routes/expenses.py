@@ -13,6 +13,7 @@ from app.schemas.analytics import ViewMode
 from app.schemas.csv_import import CsvImportResponse
 from app.schemas.expense import (
     Currency,
+    EntryType,
     ExpenseCreateRequest,
     ExpenseOrigin,
     ExpensePreviewRequest,
@@ -47,6 +48,7 @@ async def list_expenses(
     card_id: Annotated[UUID | None, Query()] = None,
     statement_id: Annotated[UUID | None, Query()] = None,
     status_filter: Annotated[ExpenseStatus | None, Query(alias="status")] = None,
+    entry_type: Annotated[EntryType | None, Query()] = None,
     view_mode: Annotated[ViewMode, Query()] = "accrual",
     search: Annotated[str | None, Query(max_length=160)] = None,
     current_user: User = Depends(get_current_user),  # noqa: B008
@@ -70,6 +72,7 @@ async def list_expenses(
         card_id=card_id,
         statement_id=statement_id,
         status=status_filter,
+        entry_type=entry_type,
         view_mode=view_mode,
         search=search,
     )

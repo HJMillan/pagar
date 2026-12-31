@@ -226,4 +226,95 @@ describe("CardsPage", () => {
       });
     });
   });
+
+  it("confirms an individual USD expense inside a statement (mixed confirm)", async () => {
+    let capturedBody: Record<string, unknown> | null = null;
+    const stmt = {
+      id: "stmt-mixed-1",
+      card: SAMPLE_CARD_SUMMARY,
+      statement_year: 2026,
+      statement_month: 12,
+      closing_date: "2026-12-25",
+      due_date: "2027-01-05",
+      official_exchange_rate: null,
+      status: "open",
+      total_ars: "153000.00",
+      total_usd_capital: "100.00",
+      pending_usd_count: 1,
+      expense_count: 1,
+      confirmed_at: null,
+      paid_at: null,
+      created_at: "2026-12-01T00:00:00Z",
+      updated_at: "2026-12-01T00:00:00Z",
+    };
+
+    server.use(
+      http.get("*/api/v1/cards", () => HttpResponse.json([SAMPLE_CARD])),
+      http.get("*/api/v1/card-statements", () => HttpResponse.json([stmt])),
+      http.get("*/api/v1/card-statements/stmt-mixed-1", () =>
+        HttpResponse.json({
+          ...stmt,
+          expenses: [
+            {
+              id: "exp-usd-1",
+              concept: "AWS USD",
+              amount: "100.00",
+              currency: "USD",
+              entry_type: "expense",
+              parent_expense_id: null,
+              payment_method: "credit_card",
+              category: null,
+              tags: [],
+              card_id: SAMPLE_CARD.id,
+              statement_id: "stmt-mixed-1",
+              installment_plan_id: null,
+              installment_number: null,
+              expense_origin: "foreign_digital_service",
+              usd_settlement: "ars_card",
+              expense_date: "2026-12-10",
+              exchange_rate: "1000.0000",
+              quote_kind: "billete",
+              rate_side: "sell",
+              rate_source: "bna_scraper",
+              rate_date: "2026-12-10",
+              is_manual_rate: false,
+              base_amount_ars: "100000.00",
+              charges_ars: "53000.00",
+              total_ars: "153000.00",
+              charges: [],
+              status: "pending_confirmation",
+              notes: null,
+              created_at: "2026-12-10T00:00:00Z",
+              updated_at: "2026-12-10T00:00:00Z",
+            },
+          ],
+        }),
+      ),
+      http.post(
+        "*/api/v1/card-statements/stmt-mixed-1/expenses/exp-usd-1/confirm",
+        async ({ request }) => {
+          capturedBody = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({ ...stmt, pending_usd_count: 0, expenses: [] });
+        },
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderCardsPage();
+
+    await user.click(screen.getByRole("tab", { name: "Resúmenes" }));
+    await user.click(await screen.findByRole("button", { name: /ver consumos/i }));
+    const rateInput = await screen.findByLabelText("Cotización individual AWS USD");
+    await user.clear(rateInput);
+    await user.type(rateInput, "1050");
+    await user.selectOptions(screen.getByLabelText("Liquidación USD AWS USD"), "own_usd");
+    await user.click(screen.getByRole("button", { name: "Confirmar USD" }));
+
+    await waitFor(() => {
+      expect(capturedBody).toEqual({
+        official_exchange_rate: "1050",
+        usd_settlement: "own_usd",
+      });
+    });
+  });
 });

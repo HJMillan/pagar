@@ -163,6 +163,7 @@ def build_expenses_csv(rows: list[tuple[Expense, date]], *, view_mode: ViewMode)
             "fecha_gasto",
             "fecha_imputacion",
             "modo",
+            "tipo",
             "concepto",
             "categoria",
             "etiquetas",
@@ -189,6 +190,7 @@ def build_expenses_csv(rows: list[tuple[Expense, date]], *, view_mode: ViewMode)
                 exp.expense_date.isoformat(),
                 eff_date.isoformat(),
                 view_mode,
+                "Reintegro" if exp.entry_type == "refund" else "Gasto",
                 sanitize_csv_cell(exp.concept),
                 sanitize_csv_cell(category_name),
                 sanitize_csv_cell(tags_str),
@@ -308,6 +310,7 @@ def build_monthly_excel(report: MonthlyReportData) -> bytes:
         [
             "Fecha gasto",
             "Fecha imputación",
+            "Tipo",
             "Concepto",
             "Categoría",
             "Medio de pago",
@@ -330,6 +333,7 @@ def build_monthly_excel(report: MonthlyReportData) -> bytes:
             [
                 _format_date_ar(exp.expense_date),
                 _format_date_ar(eff_date),
+                "Reintegro" if exp.entry_type == "refund" else "Gasto",
                 sanitize_csv_cell(exp.concept),
                 sanitize_csv_cell(cat_name),
                 _PAYMENT_LABELS.get(exp.payment_method, exp.payment_method),
@@ -566,8 +570,11 @@ def build_monthly_pdf(report: MonthlyReportData) -> bytes:
         for exp, eff_date in report.expenses:
             cat_name = exp.category.name if exp.category is not None else "-"
             orig = _format_usd(exp.amount) if exp.currency == "USD" else _format_ars(exp.amount)
+            label_concept = (
+                f"[Reintegro] {exp.concept}" if exp.entry_type == "refund" else exp.concept
+            )
             pdf.cell(20, 5, _pdf_text(_format_date_ar(eff_date)), border="B")
-            pdf.cell(55, 5, _pdf_text(exp.concept[:30]), border="B")
+            pdf.cell(55, 5, _pdf_text(label_concept[:30]), border="B")
             pdf.cell(30, 5, _pdf_text(cat_name[:17]), border="B")
             pdf.cell(26, 5, _pdf_text(orig), border="B", align="R")
             pdf.cell(22, 5, _pdf_text(_format_ars(exp.charges_ars)), border="B", align="R")

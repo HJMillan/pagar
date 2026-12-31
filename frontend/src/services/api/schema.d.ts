@@ -318,6 +318,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/card-statements/{statement_id}/expenses/{expense_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Card Statement Expense */
+        post: operations["confirmCardStatementExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/card-statements/{statement_id}/mark-paid": {
         parameters: {
             query?: never;
@@ -1227,6 +1244,8 @@ export interface components {
         CardStatementConfirmRequest: {
             /** Official Exchange Rate */
             official_exchange_rate?: number | string | null;
+            /** Expense Overrides */
+            expense_overrides?: components["schemas"]["StatementExpenseRateOverride"][];
         };
         /** CardStatementDetailResponse */
         CardStatementDetailResponse: {
@@ -1808,6 +1827,14 @@ export interface components {
              */
             currency: "ARS" | "USD";
             /**
+             * Entry Type
+             * @default expense
+             * @enum {string}
+             */
+            entry_type: "expense" | "refund";
+            /** Parent Expense Id */
+            parent_expense_id?: string | null;
+            /**
              * Payment Method
              * @enum {string}
              */
@@ -1919,6 +1946,14 @@ export interface components {
              * @enum {string}
              */
             currency: "ARS" | "USD";
+            /**
+             * Entry Type
+             * @default expense
+             * @enum {string}
+             */
+            entry_type: "expense" | "refund";
+            /** Parent Expense Id */
+            parent_expense_id?: string | null;
             /**
              * Payment Method
              * @enum {string}
@@ -2113,6 +2148,14 @@ export interface components {
              * @enum {string}
              */
             currency: "ARS" | "USD";
+            /**
+             * Entry Type
+             * @default expense
+             * @enum {string}
+             */
+            entry_type: "expense" | "refund";
+            /** Parent Expense Id */
+            parent_expense_id?: string | null;
             /**
              * Payment Method
              * @enum {string}
@@ -3148,6 +3191,25 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /** StatementExpenseConfirmRequest */
+        StatementExpenseConfirmRequest: {
+            /** Official Exchange Rate */
+            official_exchange_rate: number | string;
+            /** Usd Settlement */
+            usd_settlement?: ("own_usd" | "ars_card") | null;
+        };
+        /** StatementExpenseRateOverride */
+        StatementExpenseRateOverride: {
+            /**
+             * Expense Id
+             * Format: uuid
+             */
+            expense_id: string;
+            /** Official Exchange Rate */
+            official_exchange_rate: number | string;
+            /** Usd Settlement */
+            usd_settlement?: ("own_usd" | "ars_card") | null;
+        };
         /** StatisticsResponse */
         StatisticsResponse: {
             /**
@@ -4085,6 +4147,42 @@ export interface operations {
             };
         };
     };
+    confirmCardStatementExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                statement_id: string;
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementExpenseConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardStatementDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     markCardStatementPaid: {
         parameters: {
             query?: never;
@@ -4323,6 +4421,7 @@ export interface operations {
                 card_id?: string | null;
                 statement_id?: string | null;
                 status?: ("scheduled" | "pending_confirmation" | "confirmed" | "paid" | "cancelled") | null;
+                entry_type?: ("expense" | "refund") | null;
                 view_mode?: "accrual" | "cash";
                 search?: string | null;
             };

@@ -158,6 +158,46 @@ export function useConfirmStatementMutation() {
   });
 }
 
+export function useConfirmStatementExpenseMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      statementId,
+      expenseId,
+      officialExchangeRate,
+      usdSettlement,
+    }: {
+      statementId: string;
+      expenseId: string;
+      officialExchangeRate: string;
+      usdSettlement?: "own_usd" | "ars_card" | null;
+    }) => {
+      const { data, error } = await apiClient.POST(
+        "/api/v1/card-statements/{statement_id}/expenses/{expense_id}/confirm",
+        {
+          params: { path: { statement_id: statementId, expense_id: expenseId } },
+          body: {
+            official_exchange_rate: officialExchangeRate,
+            usd_settlement: usdSettlement ?? null,
+          },
+        },
+      );
+      if (error || !data) {
+        throw new Error(
+          extractApiErrorMessage(error, "No se pudo confirmar el consumo USD."),
+        );
+      }
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: CARDS_QUERY_KEYS.statements });
+      void queryClient.invalidateQueries({ queryKey: CARDS_QUERY_KEYS.plans });
+      void queryClient.invalidateQueries({ queryKey: CARDS_QUERY_KEYS.commitments });
+      void queryClient.invalidateQueries({ queryKey: EXPENSE_QUERY_KEYS.expenses });
+    },
+  });
+}
+
 export function useMarkStatementPaidMutation() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -6,13 +6,25 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from app.schemas.card import CardSummary
-from app.schemas.expense import ExpenseResponse
+from app.schemas.expense import ExpenseResponse, UsdSettlement
 
 StatementStatus = Literal["open", "closed", "paid"]
 
 
+class StatementExpenseRateOverride(BaseModel):
+    expense_id: UUID
+    official_exchange_rate: Decimal = Field(gt=Decimal("0"))
+    usd_settlement: UsdSettlement | None = None
+
+
+class StatementExpenseConfirmRequest(BaseModel):
+    official_exchange_rate: Decimal = Field(gt=Decimal("0"))
+    usd_settlement: UsdSettlement | None = None
+
+
 class CardStatementConfirmRequest(BaseModel):
     official_exchange_rate: Decimal | None = Field(default=None, gt=Decimal("0"))
+    expense_overrides: list[StatementExpenseRateOverride] = Field(default_factory=list)
 
 
 class CardStatementResponse(BaseModel):

@@ -36,6 +36,7 @@
 | [09-v15-presupuestos-ingresos.md](docs/09-v15-presupuestos-ingresos.md) | Especificación v1.5 (Etapa 8): presupuestos mensuales en ARS con alertas, ingresos ARS/USD sin impuestos y balance mensual (`devengado` vs. `caja`). |
 | [10-v15-recurrentes-vencimientos.md](docs/10-v15-recurrentes-vencimientos.md) | Especificación v1.5 (Etapa 9): gastos recurrentes y suscripciones ARS/USD, recordatorios puntuales y calendario unificado de vencimientos. |
 | [11-v15-reportes-estadisticas.md](docs/11-v15-reportes-estadisticas.md) | Especificación v1.5 (Etapa 10): exportación CSV/Excel/PDF, informe mensual y estadísticas avanzadas (promedio diario, top categorías, interanual y aumentos inusuales). |
+| [12-v15-reintegros-confirmacion-mixta-pwa.md](docs/12-v15-reintegros-confirmacion-mixta-pwa.md) | Especificación v1.5 (Etapa 11): reintegros y descuentos (`refund`), confirmación mixta USD en resúmenes y PWA instalable. |
 
 ---
 

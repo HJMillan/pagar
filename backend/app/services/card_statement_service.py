@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
@@ -12,9 +13,11 @@ from app.core.money import (
     format_decimal_str,
     round_money,
     round_rate,
+    signed_expense_value,
     today_ar,
 )
 from app.models.card import Card, CardStatement
+from app.models.charge_rule import ChargeRule
 from app.models.expense import Expense, ExpenseCharge
 from app.repositories.card_statement_repository import CardStatementRepository
 from app.repositories.charge_rule_repository import ChargeRuleRepository
@@ -25,6 +28,7 @@ from app.schemas.card_statement import (
     CardStatementConfirmRequest,
     CardStatementDetailResponse,
     CardStatementResponse,
+    StatementExpenseConfirmRequest,
 )
 from app.services.card_calculator import compute_closing_date, compute_due_date
 from app.services.expense_service import _to_expense_response
@@ -54,9 +58,9 @@ def _aggregate_statement_expenses(
         if exp.status == "cancelled":
             continue
         active_count += 1
-        total_ars += exp.total_ars
+        total_ars += signed_expense_value(exp.total_ars, exp.entry_type)
         if exp.currency == "USD":
-            total_usd_capital += exp.amount
+            total_usd_capital += signed_expense_value(exp.amount, exp.entry_type)
             if exp.status == "pending_confirmation":
                 pending_usd_count += 1
 
@@ -189,6 +193,100 @@ class CardStatementService:
             expenses=[_to_expense_response(exp) for exp in expenses],
         )
 
+    async def _recalculate_usd_expense(
+        self,
+        *,
+        exp: Expense,
+        official_rate: Decimal,
+        all_rules: list[ChargeRule],
+        closing_date: date,
+        calc_date: date,
+        usd_settlement_override: str | None = None,
+    ) -> None:
+        effective_settlement = usd_settlement_override or exp.usd_settlement
+        enabled_ids = (
+            {
+                charge.charge_rule_id
+                for charge in exp.charges
+                if charge.charge_rule_id is not None
+            }
+            if usd_settlement_override is None
+            else None
+        )
+        calc = calculate_expense_taxes(
+            amount=exp.amount,
+            currency="USD",
+            expense_date=calc_date,
+            rules=all_rules,
+            exchange_rate=official_rate,
+            expense_origin=exp.expense_origin,
+            usd_settlement=effective_settlement,
+            enabled_rule_ids=enabled_ids,
+        )
+        exp.usd_settlement = effective_settlement
+        exp.exchange_rate = official_rate
+        exp.rate_source = "statement_official"
+        exp.rate_date = closing_date
+        exp.is_manual_rate = False
+        exp.base_amount_ars = calc.base_amount_ars
+        exp.charges_ars = calc.charges_ars
+        exp.total_ars = calc.total_ars
+        exp.status = "confirmed"
+
+        new_charges = [
+            ExpenseCharge(
+                expense_id=exp.id,
+                charge_rule_id=item.charge_rule_id,
+                name=item.name,
+                percentage=item.percentage,
+                calculation_base=item.calculation_base,
+                amount_ars=item.amount_ars,
+            )
+            for item in calc.charges
+            if item.enabled
+        ]
+        await self._expenses.replace_charges(exp.id, new_charges)
+
+    async def confirm_statement_expense(
+        self,
+        statement_id: UUID,
+        expense_id: UUID,
+        user_id: UUID,
+        payload: StatementExpenseConfirmRequest,
+    ) -> CardStatementDetailResponse:
+        statement = await self._get_owned_statement(statement_id, user_id)
+        if statement.status == "paid":
+            raise AppError(
+                code=ErrorCode.STATEMENT_INVALID_TRANSITION,
+                message="No se puede confirmar consumos de un resumen ya pagado.",
+                status_code=status.HTTP_409_CONFLICT,
+            )
+        exp = await self._expenses.get_by_id_for_user(expense_id, user_id)
+        if exp is None or exp.statement_id != statement.id:
+            raise AppError(
+                code=ErrorCode.COMMON_NOT_FOUND,
+                message="Consumo no encontrado en este resumen.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        if exp.currency != "USD" or exp.status == "cancelled":
+            raise AppError(
+                code=ErrorCode.STATEMENT_INVALID_TRANSITION,
+                message="Solo se pueden confirmar individualmente consumos USD activos.",
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
+
+        all_rules = await self._charge_rules.list_by_user(user_id)
+        await self._recalculate_usd_expense(
+            exp=exp,
+            official_rate=round_rate(payload.official_exchange_rate),
+            all_rules=all_rules,
+            closing_date=statement.closing_date,
+            calc_date=today_ar(),
+            usd_settlement_override=payload.usd_settlement,
+        )
+        await self._db.commit()
+        return await self.get_statement_detail(statement.id, user_id)
+
     async def confirm_statement(
         self,
         statement_id: UUID,
@@ -204,10 +302,35 @@ class CardStatementService:
             )
 
         expenses = await self._expenses.list_by_statement(statement.id, user_id)
+        expenses_by_id = {exp.id: exp for exp in expenses}
+        all_rules = await self._charge_rules.list_by_user(user_id)
+        calc_date = today_ar()
+
+        overridden_ids: set[UUID] = set()
+        for override in payload.expense_overrides:
+            target = expenses_by_id.get(override.expense_id)
+            if target is None or target.currency != "USD" or target.status == "cancelled":
+                raise AppError(
+                    code=ErrorCode.COMMON_NOT_FOUND,
+                    message="Uno de los consumos indicados no pertenece a este resumen USD.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+            await self._recalculate_usd_expense(
+                exp=target,
+                official_rate=round_rate(override.official_exchange_rate),
+                all_rules=all_rules,
+                closing_date=statement.closing_date,
+                calc_date=calc_date,
+                usd_settlement_override=override.usd_settlement,
+            )
+            overridden_ids.add(target.id)
+
         pending_usd = [
             exp
             for exp in expenses
-            if exp.currency == "USD" and exp.status == "pending_confirmation"
+            if exp.currency == "USD"
+            and exp.status == "pending_confirmation"
+            and exp.id not in overridden_ids
         ]
 
         if pending_usd and payload.official_exchange_rate is None:
@@ -223,47 +346,14 @@ class CardStatementService:
         if payload.official_exchange_rate is not None:
             official_rate = round_rate(payload.official_exchange_rate)
             statement.official_exchange_rate = official_rate
-            all_rules = await self._charge_rules.list_by_user(user_id)
-            calc_date = today_ar()
-
             for exp in pending_usd:
-                enabled_ids = {
-                    charge.charge_rule_id
-                    for charge in exp.charges
-                    if charge.charge_rule_id is not None
-                }
-                calc = calculate_expense_taxes(
-                    amount=exp.amount,
-                    currency="USD",
-                    expense_date=calc_date,
-                    rules=all_rules,
-                    exchange_rate=official_rate,
-                    expense_origin=exp.expense_origin,
-                    usd_settlement=exp.usd_settlement,
-                    enabled_rule_ids=enabled_ids,
+                await self._recalculate_usd_expense(
+                    exp=exp,
+                    official_rate=official_rate,
+                    all_rules=all_rules,
+                    closing_date=statement.closing_date,
+                    calc_date=calc_date,
                 )
-                exp.exchange_rate = official_rate
-                exp.rate_source = "statement_official"
-                exp.rate_date = statement.closing_date
-                exp.is_manual_rate = False
-                exp.base_amount_ars = calc.base_amount_ars
-                exp.charges_ars = calc.charges_ars
-                exp.total_ars = calc.total_ars
-                exp.status = "confirmed"
-
-                new_charges = [
-                    ExpenseCharge(
-                        expense_id=exp.id,
-                        charge_rule_id=item.charge_rule_id,
-                        name=item.name,
-                        percentage=item.percentage,
-                        calculation_base=item.calculation_base,
-                        amount_ars=item.amount_ars,
-                    )
-                    for item in calc.charges
-                    if item.enabled
-                ]
-                await self._expenses.replace_charges(exp.id, new_charges)
 
         for exp in expenses:
             if exp.currency == "ARS" and exp.status == "scheduled":

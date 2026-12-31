@@ -12,6 +12,7 @@ from app.core.money import (
     format_decimal_str,
     round_money,
     round_percentage,
+    signed_expense_value,
     today_ar,
 )
 from app.models.expense import Expense
@@ -58,13 +59,13 @@ def compute_totals(expenses: list[Expense]) -> DashboardTotals:
     usd_equiv = Decimal("0.00")
 
     for exp in expenses:
-        total_equiv += exp.total_ars
+        total_equiv += signed_expense_value(exp.total_ars, exp.entry_type)
         if exp.currency == "ARS":
-            ars_only += exp.total_ars
+            ars_only += signed_expense_value(exp.total_ars, exp.entry_type)
         else:
-            usd_capital += exp.amount
-            usd_taxes += exp.charges_ars
-            usd_equiv += exp.total_ars
+            usd_capital += signed_expense_value(exp.amount, exp.entry_type)
+            usd_taxes += signed_expense_value(exp.charges_ars, exp.entry_type)
+            usd_equiv += signed_expense_value(exp.total_ars, exp.entry_type)
 
     return DashboardTotals(
         total_equivalent_ars=format_decimal_str(round_money(total_equiv), MONEY_QUANT),
@@ -93,7 +94,10 @@ def compute_comparison(current_total: Decimal, previous_total: Decimal) -> Previ
 
 
 def compute_category_breakdown(expenses: list[Expense]) -> list[CategoryBreakdownItem]:
-    grand_total = sum((exp.total_ars for exp in expenses), Decimal("0.00"))
+    grand_total = sum(
+        (signed_expense_value(exp.total_ars, exp.entry_type) for exp in expenses),
+        Decimal("0.00"),
+    )
     buckets: dict[UUID | None, dict[str, object]] = {}
 
     for exp in expenses:
@@ -109,7 +113,7 @@ def compute_category_breakdown(expenses: list[Expense]) -> list[CategoryBreakdow
                 "count": 0,
             },
         )
-        bucket["total"] = bucket["total"] + exp.total_ars  # type: ignore[operator]
+        bucket["total"] = bucket["total"] + signed_expense_value(exp.total_ars, exp.entry_type)  # type: ignore[operator]
         bucket["count"] = int(bucket["count"]) + 1  # type: ignore[arg-type]
 
     items: list[CategoryBreakdownItem] = []
@@ -148,9 +152,9 @@ def compute_origin_breakdown(expenses: list[Expense]) -> list[OriginBreakdownIte
                 "count": 0,
             },
         )
-        bucket["usd"] = bucket["usd"] + exp.amount  # type: ignore[operator]
-        bucket["taxes"] = bucket["taxes"] + exp.charges_ars  # type: ignore[operator]
-        bucket["total"] = bucket["total"] + exp.total_ars  # type: ignore[operator]
+        bucket["usd"] = bucket["usd"] + signed_expense_value(exp.amount, exp.entry_type)  # type: ignore[operator]
+        bucket["taxes"] = bucket["taxes"] + signed_expense_value(exp.charges_ars, exp.entry_type)  # type: ignore[operator]
+        bucket["total"] = bucket["total"] + signed_expense_value(exp.total_ars, exp.entry_type)  # type: ignore[operator]
         bucket["count"] = int(bucket["count"]) + 1  # type: ignore[arg-type]
 
     items = [
@@ -185,11 +189,12 @@ def _compute_monthly_buckets(
     for exp, eff_date in rows:
         key = (eff_date.year, eff_date.month)
         bucket = buckets[key]
-        bucket["total"] = bucket["total"] + exp.total_ars  # type: ignore[operator]
+        signed_total = signed_expense_value(exp.total_ars, exp.entry_type)
+        bucket["total"] = bucket["total"] + signed_total  # type: ignore[operator]
         if exp.currency == "ARS":
-            bucket["ars"] = bucket["ars"] + exp.total_ars  # type: ignore[operator]
+            bucket["ars"] = bucket["ars"] + signed_total  # type: ignore[operator]
         else:
-            bucket["usd"] = bucket["usd"] + exp.total_ars  # type: ignore[operator]
+            bucket["usd"] = bucket["usd"] + signed_total  # type: ignore[operator]
         bucket["count"] = int(bucket["count"]) + 1  # type: ignore[arg-type]
 
     ordered_keys = periods if periods is not None else sorted(buckets.keys())
@@ -266,7 +271,12 @@ class AnalyticsService:
 
         current_expenses = [exp for exp, _ in current_rows]
         totals = compute_totals(current_expenses)
-        prev_total = round_money(sum((exp.total_ars for exp in prev_rows), Decimal("0.00")))
+        prev_total = round_money(
+            sum(
+                (signed_expense_value(exp.total_ars, exp.entry_type) for exp in prev_rows),
+                Decimal("0.00"),
+            )
+        )
         comparison = compute_comparison(Decimal(totals.total_equivalent_ars), prev_total)
         by_category = compute_category_breakdown(current_expenses)
 
@@ -275,7 +285,10 @@ class AnalyticsService:
         }
         for exp, eff_date in current_rows:
             prev_amt, prev_cnt = daily_buckets[eff_date.day]
-            daily_buckets[eff_date.day] = (prev_amt + exp.total_ars, prev_cnt + 1)
+            daily_buckets[eff_date.day] = (
+                prev_amt + signed_expense_value(exp.total_ars, exp.entry_type),
+                prev_cnt + 1,
+            )
 
         daily_evolution = [
             DailyEvolutionPoint(
@@ -322,7 +335,9 @@ class AnalyticsService:
         )
         by_category_spent: dict[UUID | None, Decimal] = defaultdict(lambda: Decimal("0.00"))
         for exp in current_expenses:
-            by_category_spent[exp.category_id] += exp.total_ars
+            by_category_spent[exp.category_id] += signed_expense_value(
+                exp.total_ars, exp.entry_type
+            )
         budget_alerts: list[BudgetStatusResponse] = []
         for budget in budgets:
             spent = (
@@ -425,7 +440,10 @@ class AnalyticsService:
                 if yoy_cur_start <= eff_date <= yoy_cur_end
             ]
             yoy_cur_total = round_money(
-                sum((exp.total_ars for exp in yoy_cur_rows), Decimal("0.00"))
+                sum(
+                    (signed_expense_value(exp.total_ars, exp.entry_type) for exp in yoy_cur_rows),
+                    Decimal("0.00"),
+                )
             )
 
         yoy_prev_rows = await self._expenses.list_for_analytics(
@@ -441,7 +459,10 @@ class AnalyticsService:
             search=search,
         )
         yoy_prev_total = round_money(
-            sum((exp.total_ars for exp, _ in yoy_prev_rows), Decimal("0.00"))
+            sum(
+                (signed_expense_value(exp.total_ars, exp.entry_type) for exp, _ in yoy_prev_rows),
+                Decimal("0.00"),
+            )
         )
         yoy_res = compute_year_over_year(
             current_total=yoy_cur_total,
@@ -497,10 +518,12 @@ class AnalyticsService:
                 cur_cat_map[exp.category_id] = (
                     prev_name,
                     prev_color,
-                    prev_amt + exp.total_ars,
+                    prev_amt + signed_expense_value(exp.total_ars, exp.entry_type),
                 )
             else:
-                baseline_totals[exp.category_id] += exp.total_ars
+                baseline_totals[exp.category_id] += signed_expense_value(
+                    exp.total_ars, exp.entry_type
+                )
 
         current_metrics = [
             CategoryCurrentMetric(

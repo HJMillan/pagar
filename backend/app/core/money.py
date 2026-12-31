@@ -49,3 +49,8 @@ def format_decimal_str(value: Decimal, quant: Decimal = MONEY_QUANT) -> str:
 def today_ar() -> date:
     """Return current calendar date in America/Argentina/Buenos_Aires (UTC-3)."""
     return utc_now().astimezone(AR_TIMEZONE).date()
+
+
+def signed_expense_value(amount: Decimal, entry_type: str) -> Decimal:
+    """Return negated amount for refunds so net aggregates stay exact without negative DB rows."""
+    return -amount if entry_type == "refund" else amount

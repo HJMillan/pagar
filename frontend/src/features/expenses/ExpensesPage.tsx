@@ -30,6 +30,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import {
+  ENTRY_TYPE_LABELS,
   EXPENSE_STATUS_LABELS,
   getColorBadgeClass,
   getColorDotClass,
@@ -63,6 +64,7 @@ export function ExpensesPage() {
   const [categoryId, setCategoryId] = useState("");
   const [tagId, setTagId] = useState("");
   const [currencyFilter, setCurrencyFilter] = useState<"ARS" | "USD" | "">("");
+  const [entryTypeFilter, setEntryTypeFilter] = useState<"expense" | "refund" | "">("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | "">("");
   const [cardId, setCardId] = useState("");
   const [monthFilter, setMonthFilter] = useState("");
@@ -88,6 +90,7 @@ export function ExpensesPage() {
     categoryId: categoryId || undefined,
     tagId: tagId || undefined,
     currency: currencyFilter,
+    entryType: entryTypeFilter,
     paymentMethod,
     cardId: cardId || undefined,
     year,
@@ -366,6 +369,20 @@ export function ExpensesPage() {
                 ))}
               </select>
             ) : null}
+
+            <select
+              aria-label="Filtrar por tipo de movimiento"
+              className={SELECT_CLASS_NAME}
+              value={entryTypeFilter}
+              onChange={(e) => {
+                setEntryTypeFilter(e.target.value as "expense" | "refund" | "");
+                setPage(1);
+              }}
+            >
+              <option value="">Gastos y reintegros</option>
+              <option value="expense">Solo gastos</option>
+              <option value="refund">Solo reintegros</option>
+            </select>
           </div>
 
           {expensesQuery.isPending ? (
@@ -426,7 +443,14 @@ export function ExpensesPage() {
                         </span>
 
                         <div className="flex min-w-0 flex-col gap-1">
-                          <span className="truncate font-medium">{expense.concept}</span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate font-medium">{expense.concept}</span>
+                            {expense.entry_type === "refund" ? (
+                              <Badge variant="success" className="px-2 py-0 text-xs">
+                                {ENTRY_TYPE_LABELS.refund}
+                              </Badge>
+                            ) : null}
+                          </div>
                           {expense.tags.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
                               {expense.tags.map((tag) => (
@@ -465,16 +489,28 @@ export function ExpensesPage() {
                           {PAYMENT_METHOD_LABELS[expense.payment_method] ?? expense.payment_method}
                         </span>
 
-                        <div className="font-medium whitespace-nowrap lg:text-right">
+                        <div
+                          className={cn(
+                            "font-medium whitespace-nowrap lg:text-right",
+                            expense.entry_type === "refund" && "text-success",
+                          )}
+                        >
                           {expense.currency === "USD" ? (
                             <div className="flex flex-col lg:items-end">
-                              <span>{formatUsd(expense.amount)}</span>
+                              <span>
+                                {expense.entry_type === "refund" ? "- " : ""}
+                                {formatUsd(expense.amount)}
+                              </span>
                               <span className="text-xs font-normal text-muted-foreground">
+                                {expense.entry_type === "refund" ? "- " : ""}
                                 {formatArs(expense.total_ars)}
                               </span>
                             </div>
                           ) : (
-                            formatArs(expense.total_ars)
+                            <>
+                              {expense.entry_type === "refund" ? "- " : ""}
+                              {formatArs(expense.total_ars)}
+                            </>
                           )}
                         </div>
 

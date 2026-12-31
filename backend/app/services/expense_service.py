@@ -107,6 +107,8 @@ def _to_expense_response(expense: Expense) -> ExpenseResponse:
         concept=expense.concept,
         amount=format_decimal_str(expense.amount, MONEY_QUANT),
         currency=expense.currency,  # type: ignore[arg-type]
+        entry_type=expense.entry_type,  # type: ignore[arg-type]
+        parent_expense_id=expense.parent_expense_id,
         payment_method=expense.payment_method,  # type: ignore[arg-type]
         category=category_summary,
         tags=tags,
@@ -404,6 +406,42 @@ class ExpenseService:
             )
         return entities
 
+    async def _validate_refund_parent(
+        self,
+        *,
+        user_id: UUID,
+        entry_type: str,
+        parent_expense_id: UUID | None,
+        current_expense_id: UUID | None = None,
+    ) -> None:
+        if entry_type == "expense" and parent_expense_id is not None:
+            raise AppError(
+                code=ErrorCode.EXPENSE_INVALID_REFUND,
+                message="Solo los reintegros pueden vincularse a un gasto original.",
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
+        if parent_expense_id is None:
+            return
+        if current_expense_id is not None and parent_expense_id == current_expense_id:
+            raise AppError(
+                code=ErrorCode.EXPENSE_INVALID_REFUND,
+                message="Un reintegro no puede referenciarse a sí mismo.",
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
+        parent = await self._expenses.get_by_id_for_user(parent_expense_id, user_id)
+        if parent is None:
+            raise AppError(
+                code=ErrorCode.COMMON_NOT_FOUND,
+                message="Gasto original no encontrado.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        if parent.entry_type == "refund":
+            raise AppError(
+                code=ErrorCode.EXPENSE_INVALID_REFUND,
+                message="Un reintegro no puede vincularse a otro reintegro.",
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
+
     async def create_expense(
         self,
         user_id: UUID,
@@ -420,6 +458,11 @@ class ExpenseService:
             expense_origin=payload.expense_origin,
             usd_settlement=payload.usd_settlement,
             require_card=True,
+        )
+        await self._validate_refund_parent(
+            user_id=user_id,
+            entry_type=payload.entry_type,
+            parent_expense_id=payload.parent_expense_id,
         )
         tag_ids = await self._validate_category_and_tags(
             user_id, payload.category_id, payload.tag_ids
@@ -466,6 +509,8 @@ class ExpenseService:
             concept=payload.concept.strip(),
             amount=round_money(payload.amount),
             currency=payload.currency,
+            entry_type=payload.entry_type,
+            parent_expense_id=payload.parent_expense_id if payload.entry_type == "refund" else None,
             payment_method=payload.payment_method,
             expense_origin=payload.expense_origin if payload.currency == "USD" else None,
             usd_settlement=payload.usd_settlement if payload.currency == "USD" else None,
@@ -523,6 +568,7 @@ class ExpenseService:
         card_id: UUID | None = None,
         statement_id: UUID | None = None,
         status: str | None = None,
+        entry_type: str | None = None,
         view_mode: str = "accrual",
         search: str | None = None,
     ) -> PaginatedExpensesResponse:
@@ -543,6 +589,7 @@ class ExpenseService:
             card_id=card_id,
             statement_id=statement_id,
             status=status,
+            entry_type=entry_type,
             view_mode=view_mode,
             search=search,
         )
@@ -589,6 +636,12 @@ class ExpenseService:
             usd_settlement=payload.usd_settlement,
             require_card=True,
         )
+        await self._validate_refund_parent(
+            user_id=user_id,
+            entry_type=payload.entry_type,
+            parent_expense_id=payload.parent_expense_id,
+            current_expense_id=expense.id,
+        )
         tag_ids = await self._validate_category_and_tags(
             user_id,
             payload.category_id,
@@ -629,6 +682,10 @@ class ExpenseService:
         expense.concept = payload.concept.strip()
         expense.amount = round_money(payload.amount)
         expense.currency = payload.currency
+        expense.entry_type = payload.entry_type
+        expense.parent_expense_id = (
+            payload.parent_expense_id if payload.entry_type == "refund" else None
+        )
         expense.payment_method = payload.payment_method
         expense.expense_origin = payload.expense_origin if payload.currency == "USD" else None
         expense.usd_settlement = payload.usd_settlement if payload.currency == "USD" else None

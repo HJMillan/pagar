@@ -46,6 +46,7 @@ class ExpenseRepository:
         card_id: UUID | None = None,
         statement_id: UUID | None = None,
         status: str | None = None,
+        entry_type: str | None = None,
         view_mode: str = "accrual",
         search: str | None = None,
     ) -> tuple[list[Expense], int]:
@@ -80,6 +81,8 @@ class ExpenseRepository:
             filters.append(Expense.statement_id == statement_id)
         if status is not None:
             filters.append(Expense.status == status)
+        if entry_type is not None:
+            filters.append(Expense.entry_type == entry_type)
         if search and search.strip():
             term = f"%{search.strip()}%"
             filters.append(Expense.concept.ilike(term))

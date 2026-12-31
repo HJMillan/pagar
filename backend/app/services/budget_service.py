@@ -15,6 +15,7 @@ from app.core.money import (
     format_decimal_str,
     round_money,
     round_percentage,
+    signed_expense_value,
     today_ar,
 )
 from app.models.budget import Budget
@@ -106,8 +107,9 @@ class BudgetService:
         total_spent = Decimal("0.00")
         by_category: dict[UUID | None, Decimal] = defaultdict(lambda: Decimal("0.00"))
         for expense, _ in rows:
-            total_spent += expense.total_ars
-            by_category[expense.category_id] += expense.total_ars
+            signed_val = signed_expense_value(expense.total_ars, expense.entry_type)
+            total_spent += signed_val
+            by_category[expense.category_id] += signed_val
         return round_money(total_spent), by_category
 
     async def list_budgets_with_progress(

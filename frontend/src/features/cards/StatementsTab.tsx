@@ -21,10 +21,12 @@ import {
   useCards,
   useCardStatementDetail,
   useCardStatements,
+  useConfirmStatementExpenseMutation,
   useConfirmStatementMutation,
   useMarkStatementPaidMutation,
   useReopenStatementMutation,
 } from "@/features/cards/useCards";
+import { ENTRY_TYPE_LABELS } from "@/config/tokens";
 import { formatArs, formatDateAr, formatRateAr, formatUsd } from "@/utils/format";
 
 const SELECT_CLASS_NAME =
@@ -36,8 +38,17 @@ const STATEMENT_STATUS_LABELS: Record<StatementStatus, string> = {
   paid: "Pagado",
 };
 
-function StatementExpensesList({ statementId }: { statementId: string }) {
+function StatementExpensesList({
+  statementId,
+  statementStatus,
+}: {
+  statementId: string;
+  statementStatus: StatementStatus;
+}) {
   const detailQuery = useCardStatementDetail(statementId);
+  const confirmExpenseMutation = useConfirmStatementExpenseMutation();
+  const [rates, setRates] = useState<Record<string, string>>({});
+  const [settlements, setSettlements] = useState<Record<string, "own_usd" | "ars_card">>({});
 
   if (detailQuery.isPending) {
     return <p className="text-xs text-muted-foreground">Cargando consumos...</p>;
@@ -47,27 +58,112 @@ function StatementExpensesList({ statementId }: { statementId: string }) {
     return <p className="text-xs text-muted-foreground">Sin movimientos en este resumen.</p>;
   }
 
+  const handleConfirmSingle = async (
+    expenseId: string,
+    defaultRate: string | null,
+    defaultSettlement: "own_usd" | "ars_card" | null,
+  ) => {
+    const rawRate = (rates[expenseId] ?? defaultRate ?? "").replace(",", ".").trim();
+    if (!rawRate || Number(rawRate) <= 0) {
+      toast.error("Ingresá una cotización oficial válida mayor a 0.");
+      return;
+    }
+    const effectiveSettlement = settlements[expenseId] ?? defaultSettlement ?? null;
+    try {
+      await confirmExpenseMutation.mutateAsync({
+        statementId,
+        expenseId,
+        officialExchangeRate: rawRate,
+        usdSettlement: effectiveSettlement,
+      });
+      toast.success("Consumo USD confirmado individualmente.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo confirmar el consumo USD.");
+    }
+  };
+
   return (
-    <div className="flex flex-col gap-1.5 border-t border-border/70 pt-3">
-      {items.map((exp) => (
-        <div
-          key={exp.id}
-          className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-background/50 px-3 py-2 text-xs"
-        >
-          <div className="flex flex-col">
-            <span className="font-medium">{exp.concept}</span>
-            <span className="text-muted-foreground">
-              {formatDateAr(exp.expense_date)} · {exp.status}
-            </span>
-          </div>
-          <div className="flex flex-col items-end">
-            {exp.currency === "USD" ? (
-              <span className="font-medium">{formatUsd(exp.amount)}</span>
+    <div className="flex flex-col gap-2 border-t border-border/70 pt-3">
+      {items.map((exp) => {
+        const canConfirmIndividual =
+          statementStatus !== "paid" && exp.currency === "USD" && exp.status !== "cancelled";
+        return (
+          <div
+            key={exp.id}
+            className="flex flex-col gap-2 rounded-md bg-background/50 px-3 py-2 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-col gap-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-medium">{exp.concept}</span>
+                  {exp.entry_type === "refund" ? (
+                    <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+                      {ENTRY_TYPE_LABELS.refund}
+                    </Badge>
+                  ) : null}
+                </div>
+                <span className="text-muted-foreground">
+                  {formatDateAr(exp.expense_date)} · {exp.status}
+                  {exp.exchange_rate ? ` · TC ${formatRateAr(exp.exchange_rate)}` : ""}
+                </span>
+              </div>
+              <div className="flex flex-col items-end">
+                {exp.currency === "USD" ? (
+                  <span className="font-medium">
+                    {exp.entry_type === "refund" ? "- " : ""}
+                    {formatUsd(exp.amount)}
+                  </span>
+                ) : null}
+                <span className={exp.entry_type === "refund" ? "text-success" : "text-muted-foreground"}>
+                  {exp.entry_type === "refund" ? "- " : ""}
+                  {formatArs(exp.total_ars)}
+                </span>
+              </div>
+            </div>
+
+            {canConfirmIndividual ? (
+              <div className="flex flex-wrap items-center gap-2 border-t border-border/40 pt-2">
+                <Input
+                  aria-label={`Cotización individual ${exp.concept}`}
+                  inputMode="decimal"
+                  placeholder="TC oficial"
+                  className="h-8 w-28 text-xs"
+                  value={rates[exp.id] ?? exp.exchange_rate ?? ""}
+                  onChange={(e) =>
+                    setRates((prev) => ({ ...prev, [exp.id]: e.target.value }))
+                  }
+                />
+                <select
+                  aria-label={`Liquidación USD ${exp.concept}`}
+                  className="flex h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  value={settlements[exp.id] ?? exp.usd_settlement ?? "ars_card"}
+                  onChange={(e) =>
+                    setSettlements((prev) => ({
+                      ...prev,
+                      [exp.id]: e.target.value as "own_usd" | "ars_card",
+                    }))
+                  }
+                >
+                  <option value="ars_card">Dólar tarjeta</option>
+                  <option value="own_usd">Dólares propios</option>
+                </select>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs"
+                  disabled={confirmExpenseMutation.isPending}
+                  onClick={() =>
+                    void handleConfirmSingle(exp.id, exp.exchange_rate ?? null, exp.usd_settlement ?? null)
+                  }
+                >
+                  Confirmar USD
+                </Button>
+              </div>
             ) : null}
-            <span className="text-muted-foreground">{formatArs(exp.total_ars)}</span>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -202,7 +298,9 @@ function StatementCard({ statement }: { statement: CardStatement }) {
           </div>
         ) : null}
 
-        {expanded ? <StatementExpensesList statementId={statement.id} /> : null}
+        {expanded ? (
+          <StatementExpensesList statementId={statement.id} statementStatus={statement.status} />
+        ) : null}
       </CardContent>
 
       <CardFooter className="flex flex-wrap items-center justify-between gap-2">

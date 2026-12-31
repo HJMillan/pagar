@@ -20,6 +20,7 @@ export interface ExpenseFilters {
   categoryId?: string;
   tagId?: string;
   currency?: "ARS" | "USD" | "";
+  entryType?: "expense" | "refund" | "";
   paymentMethod?: PaymentMethod | "";
   cardId?: string;
   viewMode?: "accrual" | "cash";
@@ -87,6 +88,7 @@ export function useExpenses(filters: ExpenseFilters) {
             category_id: filters.categoryId || undefined,
             tag_id: filters.tagId || undefined,
             currency: filters.currency || undefined,
+            entry_type: filters.entryType || undefined,
             payment_method: filters.paymentMethod || undefined,
             card_id: filters.cardId || undefined,
             view_mode: filters.viewMode || "accrual",
