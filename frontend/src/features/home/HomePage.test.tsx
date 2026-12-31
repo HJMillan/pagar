@@ -33,6 +33,21 @@ function mockUnauthenticated() {
   );
 }
 
+function mockPublicApi() {
+  mockUnauthenticated();
+  server.use(
+    http.get("*/api/v1/health", () =>
+      HttpResponse.json({ status: "ok", service: "pag.ar-api", version: "0.1.0", environment: "test" }),
+    ),
+    http.get("*/api/v1/health/database", () =>
+      HttpResponse.json({ status: "ok", database: "connected" }),
+    ),
+    http.get("*/api/v1/auth/config", () =>
+      HttpResponse.json({ public_registration_enabled: false }),
+    ),
+  );
+}
+
 describe("HomePage", () => {
   it("shows API and database connected badges and hides register when disabled", async () => {
     mockUnauthenticated();
@@ -180,10 +195,11 @@ describe("HomePage", () => {
 
     expect(screen.getByText("$ 153.000,00")).toBeInTheDocument();
     expect(screen.getByText("$ 53.000,00")).toBeInTheDocument();
-    expect(screen.getByText("Percepción Ganancias (RG 5617)")).toBeInTheDocument();
+    expect(screen.queryByText("no aplica")).not.toBeInTheDocument();
+    expect(screen.getByText("Impuestos con dólar tarjeta")).toBeInTheDocument();
   });
 
-  it("toggles Devengado and Caja explanation in the bento preview", async () => {
+  it("toggles Devengado and Caja explanation on the ticket", async () => {
     mockUnauthenticated();
     server.use(
       http.get("*/api/v1/health", () =>
@@ -250,5 +266,29 @@ describe("HomePage", () => {
     await user.click(faqBtn);
     expect(faqBtn).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(/cuota 5 de 12/i)).toBeVisible();
+  });
+
+  it("opens dark without saving it as a preference and gives the theme back on leave", () => {
+    mockPublicApi();
+    localStorage.removeItem("pagar-theme");
+    document.documentElement.classList.remove("dark");
+
+    const { unmount } = renderHome();
+    expect(document.documentElement).toHaveClass("dark");
+    expect(localStorage.getItem("pagar-theme")).toBeNull();
+
+    unmount();
+    expect(document.documentElement).not.toHaveClass("dark");
+  });
+
+  it("respects a visitor who already picked the light theme", () => {
+    mockPublicApi();
+    localStorage.setItem("pagar-theme", "light");
+    document.documentElement.classList.remove("dark");
+
+    renderHome();
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(screen.getByRole("button", { name: "Cambiar a tema oscuro" })).toBeInTheDocument();
+    localStorage.removeItem("pagar-theme");
   });
 });

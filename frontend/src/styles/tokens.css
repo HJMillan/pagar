@@ -38,9 +38,6 @@
 
   --surface-elevated: oklch(1 0 0);
   --surface-glass: oklch(0.985 0.002 247 / 0.8);
-  --glow-primary: oklch(0.62 0.17 255 / 0.12);
-  --glow-secondary: oklch(0.64 0.16 155 / 0.1);
-  --grid-line: oklch(0.205 0.016 260 / 0.06);
 }
 
 .dark {
@@ -82,7 +79,4 @@
 
   --surface-elevated: oklch(0.185 0.019 265);
   --surface-glass: oklch(0.125 0.015 265 / 0.78);
-  --glow-primary: oklch(0.65 0.18 258 / 0.2);
-  --glow-secondary: oklch(0.68 0.16 160 / 0.14);
-  --grid-line: oklch(0.96 0.005 260 / 0.06);
 }

@@ -39,6 +39,35 @@ export function applyThemeDom(theme: ThemePreference): void {
   }
 }
 
+function readStoredTheme(): ThemePreference {
+  try {
+    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    return stored === "light" || stored === "dark" ? stored : "system";
+  } catch {
+    return "system";
+  }
+}
+
+/** The public Home is dark unless the visitor picked light. */
+export function isHomeDark(): boolean {
+  return readStoredTheme() !== "light";
+}
+
+/**
+ * Shows the Home in its own default without saving it as a preference.
+ * Returns the cleanup that gives the rest of the site its theme back.
+ */
+export function applyHomeTheme(): () => void {
+  if (readStoredTheme() !== "system") return () => {};
+  document.documentElement.classList.add("dark");
+  document
+    .querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
+    ?.setAttribute("content", "dark");
+  return () => {
+    if (readStoredTheme() === "system") applyThemeDom("system");
+  };
+}
+
 type WipeOrigin = { x: number; y: number } | HTMLElement | null | undefined;
 
 function resolveOriginPoint(origin: WipeOrigin): { x: number; y: number } {

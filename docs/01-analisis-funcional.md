@@ -118,7 +118,7 @@
 
 ### RF-09 — Home público (`/`)
 
-* **RF-09.1 Landing visual premium:** Página pública en `/` con estética fintech oscura premium (referencia Linear / Revolut / Mercury) que presenta el valor de **pag.ar** (ARS/USD conforme a la ley argentina, tarjetas/cuotas y devengado vs. caja) con animaciones fluidas mediante **GSAP (+ ScrollTrigger)** cargadas con *lazy-load*.
+* **RF-09.1 Landing visual premium:** Página pública en `/` con estética oscura e identidad propia («el ticket», definida en `DESIGN.md`) que presenta el valor de **pag.ar** (ARS/USD conforme a la ley argentina, tarjetas/cuotas y devengado vs. caja) con animaciones fluidas mediante **GSAP (+ ScrollTrigger)** cargadas con *lazy-load*.
 * **RF-09.2 CTAs según sesión y configuración:** Muestra «Iniciar sesión» siempre; muestra «Crear cuenta» únicamente si `GET /api/v1/auth/config` indica `public_registration_enabled = true`; si el usuario ya tiene sesión activa, muestra «Ir al Dashboard» sin forzar redirección automática.
 * **RF-09.3 Entrega progresiva:** En **Etapa 1** se deja `/` conectado con estructura base y verificación contra `/health`. En **Etapa 7** (antes de publicar, con datos y vistas reales de la app) se construye la versión visual premium completa con GSAP (+ ScrollTrigger).
 

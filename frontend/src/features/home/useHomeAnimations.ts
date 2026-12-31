@@ -42,55 +42,26 @@ export function useHomeAnimations(
         );
       }
 
-      const showcase = root.querySelector<HTMLElement>("[data-hero-showcase]");
-      if (showcase) {
-        gsap.fromTo(
-          showcase,
-          { opacity: 0, y: 28, scale: 0.98 },
-          {
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            duration: 0.85,
-            delay: 0.16,
-            ease: "power3.out",
-            clearProps: "transform,opacity",
-          },
-        );
-      }
-
-      const scrollItems = root.querySelectorAll<HTMLElement>("[data-scroll-reveal]");
-      if (scrollItems.length > 0) {
-        gsap.set(scrollItems, { opacity: 0, y: 24 });
-        ScrollTrigger.batch(scrollItems, {
-          start: "top 86%",
-          once: true,
-          onEnter: (batch) => {
-            gsap.to(batch, {
-              opacity: 1,
-              y: 0,
-              duration: 0.65,
-              stagger: 0.08,
-              ease: "power2.out",
-              clearProps: "transform,opacity",
-            });
-          },
+      // The ticket prints itself: the first stretch on load, the rest as they scroll in.
+      const stretches = Array.from(root.querySelectorAll<HTMLElement>("[data-ticket-print]"));
+      const print = (stretch: Element, delay = 0) =>
+        gsap.to(stretch, {
+          clipPath: "inset(0% 0% 0% 0%)",
+          duration: 1.1,
+          delay,
+          ease: "power2.out",
+          clearProps: "clipPath",
         });
+      gsap.set(stretches, { clipPath: "inset(0% 0% 100% 0%)" });
+      const [first, ...rest] = stretches;
+      if (first) {
+        print(first, 0.15);
       }
-
-      const parallaxOrb = root.querySelector<HTMLElement>("[data-parallax-orb]");
-      if (parallaxOrb) {
-        gsap.to(parallaxOrb, {
-          y: 72,
-          ease: "none",
-          scrollTrigger: {
-            trigger: root,
-            start: "top top",
-            end: "bottom bottom",
-            scrub: 1,
-          },
-        });
-      }
+      ScrollTrigger.batch(rest, {
+        start: "top 88%",
+        once: true,
+        onEnter: (batch) => batch.forEach((stretch) => print(stretch)),
+      });
     }, root);
 
     return () => {

@@ -12,13 +12,13 @@ export const HOME_FAQ_ITEMS: readonly HomeFaqItem[] = [
     id: "faq-usd-taxes",
     question: "¿Cómo calcula pag.ar los impuestos en compras en dólares?",
     answer:
-      "El backend aplica las reglas legales según el origen del consumo (USD local, bienes y viajes, servicio digital del exterior o exento) y la forma de pago (dólares propios o dólar tarjeta en pesos). La percepción RG 5617 (30%), el IVA digital (21%) y el IIBB provincial se calculan siempre con Decimal y redondeo comercial ROUND_HALF_UP sobre la cotización base sin impuestos, evitando el doble conteo.",
+      "pag.ar aplica las reglas legales según el origen del consumo (USD local, bienes y viajes, servicio digital del exterior o exento) y la forma de pago (dólares propios o dólar tarjeta en pesos). La percepción RG 5617 (30%), el IVA digital (21%) y el IIBB provincial se calculan siempre al centavo sobre la cotización sin impuestos, para no contarlos dos veces.",
   },
   {
     id: "faq-bna-rates",
     question: "¿De dónde sale la cotización del Banco Nación y qué pasa en feriados?",
     answer:
-      "Las cotizaciones billete y divisa (compra y venta) se actualizan mediante una tarea programada desacoplada usando la interfaz ProveedorCotizacion, nunca al cargar un gasto. En fines de semana o feriados se toma automáticamente la última pizarra hábil disponible y se muestra su fecha exacta, además de permitir carga manual.",
+      "Las cotizaciones billete y divisa (compra y venta) se actualizan solas de lunes a viernes. En fines de semana o feriados se toma la del último día hábil y se muestra su fecha exacta. También podés cargar una cotización manual.",
   },
   {
     id: "faq-installments",
@@ -36,6 +36,6 @@ export const HOME_FAQ_ITEMS: readonly HomeFaqItem[] = [
     id: "faq-privacy-docker",
     question: "¿Mis datos están aislados y puedo migrar a mi propio servidor?",
     answer:
-      "Sí. Cada cuenta accede únicamente a sus propios registros en PostgreSQL, protegidos con cookies HttpOnly, contraseñas Argon2 y CSRF. Toda la aplicación es Docker-first y no depende de SDKs propietarios, por lo que puede desplegarse en cualquier VPS.",
+      "Sí. Cada cuenta accede únicamente a sus propios registros y las contraseñas se guardan cifradas de forma irreversible. Además, pag.ar no depende de un proveedor en particular: se puede instalar en tu propio servidor con Docker.",
   },
 ] as const;

@@ -28,7 +28,7 @@
 
 ### 2.0 Home público (`/`)
 * **Objetivo y propuesta de valor:** página comercial muy visual y fluida que vende **pag.ar**, destacando registro ARS/USD conforme a la ley argentina, cotización BNA histórica, tarjetas/resúmenes/cuotas y vista Devengado vs. Caja.
-* **Estética:** **fintech oscuro premium** (referencia Linear / Revolut / Mercury) construida íntegramente con tokens CSS (cero colores literales).
+* **Estética:** oscura e identidad propia, **«el ticket»** (definida en `DESIGN.md`), construida íntegramente con tokens CSS (cero colores literales).
 * **CTAs condicionales:**
   * Sin sesión activa: botón principal **«Iniciar sesión»** (y **«Crear cuenta»** únicamente si `GET /api/v1/auth/config` devuelve `public_registration_enabled = true`).
   * Con sesión activa: muestra **«Ir al Dashboard»** sin redirigir automáticamente.
@@ -48,6 +48,7 @@
 ### 2.2 Gastos (`/expenses`)
 * **Barra de acciones:** «Nuevo gasto», «Desde plantilla», «Importar CSV» y buscador por concepto.
 * **Panel de filtros:** rango de fechas o mes/año, categoría, etiqueta, moneda, medio de pago, origen USD, liquidación USD, tarjeta, estado y modo Devengado/Caja.
+* **En el celular:** la búsqueda queda siempre visible y el resto de los filtros se abre con el botón «Filtros», que indica cuántos hay activos.
 * **Tabla / lista responsive:** concepto, fecha, categoría (icono + badge con `color_token`), medio de pago, monto original, impuestos ARS (si aplica), total equiv. ARS, estado y menú de acciones (editar, repetir, eliminar).
 * **Formulario de gasto (modal o panel lateral):**
   * Si se selecciona **`USD`**, despliega: `expense_origin`, `usd_settlement`, cotización BNA sugerida (con fecha y aviso si es de día hábil anterior), opción de sobrescribir cotización manualmente y **lista de impuestos sugeridos activables/desactivables**.
@@ -141,11 +142,12 @@ flowchart LR
 
 ## 4. Sistema de diseño y reglas de UI
 
-1. **Tokens CSS y tema claro/oscuro:** todos los colores de fondo, superficie, bordes, texto, estados y acentos viven en variables CSS consumidas por Tailwind. El Home público `/` utiliza una paleta **fintech oscura premium** y la app interna soporta tema **claro, oscuro y sistema** sobre los mismos tokens, ajustables sin tocar componentes.
+1. **Tokens CSS y tema claro/oscuro:** todos los colores de fondo, superficie, bordes, texto, estados y acentos viven en variables CSS consumidas por Tailwind. El Home público `/` utiliza su propia paleta (`home.css`), abre en **oscuro** salvo que la persona haya elegido el tema claro, y la app interna soporta tema **claro, oscuro y sistema** sobre los mismos tokens, ajustables sin tocar componentes.
 2. **Prohibición de colores literales:** ninguna clase arbitraria con hex/rgb ni estilos inline de color en componentes (incluido el Home `/`); el lint lo bloquea.
 3. **Paleta semántica para categorías y gráficos:** conjunto acotado de tokens nombrados (`category-1`, `category-2`, …, `card-neutral`). La base de datos almacena únicamente el nombre del token (`color_token`).
 4. **Estrategia híbrida de animaciones:**
    * **Home público (`/`):** **GSAP (+ ScrollTrigger)** cargado mediante *lazy-load* (`React.lazy`) para secuencias visuales fluidas y editoriales, con `0 KB` de impacto en el bundle de la app interna.
+   * **Carga por pantalla:** cada página se descarga por separado (`frontend/src/app/pages.ts`). Con sesión iniciada, las demás se descargan en segundo plano para navegar sin esperas y seguir disponibles sin conexión.
    * **App interna (`/dashboard`, `/expenses`, `/cards`, etc.):** **CSS/Tailwind + `motion` (`motion/react`)** con transiciones cortas y reactivas (`120–200 ms`, ej. switch Devengado/Caja, tabs, preview USD y listas).
    * **Accesibilidad:** respeto obligatorio a `prefers-reduced-motion` en ambas capas.
    * **Patrones globales obligatorios (aplicar donde correspondan en todo el sitio):**

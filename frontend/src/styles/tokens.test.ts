@@ -49,6 +49,10 @@ const [rootBlock = "", darkBlock = ""] = tokensCss.split(".dark {");
 const light = parseTokens(rootBlock);
 const themes = { light, dark: { ...light, ...parseTokens(darkBlock) } };
 
+const homeCss = readFileSync(path.resolve("src/styles/home.css"), "utf8");
+const [homeLightBlock = "", homeDarkBlock = ""] = homeCss.split(".dark .home-theme {");
+const homeThemes = { light: parseTokens(homeLightBlock), dark: parseTokens(homeDarkBlock) };
+
 const BADGE_TOKENS = [
   "success",
   "warning",
@@ -75,5 +79,28 @@ describe.each(Object.entries(themes))("color tokens contrast (%s)", (_name, toke
   it("form control borders reach 3:1 against their surroundings", () => {
     expect(contrast(tokens.input!, tokens.background!)).toBeGreaterThanOrEqual(3);
     expect(contrast(tokens.input!, tokens.card!)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe.each(Object.entries(homeThemes))("public Home contrast (%s)", (_name, tokens) => {
+  it.each([
+    ["foreground", "background"],
+    ["muted-foreground", "background"],
+    ["card-foreground", "card"],
+    ["muted-foreground", "card"],
+    ["primary-foreground", "primary"],
+    ["secondary-foreground", "secondary"],
+    ["mark-foreground", "mark"],
+  ])("%s is readable on %s", (text, surface) => {
+    expect(contrast(tokens[text]!, tokens[surface]!)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(["success", "destructive"])("%s badge is readable on the ticket", (name) => {
+    const color = tokens[name]!;
+    expect(contrast(color, tint(color, tokens.card!, 0.15))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("outline button borders reach 3:1", () => {
+    expect(contrast(tokens.input!, tokens.background!)).toBeGreaterThanOrEqual(3);
   });
 });
