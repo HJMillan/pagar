@@ -160,7 +160,7 @@ describe("StatisticsPage", () => {
       expect(csvCalled).toBe(true);
       expect(excelCalled).toBe(true);
       expect(pdfCalled).toBe(true);
+      expect(createObjectUrlSpy).toHaveBeenCalledTimes(3);
     });
-    expect(createObjectUrlSpy).toHaveBeenCalledTimes(3);
   });
 });

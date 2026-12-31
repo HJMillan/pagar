@@ -58,9 +58,9 @@ def test_csv_enforces_max_rows_and_file_size() -> None:
 
 def test_csv_empty_body_and_streaming_max_rows_cut() -> None:
     header_only = (
-        "expense_date,concept,amount,currency,payment_method,category_name,"
-        "tag_names,card_name,expense_origin,usd_settlement,manual_exchange_rate,notes\n"
-    ).encode("utf-8")
+        b"expense_date,concept,amount,currency,payment_method,category_name,"
+        b"tag_names,card_name,expense_origin,usd_settlement,manual_exchange_rate,notes\n"
+    )
     with pytest.raises(AppError) as exc_empty:
         parse_and_validate_csv_rows(header_only, max_file_bytes=1024 * 1024, max_rows=10)
     assert exc_empty.value.code == ErrorCode.CSV_INVALID_FORMAT
@@ -68,12 +68,12 @@ def test_csv_empty_body_and_streaming_max_rows_cut() -> None:
 
     # Streaming cut triggers on row 3 when max_rows=2 even if trailing rows are malformed
     rows_csv = (
-        "expense_date,concept,amount,currency,payment_method,category_name,"
-        "tag_names,card_name,expense_origin,usd_settlement,manual_exchange_rate,notes\n"
-        "2026-12-01,Item 1,100.00,ARS,cash,,,,,,,\n"
-        "2026-12-02,Item 2,200.00,ARS,cash,,,,,,,\n"
-        "bad-date,Item 3,-1,ARS,cash,,,,,,,\n"
-    ).encode("utf-8")
+        b"expense_date,concept,amount,currency,payment_method,category_name,"
+        b"tag_names,card_name,expense_origin,usd_settlement,manual_exchange_rate,notes\n"
+        b"2026-12-01,Item 1,100.00,ARS,cash,,,,,,,\n"
+        b"2026-12-02,Item 2,200.00,ARS,cash,,,,,,,\n"
+        b"bad-date,Item 3,-1,ARS,cash,,,,,,,\n"
+    )
     with pytest.raises(AppError) as exc_limit:
         parse_and_validate_csv_rows(rows_csv, max_file_bytes=1024 * 1024, max_rows=2)
     assert exc_limit.value.code == ErrorCode.CSV_INVALID_FORMAT

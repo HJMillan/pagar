@@ -32,6 +32,19 @@ function parseFilenameFromDisposition(header: string | null, fallback: string): 
   return match?.[1] ?? fallback;
 }
 
+function isBlobLike(value: unknown): value is Blob {
+  if (typeof Blob !== "undefined" && value instanceof Blob) {
+    return true;
+  }
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as Blob).arrayBuffer === "function" &&
+    typeof (value as Blob).size === "number" &&
+    typeof (value as Blob).type === "string"
+  );
+}
+
 export function triggerBlobDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -63,7 +76,7 @@ export function useExportExpensesCsvMutation() {
         },
         parseAs: "blob",
       });
-      if (error || !(data instanceof Blob)) {
+      if (error || !isBlobLike(data)) {
         throw new Error(extractApiErrorMessage(error, "No se pudo exportar el CSV."));
       }
       const fallback = `pagar-gastos-${filters.viewMode}.csv`;
@@ -90,7 +103,7 @@ export function useExportMonthlyExcelMutation() {
         },
         parseAs: "blob",
       });
-      if (error || !(data instanceof Blob)) {
+      if (error || !isBlobLike(data)) {
         throw new Error(extractApiErrorMessage(error, "No se pudo generar el Excel."));
       }
       const fallback = `pagar-informe-${params.year}-${String(params.month).padStart(2, "0")}-${params.viewMode}.xlsx`;
@@ -117,7 +130,7 @@ export function useExportMonthlyPdfMutation() {
         },
         parseAs: "blob",
       });
-      if (error || !(data instanceof Blob)) {
+      if (error || !isBlobLike(data)) {
         throw new Error(extractApiErrorMessage(error, "No se pudo generar el PDF."));
       }
       const fallback = `pagar-informe-${params.year}-${String(params.month).padStart(2, "0")}-${params.viewMode}.pdf`;

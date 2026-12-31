@@ -201,10 +201,10 @@ async def test_csv_import_rejects_oversized_upload_at_route_boundary(
     monkeypatch.setattr(settings, "csv_max_file_bytes", 64)
 
     oversized_csv = (
-        "expense_date,concept,amount,currency,payment_method,category_name,"
-        "tag_names,card_name,expense_origin,usd_settlement,manual_exchange_rate,notes\n"
-        "2026-12-01,Gasto grande,100.00,ARS,cash,,,,,,,\n"
-    ).encode()
+        b"expense_date,concept,amount,currency,payment_method,category_name,"
+        b"tag_names,card_name,expense_origin,usd_settlement,manual_exchange_rate,notes\n"
+        b"2026-12-01,Gasto grande,100.00,ARS,cash,,,,,,,\n"
+    )
     assert len(oversized_csv) > 64
 
     resp = await client.post(
