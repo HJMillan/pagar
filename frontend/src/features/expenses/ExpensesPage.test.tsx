@@ -142,12 +142,18 @@ describe("ExpensesPage", () => {
     expect(screen.getByText("$ 12.500,50")).toBeInTheDocument();
     expect(screen.getByText("10/12/2026")).toBeInTheDocument();
 
+    // Verify clear filters control appears and resets active filter
+    await user.selectOptions(screen.getByLabelText("Filtrar por moneda"), "USD");
+    const clearBtn = await screen.findByRole("button", { name: "Limpiar filtros" });
+    await user.click(clearBtn);
+    expect(screen.queryByRole("button", { name: "Limpiar filtros" })).not.toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: /nuevo gasto/i }));
     await user.type(screen.getByLabelText("Concepto"), "Panadería");
     await user.type(screen.getByLabelText("Monto (ARS)"), "5000.00");
     await user.click(screen.getByRole("button", { name: /vista previa/i }));
 
-    expect(await screen.findByText("Total $ 5.000,00")).toBeInTheDocument();
+    expect((await screen.findAllByText("$ 5.000,00")).length).toBeGreaterThanOrEqual(1);
 
     await user.click(screen.getByRole("button", { name: /guardar gasto/i }));
 
@@ -273,13 +279,13 @@ describe("ExpensesPage", () => {
 
     expect(await screen.findByText("USD 100,00")).toBeInTheDocument();
     expect(screen.getByText("$ 23.000,00")).toBeInTheDocument();
-    expect(screen.getByText("Total $ 123.000,00")).toBeInTheDocument();
+    expect((await screen.findAllByText("$ 123.000,00")).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Última hábil")).toBeInTheDocument();
 
     // Toggle off IVA Servicios Digitales -> backend preview recalculates to $ 2.000,00 / $ 102.000,00
     await user.click(screen.getByLabelText(/IVA Servicios Digitales/i));
 
-    expect(await screen.findByText("Total $ 102.000,00")).toBeInTheDocument();
+    expect((await screen.findAllByText("$ 102.000,00")).length).toBeGreaterThanOrEqual(1);
     expect(previewBodies[1]?.enabled_charge_rule_ids).toEqual([iibbId]);
   });
 

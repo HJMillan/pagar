@@ -364,7 +364,7 @@ export function DueDatesPage() {
 
   const openNewRecurring = () => {
     setEditingRecurring(null);
-    const today = getTodayIso();
+    const today = getTodayArIso();
     recurringForm.reset({
       concept: "",
       kind: "recurring",
@@ -416,7 +416,7 @@ export function DueDatesPage() {
     setEditingReminder(null);
     reminderForm.reset({
       title: "",
-      due_date: getTodayIso(),
+      due_date: getTodayArIso(),
       amount: "",
       currency: "ARS",
       category_id: "",

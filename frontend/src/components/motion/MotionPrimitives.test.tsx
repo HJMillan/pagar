@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { CheckmarkDraw } from "@/components/motion/CheckmarkDraw";
 import { DepthCarousel } from "@/components/motion/DepthCarousel";
 import { NumberOdometer } from "@/components/motion/NumberOdometer";
+import { SwipeActionRow } from "@/components/motion/SwipeActionRow";
 import { toast, Toaster } from "@/components/ui/toast";
 import { applyThemeWithWipe } from "@/utils/theme";
 
@@ -119,5 +120,65 @@ describe("Motion & interaction primitives", () => {
     expect(meta.content).toBe("light");
 
     meta.remove();
+  });
+
+  it("Toaster evicts oldest toast cleanly when more than 5 are pushed", async () => {
+    render(<Toaster />);
+    act(() => {
+      for (let i = 1; i <= 6; i += 1) {
+        toast.info(`Aviso ${i}`, 60_000);
+      }
+    });
+
+    expect(screen.queryByText("Aviso 1")).not.toBeInTheDocument();
+    expect(await screen.findByText("Aviso 6")).toBeInTheDocument();
+  });
+
+  it("DepthCarousel hides navigation controls when only 1 item is present", () => {
+    render(
+      <DepthCarousel
+        ariaLabel="Única tarjeta"
+        items={[{ id: "only", label: "Solo", content: <div>Single Card</div> }]}
+      />,
+    );
+    expect(screen.getByText("Single Card")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tarjeta siguiente" })).not.toBeInTheDocument();
+  });
+
+  it("SwipeActionRow renders trailing rail on coarse touch pointers and skips drag on desktop", () => {
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: (query: string) => ({
+        matches: query.includes("pointer: coarse"),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }),
+    });
+
+    try {
+      const { unmount } = render(
+        <SwipeActionRow
+          actions={[{ label: "Borrar", icon: <span>X</span>, variant: "destructive", onClick: () => {} }]}
+        >
+          <div>Fila táctil</div>
+        </SwipeActionRow>,
+      );
+      expect(screen.getByText("Fila táctil")).toBeInTheDocument();
+      expect(screen.getByText("Borrar")).toBeInTheDocument();
+      unmount();
+    } finally {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        writable: true,
+        value: originalMatchMedia,
+      });
+    }
   });
 });

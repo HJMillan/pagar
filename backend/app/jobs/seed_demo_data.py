@@ -1,9 +1,10 @@
-"""Idempotent demo dataset seeder for pag.ar (uses Decimal + ROUND_HALF_UP only).
+"""Idempotent demo dataset seeder for pag.ar (Decimal + ROUND_HALF_UP only).
 
 Usage:
-    uv run python -m app.jobs.seed_demo_data
+    SEED_USER_EMAIL=demo@pag.ar uv run python -m app.jobs.seed_demo_data
 
-Reads SEED_USER_EMAIL (optional). When omitted, seeds the first active user.
+SEED_USER_EMAIL is required so the seeder never writes into an arbitrary account.
+Every row uses a deterministic UUIDv5 + ON CONFLICT DO NOTHING, so re-runs are safe.
 """
 
 from __future__ import annotations
@@ -11,12 +12,15 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 from uuid import UUID, uuid5
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import async_session_factory
 from app.models.budget import Budget
@@ -35,6 +39,11 @@ from app.models.user import User
 DEMO_NS = UUID("8b5a7a61-4f8f-4f9e-9a4e-1b2c3d4e5f60")
 TWO_DEC = Decimal("0.01")
 FOUR_DEC = Decimal("0.0001")
+HUNDRED = Decimal("100")
+ZERO = Decimal("0.00")
+RATES_START = date(2026, 7, 1)
+RATES_END = date(2026, 12, 30)
+SEED_MONTHS = range(7, 13)
 AR_HOLIDAYS = {
     date(2026, 7, 9),
     date(2026, 8, 17),
@@ -43,6 +52,36 @@ AR_HOLIDAYS = {
     date(2026, 12, 8),
     date(2026, 12, 25),
 }
+TAG_SPECS = (
+    ("Esencial", "category-2"),
+    ("Trabajo", "category-1"),
+    ("Viaje", "category-6"),
+    ("Ocio", "category-7"),
+    ("Compartido", "category-3"),
+    ("Deducible", "category-5"),
+    ("Hogar", "category-9"),
+    ("Urgente", "category-4"),
+)
+# slug, name, closing_day, due_day, color_token
+CARD_SPECS = (
+    ("visa", "Visa Galicia", 24, 5, "category-1"),
+    ("mc", "Mastercard BBVA", 18, 2, "category-4"),
+    ("amex", "Amex Santander", 27, 10, "category-5"),
+)
+STATEMENT_PERIODS = tuple((2026, m) for m in SEED_MONTHS) + tuple((2027, m) for m in range(1, 7))
+PAID_AT = datetime(2026, 12, 10, 15, 0, tzinfo=UTC)
+CLOSED_AT = datetime(2026, 12, 20, 15, 0, tzinfo=UTC)
+
+
+@dataclass
+class SeedContext:
+    user_id: UUID
+    rates: dict[date, Decimal]
+    categories: dict[str, UUID] = field(default_factory=dict)
+    tags: dict[str, UUID] = field(default_factory=dict)
+    cards: dict[str, UUID] = field(default_factory=dict)
+    rules: dict[str, ChargeRule] = field(default_factory=dict)
+    statements: dict[tuple[str, int, int], UUID] = field(default_factory=dict)
 
 
 def _d2(value: Decimal) -> Decimal:
@@ -67,383 +106,350 @@ def _iter_business_days(start: date, end: date) -> list[date]:
     return days
 
 
-async def _seed_rates(db) -> dict[date, Decimal]:
-    business_days = _iter_business_days(date(2026, 7, 1), date(2026, 12, 30))
-    total = max(len(business_days) - 1, 1)
-    rates_by_date: dict[date, Decimal] = {}
-    rows: list[dict[str, object]] = []
+def _lookup_rate(rates_by_date: dict[date, Decimal], target: date) -> tuple[date, Decimal]:
+    """Returns the latest available rate on or before `target` (BNA business-day fallback)."""
+    current = target
+    while current not in rates_by_date:
+        current -= timedelta(days=1)
+        if current < RATES_START:
+            first = min(rates_by_date)
+            return first, rates_by_date[first]
+    return current, rates_by_date[current]
+
+
+def _charge_amount(base_ars: Decimal, rule: ChargeRule | None) -> Decimal:
+    if rule is None:
+        return ZERO
+    return _d2(base_ars * rule.percentage / HUNDRED)
+
+
+def _statement_state(
+    slug: str, year: int, month: int, closing: date, rates: dict[date, Decimal]
+) -> dict[str, Any]:
+    if (year, month) <= (2026, 11):
+        rate = _lookup_rate(rates, closing)[1]
+        return {
+            "status": "paid",
+            "official_exchange_rate": rate,
+            "confirmed_at": PAID_AT,
+            "paid_at": PAID_AT,
+        }
+    if slug == "mc" and (year, month) == (2026, 12):
+        return {
+            "status": "closed",
+            "official_exchange_rate": Decimal("1655.0000"),
+            "confirmed_at": CLOSED_AT,
+            "paid_at": None,
+        }
+    return {"status": "open", "official_exchange_rate": None, "confirmed_at": None, "paid_at": None}
+
+
+async def _insert(db: AsyncSession, model: type[Any], **values: Any) -> None:
+    await db.execute(pg_insert(model).values(**values).on_conflict_do_nothing())
+
+
+async def _ids_by_name(db: AsyncSession, model: type[Any], user_id: UUID) -> dict[str, UUID]:
+    rows = await db.execute(
+        select(model.name, model.id).where(model.user_id == user_id, model.deleted_at.is_(None))
+    )
+    return {name: row_id for name, row_id in rows.all()}
+
+
+def _cat(ctx: SeedContext, *names: str) -> UUID | None:
+    for name in names:
+        if name in ctx.categories:
+            return ctx.categories[name]
+    return None
+
+
+async def _seed_rates(db: AsyncSession) -> dict[date, Decimal]:
+    business_days = _iter_business_days(RATES_START, RATES_END)
+    total = Decimal(max(len(business_days) - 1, 1))
     start_sell = Decimal("1420.0000")
     end_sell = Decimal("1655.0000")
-
+    rates_by_date: dict[date, Decimal] = {}
+    rows: list[dict[str, Any]] = []
     for idx, day in enumerate(business_days):
-        progress = Decimal(idx) / Decimal(total)
         wave = Decimal((idx % 7) - 3) * Decimal("1.5000")
-        sell = _d4(start_sell + (end_sell - start_sell) * progress + wave)
-        buy = _d4(sell - Decimal("50.0000"))
+        sell = _d4(start_sell + (end_sell - start_sell) * Decimal(idx) / total + wave)
         divisa_sell = _d4(sell - Decimal("25.0000"))
-        divisa_buy = _d4(divisa_sell - Decimal("9.0000"))
         rates_by_date[day] = sell
-        rows.append(
-            {
-                "id": _uid(f"rate-billete-{day.isoformat()}"),
-                "source": "bna_scraper",
-                "quote_kind": "billete",
-                "buy": buy,
-                "sell": sell,
-                "rate_date": day,
-            }
-        )
-        rows.append(
-            {
-                "id": _uid(f"rate-divisa-{day.isoformat()}"),
-                "source": "bna_scraper",
-                "quote_kind": "divisa",
-                "buy": divisa_buy,
-                "sell": divisa_sell,
-                "rate_date": day,
-            }
-        )
-
-    stmt = pg_insert(ExchangeRate).values(rows).on_conflict_do_nothing(
-        index_elements=["source", "quote_kind", "rate_date"]
+        for kind, buy, sell_value in (
+            ("billete", _d4(sell - Decimal("50.0000")), sell),
+            ("divisa", _d4(divisa_sell - Decimal("9.0000")), divisa_sell),
+        ):
+            rows.append(
+                {
+                    "id": _uid(f"rate-{kind}-{day.isoformat()}"),
+                    "source": "bna_scraper",
+                    "quote_kind": kind,
+                    "buy": buy,
+                    "sell": sell_value,
+                    "rate_date": day,
+                }
+            )
+    stmt = (
+        pg_insert(ExchangeRate)
+        .values(rows)
+        .on_conflict_do_nothing(index_elements=["source", "quote_kind", "rate_date"])
     )
     await db.execute(stmt)
     return rates_by_date
 
 
-def _lookup_rate(rates_by_date: dict[date, Decimal], target: date) -> tuple[date, Decimal]:
-    current = target
-    while current not in rates_by_date:
-        current -= timedelta(days=1)
-        if current < date(2026, 7, 1):
-            return date(2026, 7, 1), rates_by_date[date(2026, 7, 1)]
-    return current, rates_by_date[current]
+async def _seed_tags_and_cards(db: AsyncSession, ctx: SeedContext) -> None:
+    uid = ctx.user_id
+    for name, color in TAG_SPECS:
+        await _insert(
+            db, Tag, id=_uid(f"tag-{uid}-{name}"), user_id=uid, name=name, color_token=color
+        )
+    for slug, name, closing_day, due_day, color in CARD_SPECS:
+        await _insert(
+            db,
+            Card,
+            id=_uid(f"card-{uid}-{slug}"),
+            user_id=uid,
+            name=name,
+            closing_day=closing_day,
+            due_day=due_day,
+            color_token=color,
+        )
+    ctx.tags = await _ids_by_name(db, Tag, uid)
+    ctx.cards = await _ids_by_name(db, Card, uid)
+
+
+async def _seed_statements(db: AsyncSession, ctx: SeedContext) -> None:
+    uid = ctx.user_id
+    slug_by_card: dict[UUID, str] = {}
+    for slug, name, closing_day, due_day, _color in CARD_SPECS:
+        card_id = ctx.cards[name]
+        slug_by_card[card_id] = slug
+        for year, month in STATEMENT_PERIODS:
+            closing = date(year, month, min(closing_day, 28))
+            due = date(year + 1, 1, due_day) if month == 12 else date(year, month + 1, due_day)
+            await _insert(
+                db,
+                CardStatement,
+                id=_uid(f"stmt-{uid}-{slug}-{year}-{month}"),
+                user_id=uid,
+                card_id=card_id,
+                statement_year=year,
+                statement_month=month,
+                closing_date=closing,
+                due_date=due,
+                **_statement_state(slug, year, month, closing, ctx.rates),
+            )
+    rows = await db.execute(
+        select(
+            CardStatement.card_id,
+            CardStatement.statement_year,
+            CardStatement.statement_month,
+            CardStatement.id,
+        ).where(CardStatement.user_id == uid)
+    )
+    for card_id, year, month, stmt_id in rows.all():
+        if card_id in slug_by_card:
+            ctx.statements[(slug_by_card[card_id], year, month)] = stmt_id
+
+
+async def _seed_installment_plan(db: AsyncSession, ctx: SeedContext) -> None:
+    await _insert(
+        db,
+        InstallmentPlan,
+        id=_uid(f"plan-{ctx.user_id}-thinkpad"),
+        user_id=ctx.user_id,
+        card_id=ctx.cards["Visa Galicia"],
+        category_id=_cat(ctx, "Educación", "Otros"),
+        concept="Notebook ThinkPad X1",
+        purchase_date=date(2026, 6, 10),
+        currency="ARS",
+        input_mode="total",
+        total_amount=Decimal("1800000.00"),
+        installment_amount=Decimal("150000.00"),
+        total_installments=12,
+        starting_installment=5,
+        first_statement_year=2026,
+        first_statement_month=10,
+        status="active",
+    )
+
+
+async def _seed_ars_month(db: AsyncSession, ctx: SeedContext, month: int) -> None:
+    uid = ctx.user_id
+    exp_id = _uid(f"exp-{uid}-super-{month}")
+    amount = Decimal("145000.00")
+    await _insert(
+        db,
+        Expense,
+        id=exp_id,
+        user_id=uid,
+        category_id=_cat(ctx, "Alimentación"),
+        concept=f"Supermercado Coto {month:02d}/2026",
+        amount=amount,
+        currency="ARS",
+        payment_method="debit",
+        expense_date=date(2026, month, 10),
+        base_amount_ars=amount,
+        charges_ars=ZERO,
+        total_ars=amount,
+        status="confirmed",
+    )
+    if "Esencial" in ctx.tags:
+        await _insert(db, ExpenseTag, expense_id=exp_id, tag_id=ctx.tags["Esencial"])
+    salary = Decimal("2450000.00")
+    await _insert(
+        db,
+        Income,
+        id=_uid(f"inc-{uid}-salary-{month}"),
+        user_id=uid,
+        concept=f"Sueldo {month:02d}/2026",
+        source_type="salary",
+        amount=salary,
+        currency="ARS",
+        income_date=date(2026, month, 3),
+        amount_ars=salary,
+    )
+
+
+async def _seed_usd_month(db: AsyncSession, ctx: SeedContext, month: int) -> None:
+    uid = ctx.user_id
+    rate_date, rate = _lookup_rate(ctx.rates, date(2026, month, 15))
+    usd_id = _uid(f"exp-{uid}-stream-{month}")
+    usd_amount = Decimal("24.99")
+    base_ars = _d2(usd_amount * rate)
+    applied = [
+        (key, rule, _charge_amount(base_ars, rule))
+        for key, rule in (("rg", ctx.rules.get("RG_5617")), ("iva", ctx.rules.get("IVA_DIGITAL")))
+        if rule is not None
+    ]
+    charges_sum = _d2(sum((amt for _k, _r, amt in applied), ZERO))
+    await _insert(
+        db,
+        Expense,
+        id=usd_id,
+        user_id=uid,
+        category_id=_cat(ctx, "Suscripciones"),
+        card_id=ctx.cards["Visa Galicia"],
+        statement_id=ctx.statements.get(("visa", 2026, month)),
+        concept="Netflix + Spotify USD",
+        amount=usd_amount,
+        currency="USD",
+        payment_method="credit_card",
+        expense_origin="foreign_digital_service",
+        usd_settlement="ars_card",
+        expense_date=date(2026, month, 15),
+        exchange_rate=rate,
+        quote_kind="billete",
+        rate_side="sell",
+        rate_source="bna_scraper",
+        rate_date=rate_date,
+        is_manual_rate=False,
+        base_amount_ars=base_ars,
+        charges_ars=charges_sum,
+        total_ars=_d2(base_ars + charges_sum),
+        status="pending_confirmation" if month == 12 else "paid",
+    )
+    for key, rule, amount_ars in applied:
+        await _insert(
+            db,
+            ExpenseCharge,
+            id=_uid(f"chg-{uid}-{key}-{month}"),
+            expense_id=usd_id,
+            charge_rule_id=rule.id,
+            name=rule.name,
+            percentage=rule.percentage,
+            calculation_base=rule.calculation_base,
+            amount_ars=amount_ars,
+        )
+
+
+async def _seed_extras(db: AsyncSession, ctx: SeedContext) -> None:
+    uid = ctx.user_id
+    await _insert(
+        db,
+        ExpenseTemplate,
+        id=_uid(f"tpl-{uid}-cafe"),
+        user_id=uid,
+        name="Café oficina",
+        concept="Café de especialidad",
+        amount=Decimal("4500.00"),
+        currency="ARS",
+        category_id=_cat(ctx, "Alimentación"),
+        payment_method="debit",
+        tag_ids=[],
+    )
+    await _insert(
+        db,
+        Budget,
+        id=_uid(f"bud-{uid}-gen-2026-12"),
+        user_id=uid,
+        category_id=None,
+        period_year=2026,
+        period_month=12,
+        limit_ars=Decimal("2200000.00"),
+        alert_threshold_pct=Decimal("80.00"),
+    )
+    await _insert(
+        db,
+        RecurringExpense,
+        id=_uid(f"rec-{uid}-fibra"),
+        user_id=uid,
+        category_id=_cat(ctx, "Servicios"),
+        concept="Internet Fibra 300 Mb",
+        kind="recurring",
+        amount=Decimal("48500.00"),
+        currency="ARS",
+        payment_method="debit",
+        frequency="monthly",
+        start_date=date(2026, 7, 1),
+        next_due_date=date(2027, 1, 3),
+        auto_create=False,
+        remind_days_before=5,
+        active=True,
+    )
+    await _insert(
+        db,
+        Reminder,
+        id=_uid(f"rem-{uid}-patente"),
+        user_id=uid,
+        category_id=_cat(ctx, "Transporte"),
+        title="Pagar patente bimestral",
+        due_date=date(2026, 12, 31),
+        amount=Decimal("82000.00"),
+        currency="ARS",
+        remind_days_before=3,
+        status="pending",
+    )
+
+
+async def seed_user(db: AsyncSession, user_id: UUID) -> SeedContext:
+    """Seeds the demo dataset for `user_id` inside the given session (caller commits)."""
+    ctx = SeedContext(user_id=user_id, rates=await _seed_rates(db))
+    ctx.categories = await _ids_by_name(db, Category, user_id)
+    rules = await db.execute(select(ChargeRule).where(ChargeRule.user_id == user_id))
+    ctx.rules = {rule.code: rule for rule in rules.scalars()}
+    await _seed_tags_and_cards(db, ctx)
+    await _seed_statements(db, ctx)
+    await _seed_installment_plan(db, ctx)
+    for month in SEED_MONTHS:
+        await _seed_ars_month(db, ctx, month)
+        await _seed_usd_month(db, ctx, month)
+    await _seed_extras(db, ctx)
+    return ctx
 
 
 async def _run() -> int:
     target_email = os.getenv("SEED_USER_EMAIL", "").strip().lower()
+    if not target_email:
+        print("Error: definí SEED_USER_EMAIL con el email del usuario a sembrar.")
+        return 1
     async with async_session_factory() as db:
-        query = select(User).where(User.is_active.is_(True))
-        if target_email:
-            query = query.where(User.email == target_email)
-        user = (await db.execute(query.order_by(User.created_at.asc()).limit(1))).scalar_one_or_none()
-        if not user:
-            print("Error: no se encontró usuario activo para sembrar datos demo.")
+        query = select(User).where(User.is_active.is_(True), User.email == target_email)
+        user = (await db.execute(query)).scalar_one_or_none()
+        if user is None:
+            print(f"Error: no existe un usuario activo con email {target_email}.")
             return 1
-
-        rates = await _seed_rates(db)
-
-        categories = {
-            c.name: c
-            for c in (
-                await db.execute(
-                    select(Category).where(
-                        Category.user_id == user.id, Category.deleted_at.is_(None)
-                    )
-                )
-            ).scalars()
-        }
-        rules = {
-            r.code: r
-            for r in (
-                await db.execute(select(ChargeRule).where(ChargeRule.user_id == user.id))
-            ).scalars()
-        }
-
-        tag_specs = [
-            ("Esencial", "category-2"),
-            ("Trabajo", "category-1"),
-            ("Viaje", "category-6"),
-            ("Ocio", "category-7"),
-            ("Compartido", "category-3"),
-            ("Deducible", "category-5"),
-            ("Hogar", "category-9"),
-            ("Urgente", "category-4"),
-        ]
-        for name, color in tag_specs:
-            await db.execute(
-                pg_insert(Tag)
-                .values(id=_uid(f"tag-{user.id}-{name}"), user_id=user.id, name=name, color_token=color)
-                .on_conflict_do_nothing()
-            )
-        tags = {
-            t.name: t
-            for t in (
-                await db.execute(
-                    select(Tag).where(Tag.user_id == user.id, Tag.deleted_at.is_(None))
-                )
-            ).scalars()
-        }
-
-        card_specs = [
-            ("visa", "Visa Galicia", 24, 5, "category-1"),
-            ("mc", "Mastercard BBVA", 18, 2, "category-4"),
-            ("amex", "Amex Santander", 27, 10, "category-5"),
-        ]
-        for slug, name, closing_day, due_day, color in card_specs:
-            await db.execute(
-                pg_insert(Card)
-                .values(
-                    id=_uid(f"card-{user.id}-{slug}"),
-                    user_id=user.id,
-                    name=name,
-                    closing_day=closing_day,
-                    due_day=due_day,
-                    color_token=color,
-                )
-                .on_conflict_do_nothing()
-            )
-        cards = {
-            c.name: c
-            for c in (
-                await db.execute(
-                    select(Card).where(Card.user_id == user.id, Card.deleted_at.is_(None))
-                )
-            ).scalars()
-        }
-
-        statement_map: dict[tuple[str, int, int], UUID] = {}
-        paid_at = datetime(2026, 12, 10, 15, 0, tzinfo=UTC)
-        for slug, name, closing_day, due_day, _color in card_specs:
-            card_id = cards[name].id
-            for year, month in (
-                [(2026, m) for m in range(7, 13)] + [(2027, m) for m in range(1, 7)]
-            ):
-                due_year = year + 1 if month == 12 else year
-                due_month = 1 if month == 12 else month + 1
-                if (year, month) <= (2026, 11):
-                    status = "paid"
-                    rate_val: Decimal | None = _lookup_rate(rates, date(year, month, min(closing_day, 28)))[1]
-                    confirmed_val: datetime | None = paid_at
-                    paid_val: datetime | None = paid_at
-                elif slug == "mc" and (year, month) == (2026, 12):
-                    status = "closed"
-                    rate_val = Decimal("1655.0000")
-                    confirmed_val = datetime(2026, 12, 20, 15, 0, tzinfo=UTC)
-                    paid_val = None
-                else:
-                    status = "open"
-                    rate_val = None
-                    confirmed_val = None
-                    paid_val = None
-                stmt_id = _uid(f"stmt-{user.id}-{slug}-{year}-{month}")
-                statement_map[(slug, year, month)] = stmt_id
-                await db.execute(
-                    pg_insert(CardStatement)
-                    .values(
-                        id=stmt_id,
-                        user_id=user.id,
-                        card_id=card_id,
-                        statement_year=year,
-                        statement_month=month,
-                        closing_date=date(year, month, min(closing_day, 28)),
-                        due_date=date(due_year, due_month, due_day),
-                        official_exchange_rate=rate_val,
-                        status=status,
-                        confirmed_at=confirmed_val,
-                        paid_at=paid_val,
-                    )
-                    .on_conflict_do_nothing()
-                )
-
-        # Installment plan sample (in-progress ARS 5/12)
-        plan_id = _uid(f"plan-{user.id}-thinkpad")
-        await db.execute(
-            pg_insert(InstallmentPlan)
-            .values(
-                id=plan_id,
-                user_id=user.id,
-                card_id=cards["Visa Galicia"].id,
-                category_id=categories.get("Trabajo", categories.get("Otros")).id
-                if categories
-                else None,
-                concept="Notebook ThinkPad X1",
-                purchase_date=date(2026, 6, 10),
-                currency="ARS",
-                input_mode="total",
-                total_amount=Decimal("1800000.00"),
-                installment_amount=Decimal("150000.00"),
-                total_installments=12,
-                starting_installment=5,
-                first_statement_year=2026,
-                first_statement_month=10,
-                status="active",
-            )
-            .on_conflict_do_nothing()
-        )
-
-        # Representative monthly expenses + USD charges + refunds
-        for month in range(7, 13):
-            r_date, r_val = _lookup_rate(rates, date(2026, month, 15))
-            exp_id = _uid(f"exp-{user.id}-super-{month}")
-            await db.execute(
-                pg_insert(Expense)
-                .values(
-                    id=exp_id,
-                    user_id=user.id,
-                    category_id=categories["Alimentación"].id if "Alimentación" in categories else None,
-                    concept=f"Supermercado Coto {month:02d}/2026",
-                    amount=Decimal("145000.00"),
-                    currency="ARS",
-                    payment_method="debit",
-                    expense_date=date(2026, month, 10),
-                    base_amount_ars=Decimal("145000.00"),
-                    charges_ars=Decimal("0.00"),
-                    total_ars=Decimal("145000.00"),
-                    status="confirmed",
-                )
-                .on_conflict_do_nothing()
-            )
-            if "Esencial" in tags:
-                await db.execute(
-                    pg_insert(ExpenseTag)
-                    .values(expense_id=exp_id, tag_id=tags["Esencial"].id)
-                    .on_conflict_do_nothing()
-                )
-
-            usd_id = _uid(f"exp-{user.id}-stream-{month}")
-            usd_amount = Decimal("24.99")
-            base_ars = _d2(usd_amount * r_val)
-            rg_rule = rules.get("RG_5617")
-            iva_rule = rules.get("IVA_DIGITAL")
-            rg_amt = _d2(base_ars * rg_rule.percentage / Decimal("100")) if rg_rule else Decimal("0.00")
-            iva_amt = _d2(base_ars * iva_rule.percentage / Decimal("100")) if iva_rule else Decimal("0.00")
-            charges_sum = _d2(rg_amt + iva_amt)
-            await db.execute(
-                pg_insert(Expense)
-                .values(
-                    id=usd_id,
-                    user_id=user.id,
-                    category_id=categories["Suscripciones"].id if "Suscripciones" in categories else None,
-                    card_id=cards["Visa Galicia"].id,
-                    statement_id=statement_map[("visa", 2026, month)],
-                    concept="Netflix + Spotify USD",
-                    amount=usd_amount,
-                    currency="USD",
-                    payment_method="credit_card",
-                    expense_origin="foreign_digital_service",
-                    usd_settlement="ars_card",
-                    expense_date=date(2026, month, 15),
-                    exchange_rate=r_val,
-                    quote_kind="billete",
-                    rate_side="sell",
-                    rate_source="bna_scraper",
-                    rate_date=r_date,
-                    is_manual_rate=False,
-                    base_amount_ars=base_ars,
-                    charges_ars=charges_sum,
-                    total_ars=_d2(base_ars + charges_sum),
-                    status="pending_confirmation" if month == 12 else "paid",
-                )
-                .on_conflict_do_nothing()
-            )
-            if rg_rule:
-                await db.execute(
-                    pg_insert(ExpenseCharge)
-                    .values(
-                        id=_uid(f"chg-{user.id}-rg-{month}"),
-                        expense_id=usd_id,
-                        charge_rule_id=rg_rule.id,
-                        name=rg_rule.name,
-                        percentage=rg_rule.percentage,
-                        calculation_base=rg_rule.calculation_base,
-                        amount_ars=rg_amt,
-                    )
-                    .on_conflict_do_nothing()
-                )
-            if iva_rule:
-                await db.execute(
-                    pg_insert(ExpenseCharge)
-                    .values(
-                        id=_uid(f"chg-{user.id}-iva-{month}"),
-                        expense_id=usd_id,
-                        charge_rule_id=iva_rule.id,
-                        name=iva_rule.name,
-                        percentage=iva_rule.percentage,
-                        calculation_base=iva_rule.calculation_base,
-                        amount_ars=iva_amt,
-                    )
-                    .on_conflict_do_nothing()
-                )
-
-            await db.execute(
-                pg_insert(Income)
-                .values(
-                    id=_uid(f"inc-{user.id}-salary-{month}"),
-                    user_id=user.id,
-                    concept=f"Sueldo {month:02d}/2026",
-                    source_type="salary",
-                    amount=Decimal("2450000.00"),
-                    currency="ARS",
-                    income_date=date(2026, month, 3),
-                    amount_ars=Decimal("2450000.00"),
-                )
-                .on_conflict_do_nothing()
-            )
-
-        await db.execute(
-            pg_insert(ExpenseTemplate)
-            .values(
-                id=_uid(f"tpl-{user.id}-cafe"),
-                user_id=user.id,
-                name="Café oficina",
-                concept="Café de especialidad",
-                amount=Decimal("4500.00"),
-                currency="ARS",
-                category_id=categories["Alimentación"].id if "Alimentación" in categories else None,
-                payment_method="debit",
-                tag_ids=[],
-            )
-            .on_conflict_do_nothing()
-        )
-        await db.execute(
-            pg_insert(Budget)
-            .values(
-                id=_uid(f"bud-{user.id}-gen-2026-12"),
-                user_id=user.id,
-                category_id=None,
-                period_year=2026,
-                period_month=12,
-                limit_ars=Decimal("2200000.00"),
-                alert_threshold_pct=Decimal("80.00"),
-            )
-            .on_conflict_do_nothing()
-        )
-        await db.execute(
-            pg_insert(RecurringExpense)
-            .values(
-                id=_uid(f"rec-{user.id}-fibra"),
-                user_id=user.id,
-                category_id=categories["Servicios"].id if "Servicios" in categories else None,
-                concept="Internet Fibra 300 Mb",
-                kind="recurring",
-                amount=Decimal("48500.00"),
-                currency="ARS",
-                payment_method="debit",
-                frequency="monthly",
-                start_date=date(2026, 7, 1),
-                next_due_date=date(2027, 1, 3),
-                auto_create=False,
-                remind_days_before=5,
-                active=True,
-            )
-            .on_conflict_do_nothing()
-        )
-        await db.execute(
-            pg_insert(Reminder)
-            .values(
-                id=_uid(f"rem-{user.id}-patente"),
-                user_id=user.id,
-                category_id=categories["Transporte"].id if "Transporte" in categories else None,
-                title="Pagar patente bimestral",
-                due_date=date(2026, 12, 31),
-                amount=Decimal("82000.00"),
-                currency="ARS",
-                remind_days_before=3,
-                status="pending",
-            )
-            .on_conflict_do_nothing()
-        )
+        await seed_user(db, user.id)
         await db.commit()
         print(f"Seed demo aplicado para usuario {user.id} ({user.email}).")
     return 0

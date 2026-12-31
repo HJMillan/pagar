@@ -86,8 +86,15 @@ export function ExpensesPage() {
   }, [search]);
 
   useEffect(() => {
-    if (showForm && formContainerRef.current) {
-      formContainerRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (showForm && typeof formContainerRef.current?.scrollIntoView === "function") {
+      const reduced =
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      formContainerRef.current.scrollIntoView({
+        behavior: reduced ? "auto" : "smooth",
+        block: "nearest",
+      });
     }
   }, [showForm, editingExpense]);
 
