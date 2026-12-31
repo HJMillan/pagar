@@ -116,7 +116,7 @@ export function DepthCarousel({ items, ariaLabel, className }: DepthCarouselProp
                   : { type: "spring", stiffness: 260, damping: 28 }
               }
               className={cn(
-                "w-full max-w-xl transition-[filter] duration-300",
+                "w-full max-w-xl transition-[filter] duration-300 motion-reduce:transition-none",
                 isCenter ? "relative z-20 blur-none" : "absolute z-10 hidden md:block",
                 !isCenter && !isHidden && "cursor-pointer blur-[3px] hover:blur-[1.5px]",
                 isHidden && "pointer-events-none",
@@ -154,7 +154,7 @@ export function DepthCarousel({ items, ariaLabel, className }: DepthCarouselProp
                 >
                   <span
                     className={cn(
-                      "h-2 rounded-full transition-all",
+                      "h-2 rounded-full transition-all motion-reduce:transition-none",
                       active ? "w-6 bg-foreground" : "w-2 bg-input group-hover:bg-muted-foreground",
                     )}
                   />

@@ -459,7 +459,7 @@ export function BudgetsPage() {
                     <div className="h-2.5 w-full overflow-hidden rounded-full bg-secondary">
                       <div
                         className={cn(
-                          "h-full rounded-full transition-all duration-300",
+                          "h-full rounded-full transition-all duration-200 motion-reduce:transition-none",
                           getProgressBarClass(general.status),
                         )}
                         style={{
@@ -586,7 +586,7 @@ export function BudgetsPage() {
                           <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
                             <div
                               className={cn(
-                                "h-full rounded-full transition-all duration-300",
+                                "h-full rounded-full transition-all duration-200 motion-reduce:transition-none",
                                 getProgressBarClass(item.status),
                               )}
                               style={{ width: `${pctWidth}%` }}

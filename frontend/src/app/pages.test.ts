@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { loadPage } from "@/app/pages";
+import { loadPage, prefetchPrivatePages } from "@/app/pages";
 
 const Page = () => null;
 
@@ -30,5 +30,38 @@ describe("loadPage", () => {
     window.sessionStorage.setItem("pagar-chunk-reload", "1");
     await loadPage(() => Promise.resolve({ default: Page }));
     expect(window.sessionStorage.getItem("pagar-chunk-reload")).toBeNull();
+  });
+
+  it("opens pages and never reloads when the browser blocks storage", async () => {
+    const reload = vi.fn();
+    const storage = vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+
+    await expect(loadPage(() => Promise.resolve({ default: Page }), reload)).resolves.toEqual({
+      default: Page,
+    });
+    await expect(
+      loadPage(() => Promise.reject(new Error("chunk missing")), reload),
+    ).rejects.toThrow("chunk missing");
+    expect(reload).not.toHaveBeenCalled();
+    storage.mockRestore();
+  });
+});
+
+describe("prefetchPrivatePages", () => {
+  it("schedules the download with a timer where requestIdleCallback is missing", () => {
+    vi.stubGlobal("requestIdleCallback", undefined);
+    const schedule = vi.spyOn(window, "setTimeout").mockReturnValue(7 as never);
+    const cancel = vi.spyOn(window, "clearTimeout");
+
+    const stop = prefetchPrivatePages();
+    expect(schedule).toHaveBeenCalledTimes(1);
+    stop();
+    expect(cancel).toHaveBeenCalledWith(7);
+
+    schedule.mockRestore();
+    cancel.mockRestore();
+    vi.unstubAllGlobals();
   });
 });

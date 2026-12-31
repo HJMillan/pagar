@@ -1,4 +1,4 @@
-const CACHE_NAME = "pagar-static-v3";
+const CACHE_NAME = "pagar-static-v4";
 const PRECACHE_URLS = [
   "/",
   "/theme-init.js",
@@ -13,7 +13,8 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      // Skip the HTTP cache: a new version must not store files from the previous one
+      .then((cache) => cache.addAll(PRECACHE_URLS.map((url) => new Request(url, { cache: "reload" }))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -28,6 +29,19 @@ self.addEventListener("activate", (event) => {
       .then(() => self.clients.claim()),
   );
 });
+
+/** A missing build file can come back as the HTML shell with status 200. */
+function isUsableAsset(response) {
+  const contentType = response.headers.get("content-type") || "";
+  return response.ok && !contentType.includes("text/html");
+}
+
+/** Retries past the HTTP cache, which may hold a bad answer from an earlier deploy. */
+async function fetchAsset(request) {
+  const response = await fetch(request);
+  if (isUsableAsset(response)) return response;
+  return fetch(request, { cache: "reload" }).catch(() => response);
+}
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
@@ -56,8 +70,8 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;
-        return fetch(request).then((response) => {
-          if (response.ok && response.type === "basic") {
+        return fetchAsset(request).then((response) => {
+          if (isUsableAsset(response) && response.type === "basic") {
             const copy = response.clone();
             event.waitUntil(
               caches

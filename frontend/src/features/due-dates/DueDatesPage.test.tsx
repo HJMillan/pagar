@@ -26,6 +26,7 @@ function renderPage() {
 describe("DueDatesPage", () => {
   it("renders unified calendar, registers recurring expense with adjusted amount, and completes reminder", async () => {
     let generatePayload: Record<string, unknown> | null = null;
+    let generateCalls = 0;
     let reminderCompleted = false;
 
     server.use(
@@ -83,6 +84,7 @@ describe("DueDatesPage", () => {
         }),
       ),
       http.post("*/api/v1/recurring-expenses/rec-1/generate", async ({ request }) => {
+        generateCalls += 1;
         generatePayload = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json(
           {
@@ -123,12 +125,20 @@ describe("DueDatesPage", () => {
     const amountInput = screen.getByLabelText("Importe real (ARS)");
     await user.clear(amountInput);
     await user.type(amountInput, "29000");
-    await user.click(screen.getByRole("button", { name: "Confirmar gasto" }));
+    const confirmButton = screen.getByRole("button", { name: "Confirmar gasto" });
+    await user.click(confirmButton);
 
     await waitFor(() => {
       expect(generatePayload).not.toBeNull();
     });
     expect(generatePayload?.["amount"]).toBe("29000");
+
+    // A late second click, while the panel folds away, must not register the next cycle
+    expect(await screen.findByText(/Gasto "Luz Edesur" registrado/)).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(confirmButton).toBeDisabled();
+    confirmButton.click();
+    expect(generateCalls).toBe(1);
 
     // Complete reminder
     await user.click(screen.getByRole("button", { name: "Completar" }));

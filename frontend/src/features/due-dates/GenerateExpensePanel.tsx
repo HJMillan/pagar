@@ -122,7 +122,8 @@ export function GenerateExpensePanel({ target, onClose, onSaved }: GenerateExpen
         <div className="flex items-end gap-2">
           <Button
             type="button"
-            disabled={generateRecurring.isPending}
+            // Stays disabled while the panel folds away: a second click would register the next cycle.
+            disabled={generateRecurring.isPending || generateRecurring.isSuccess}
             onClick={handleConfirmGenerate}
           >
             <CheckCircle2 data-icon="inline-start" />

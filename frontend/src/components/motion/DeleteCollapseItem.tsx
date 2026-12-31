@@ -24,7 +24,7 @@ export function DeleteCollapseItem({ children, className }: DeleteCollapseItemPr
       transition={
         prefersReduced
           ? { duration: 0 }
-          : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
+          : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
       }
       className={cn("overflow-hidden", className)}
     >

@@ -1,4 +1,4 @@
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useEffect, useLayoutEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
@@ -8,7 +8,8 @@ export function useHomeAnimations(
   containerRef: RefObject<HTMLElement | null>,
   refreshKey?: string | null,
 ) {
-  useEffect(() => {
+  // Before the first paint, so the finished ticket never flashes ahead of its own animation.
+  useLayoutEffect(() => {
     const root = containerRef.current;
     if (
       !root ||
