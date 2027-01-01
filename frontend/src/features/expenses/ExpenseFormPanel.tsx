@@ -131,6 +131,7 @@ export function ExpenseFormPanel({
     register,
     handleSubmit,
     reset,
+    getValues,
     watch,
     setValue,
     trigger,
@@ -261,6 +262,8 @@ export function ExpenseFormPanel({
         manual_exchange_rate:
           currentCurrency === "USD" && normalizedManualRate ? normalizedManualRate : null,
         enabled_charge_rule_ids: effectiveEnabledIds,
+        card_id: currentPaymentMethod === "credit_card" ? getValues("card_id") || null : null,
+        expense_id: editingExpense?.id ?? null,
       });
       if (overrideEnabledIds === undefined) {
         const activeIds = data.charges
@@ -531,7 +534,11 @@ export function ExpenseFormPanel({
                 <Select
                   id="expense-card"
                   {...fieldErrorProps("expense-card", errors.card_id)}
-                  {...register("card_id")}
+                  {...register("card_id", {
+                    onChange: () => {
+                      previewMutation.reset();
+                    },
+                  })}
                 >
                   <option value="">Seleccioná una tarjeta</option>
                   {(cardsQuery.data ?? []).map((card) => (
@@ -630,7 +637,7 @@ export function ExpenseFormPanel({
                   </span>
                   {previewMutation.data.charges.map((charge) => (
                     <label
-                      key={charge.charge_rule_id ?? charge.code}
+                      key={charge.charge_rule_id ?? charge.name}
                       className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-border/60 bg-background/60 px-3 py-2 text-xs"
                     >
                       <span className="flex items-center gap-2">

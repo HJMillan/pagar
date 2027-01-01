@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 from math import ceil
@@ -17,7 +18,6 @@ from app.core.money import (
     round_rate,
     today_ar,
 )
-from app.models.charge_rule import ChargeRule
 from app.models.expense import Expense, ExpenseCharge
 from app.repositories.card_repository import CardRepository
 from app.repositories.category_repository import CategoryRepository
@@ -40,7 +40,11 @@ from app.schemas.expense import (
     RealCashflowResponse,
 )
 from app.services.card_calculator import resolve_statement_period
-from app.services.tax_calculator import calculate_expense_taxes
+from app.services.tax_calculator import (
+    ChargeRuleLike,
+    calculate_expense_taxes,
+    merge_saved_charges,
+)
 
 
 def _validate_currency_fields(
@@ -70,6 +74,54 @@ def _validate_currency_fields(
             message="Debés seleccionar una tarjeta para gastos con credit_card.",
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         )
+
+
+def _initial_status(currency: str, payment_method: str) -> str:
+    """Per RN-07: USD on a credit card waits for the official rate of its statement."""
+    if currency == "USD" and payment_method == "credit_card":
+        return "pending_confirmation"
+    return "confirmed"
+
+
+def _saved_rule_ids(expense: Expense) -> set[UUID]:
+    return {c.charge_rule_id for c in expense.charges if c.charge_rule_id is not None}
+
+
+def _keeps_snapshot(expense: Expense, payload: ExpensePreviewRequest) -> bool:
+    """Per RN-03: the saved rate and percentages last until something they depend on changes."""
+    if (
+        payload.currency != expense.currency
+        or payload.expense_date != expense.expense_date
+        or payload.expense_origin != expense.expense_origin
+        or payload.usd_settlement != expense.usd_settlement
+    ):
+        return False
+    if expense.currency == "ARS":
+        return True
+
+    saved_card_id = expense.card_id if expense.payment_method == "credit_card" else None
+    card_id = payload.card_id if payload.payment_method == "credit_card" else None
+    if payload.manual_exchange_rate is None:
+        same_rate = not expense.is_manual_rate
+    else:
+        same_rate = (
+            expense.is_manual_rate
+            and round_rate(payload.manual_exchange_rate) == expense.exchange_rate
+        )
+    return (
+        same_rate
+        and (payload.payment_method == "credit_card") == (expense.payment_method == "credit_card")
+        and card_id == saved_card_id
+        and payload.quote_kind in (None, expense.quote_kind)
+        and payload.rate_side in (None, expense.rate_side)
+    )
+
+
+def _same_amounts(expense: Expense, payload: ExpensePreviewRequest) -> bool:
+    return round_money(payload.amount) == expense.amount and (
+        payload.enabled_charge_rule_ids is None
+        or set(payload.enabled_charge_rule_ids) == _saved_rule_ids(expense)
+    )
 
 
 def _to_expense_response(expense: Expense) -> ExpenseResponse:
@@ -278,7 +330,10 @@ class ExpenseService:
         self,
         user_id: UUID,
         payload: ExpensePreviewRequest,
-    ) -> tuple[ExpensePreviewResponse, Decimal, Decimal, Decimal, Decimal | None, list[ChargeRule]]:
+        *,
+        snapshot: Expense | None = None,
+    ) -> tuple[ExpensePreviewResponse, Decimal, Decimal, Decimal, Decimal | None]:
+        """Price an expense. With `snapshot`, reuse the rate and percentages it already saved."""
         _validate_currency_fields(
             currency=payload.currency,
             payment_method=payload.payment_method,
@@ -296,7 +351,15 @@ class ExpenseService:
         is_fallback_date = False
         is_manual_rate = False
 
-        if payload.currency == "USD":
+        if snapshot is not None:
+            exchange_rate = snapshot.exchange_rate
+            quote_kind = snapshot.quote_kind
+            rate_side = snapshot.rate_side
+            rate_source = snapshot.rate_source
+            rate_date = snapshot.rate_date
+            is_manual_rate = snapshot.is_manual_rate
+            is_fallback_date = rate_date is not None and rate_date < snapshot.expense_date
+        elif payload.currency == "USD":
             (
                 exchange_rate,
                 quote_kind,
@@ -313,23 +376,23 @@ class ExpenseService:
             if payload.enabled_charge_rule_ids is not None
             else None
         )
+        rules: Sequence[ChargeRuleLike] = all_rules
+        if snapshot is not None:
+            rules = merge_saved_charges(
+                rules=all_rules, saved_charges=snapshot.charges, currency=snapshot.currency
+            )
+            if enabled_set is None:
+                enabled_set = _saved_rule_ids(snapshot)
         calc = calculate_expense_taxes(
             amount=payload.amount,
             currency=payload.currency,
             expense_date=payload.expense_date,
-            rules=all_rules,
+            rules=rules,
             exchange_rate=exchange_rate,
             expense_origin=payload.expense_origin,
             usd_settlement=payload.usd_settlement,
             enabled_rule_ids=enabled_set,
         )
-
-        rules_by_id = {rule.id: rule for rule in all_rules}
-        selected_rules = [
-            rules_by_id[charge.charge_rule_id]
-            for charge in calc.charges
-            if charge.enabled and charge.charge_rule_id in rules_by_id
-        ]
 
         charge_previews = [
             ExpenseChargePreview(
@@ -374,25 +437,32 @@ class ExpenseService:
             calc.charges_ars,
             calc.total_ars,
             calc.exchange_rate,
-            selected_rules,
         )
 
     async def preview_expense(
         self, user_id: UUID, payload: ExpensePreviewRequest
     ) -> ExpensePreviewResponse:
-        preview, *_ = await self._compute_amounts(user_id, payload)
+        snapshot: Expense | None = None
+        if payload.expense_id is not None:
+            expense = await self._expenses.get_by_id_for_user(payload.expense_id, user_id)
+            if expense is None:
+                raise AppError(
+                    code=ErrorCode.COMMON_NOT_FOUND,
+                    message="Gasto no encontrado.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+            snapshot = expense if _keeps_snapshot(expense, payload) else None
+        preview, *_ = await self._compute_amounts(user_id, payload, snapshot=snapshot)
         return preview
 
     def _build_charge_entities(
         self,
         expense_id: UUID,
         preview: ExpensePreviewResponse,
-        selected_rules: list[ChargeRule],
     ) -> list[ExpenseCharge]:
-        rule_by_id = {rule.id: rule for rule in selected_rules}
         entities: list[ExpenseCharge] = []
         for item in preview.charges:
-            if not item.enabled or item.charge_rule_id not in rule_by_id:
+            if not item.enabled:
                 continue
             entities.append(
                 ExpenseCharge(
@@ -467,7 +537,7 @@ class ExpenseService:
         tag_ids = await self._validate_category_and_tags(
             user_id, payload.category_id, payload.tag_ids
         )
-        preview, base_ars, charges_ars, total_ars, exchange_rate, selected_rules = (
+        preview, base_ars, charges_ars, total_ars, exchange_rate = (
             await self._compute_amounts(
                 user_id,
                 ExpensePreviewRequest(
@@ -494,11 +564,6 @@ class ExpenseService:
                 expense_date=payload.expense_date,
             )
 
-        initial_status = (
-            "pending_confirmation"
-            if payload.currency == "USD" and payload.payment_method == "credit_card"
-            else "confirmed"
-        )
         expense = Expense(
             user_id=user_id,
             category_id=payload.category_id,
@@ -524,12 +589,12 @@ class ExpenseService:
             base_amount_ars=base_ars,
             charges_ars=charges_ars,
             total_ars=total_ars,
-            status=initial_status,
+            status=_initial_status(payload.currency, payload.payment_method),
             notes=payload.notes.strip() if payload.notes else None,
         )
         await self._expenses.create(expense)
         await self._expenses.replace_tags(expense.id, tag_ids)
-        charges = self._build_charge_entities(expense.id, preview, selected_rules)
+        charges = self._build_charge_entities(expense.id, preview)
         await self._expenses.replace_charges(expense.id, charges)
         if commit:
             await self._db.commit()
@@ -653,27 +718,37 @@ class ExpenseService:
             payload.tag_ids,
             allow_deleted_category_id=expense.category_id,
         )
-        preview, base_ars, charges_ars, total_ars, exchange_rate, selected_rules = (
-            await self._compute_amounts(
-                user_id,
-                ExpensePreviewRequest(
-                    amount=payload.amount,
-                    currency=payload.currency,
-                    payment_method=payload.payment_method,
-                    expense_origin=payload.expense_origin,
-                    usd_settlement=payload.usd_settlement,
-                    expense_date=payload.expense_date,
-                    quote_kind=payload.quote_kind,
-                    rate_side=payload.rate_side,
-                    manual_exchange_rate=payload.manual_exchange_rate,
-                    enabled_charge_rule_ids=payload.enabled_charge_rule_ids,
-                ),
-            )
+        pricing = ExpensePreviewRequest(
+            amount=payload.amount,
+            currency=payload.currency,
+            payment_method=payload.payment_method,
+            expense_origin=payload.expense_origin,
+            usd_settlement=payload.usd_settlement,
+            expense_date=payload.expense_date,
+            quote_kind=payload.quote_kind,
+            rate_side=payload.rate_side,
+            manual_exchange_rate=payload.manual_exchange_rate,
+            enabled_charge_rule_ids=payload.enabled_charge_rule_ids,
+            card_id=payload.card_id,
         )
+        keeps_snapshot = _keeps_snapshot(expense, pricing)
+        priced = None
+        if not (keeps_snapshot and _same_amounts(expense, pricing)):
+            priced = await self._compute_amounts(
+                user_id, pricing, snapshot=expense if keeps_snapshot else None
+            )
 
         resolved_card_id: UUID | None = None
         resolved_statement_id: UUID | None = None
-        if payload.payment_method == "credit_card" and payload.card_id is not None:
+        if (
+            payload.payment_method == expense.payment_method == "credit_card"
+            and payload.card_id == expense.card_id
+            and payload.expense_date == expense.expense_date
+            and expense.statement_id is not None
+        ):
+            # Same purchase: it stays in its statement even if the card's closing day changed.
+            resolved_card_id, resolved_statement_id = expense.card_id, expense.statement_id
+        elif payload.payment_method == "credit_card" and payload.card_id is not None:
             resolved_card_id, resolved_statement_id = await self._resolve_card_statement_id(
                 user_id=user_id,
                 card_id=payload.card_id,
@@ -695,22 +770,31 @@ class ExpenseService:
         expense.expense_origin = payload.expense_origin if payload.currency == "USD" else None
         expense.usd_settlement = payload.usd_settlement if payload.currency == "USD" else None
         expense.expense_date = payload.expense_date
-        expense.exchange_rate = exchange_rate
-        expense.quote_kind = preview.quote_kind
-        expense.rate_side = preview.rate_side
-        expense.rate_source = preview.rate_source
-        expense.rate_date = preview.rate_date
-        expense.is_manual_rate = preview.is_manual_rate
-        expense.base_amount_ars = base_ars
-        expense.charges_ars = charges_ars
-        expense.total_ars = total_ars
         expense.notes = payload.notes.strip() if payload.notes else None
+        initial_status = _initial_status(payload.currency, payload.payment_method)
+        if not keeps_snapshot or initial_status == "confirmed":
+            expense.status = initial_status
+
+        if priced is not None:
+            preview, base_ars, charges_ars, total_ars, exchange_rate = priced
+            expense.exchange_rate = exchange_rate
+            expense.quote_kind = preview.quote_kind
+            expense.rate_side = preview.rate_side
+            expense.rate_source = preview.rate_source
+            expense.rate_date = preview.rate_date
+            expense.is_manual_rate = preview.is_manual_rate
+            expense.base_amount_ars = base_ars
+            expense.charges_ars = charges_ars
+            expense.total_ars = total_ars
+            await self._expenses.replace_charges(
+                expense.id, self._build_charge_entities(expense.id, preview)
+            )
 
         await self._expenses.replace_tags(expense.id, tag_ids)
-        charges = self._build_charge_entities(expense.id, preview, selected_rules)
-        await self._expenses.replace_charges(expense.id, charges)
         await self._db.commit()
-        loaded = await self._expenses.get_by_id_for_user(expense.id, user_id)
+        # Tags and charges were replaced in the database: do not answer with the loaded ones.
+        self._db.expire(expense)
+        loaded = await self._expenses.get_by_id_for_user(expense_id, user_id)
         if loaded is None:
             raise AppError(
                 code=ErrorCode.COMMON_INTERNAL_ERROR,

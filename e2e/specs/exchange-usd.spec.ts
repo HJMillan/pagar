@@ -63,6 +63,15 @@ test("exchange rates, USD expense preview, and historical immutability after rul
   await expect(page.getByText("Steam Digital E2E")).toBeVisible();
   await expect(page.getByText("$ 123.000,00")).toBeVisible();
 
+  // 5. Editing only the note keeps the saved rate and taxes, also in the preview
+  await page.getByRole("button", { name: "Editar Steam Digital E2E" }).click();
+  await page.getByLabel("Notas (opcional)").fill("Solo cambia la nota");
+  await page.getByRole("button", { name: /vista previa/i }).click();
+  await expect(page.getByText("Total $ 123.000,00")).toBeVisible();
+  await page.getByRole("button", { name: /guardar cambios/i }).click();
+  await expect(page.getByText("Gasto actualizado correctamente.")).toBeVisible();
+  await expect(page.getByText("$ 123.000,00")).toBeVisible();
+
   // Clean up test expense so subsequent alphabetical specs see an empty ledger
   await page.getByRole("button", { name: "Eliminar Steam Digital E2E" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar" }).click();

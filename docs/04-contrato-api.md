@@ -122,10 +122,10 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | Método | Ruta | Auth | Descripción |
 | --- | --- | --- | --- |
 | `GET` | `/expenses` | `user` | Listado paginado. Filtros: `date_from`, `date_to`, `year`, `month`, `category_id`, `tag_id`, `currency`, `payment_method`, `expense_origin`, `usd_settlement`, `card_id`, `statement_id`, `status`, `view_mode` (`accrual` \| `cash`), `search`. |
-| `POST` | `/expenses/preview` | `user` | Calcula y devuelve cotización sugerida/manual, impuestos y totales **sin persistir**. |
+| `POST` | `/expenses/preview` | `user` | Calcula y devuelve cotización sugerida/manual, impuestos y totales **sin persistir**. Al editar, `expense_id` y `card_id` (opcionales) indican el gasto guardado para conservar su cotización e impuestos (`RN-03`). |
 | `POST` | `/expenses` | `user` | Crea un gasto simple (`ARS` o `USD`). Asigna `card_statement` si es tarjeta. |
 | `GET` | `/expenses/{id}` | `user` | Detalle completo incluyendo `charges` y `tags`. |
-| `PUT` | `/expenses/{id}` | `user` | Edita un gasto (bloqueado si su resumen está `paid`). |
+| `PUT` | `/expenses/{id}` | `user` | Edita un gasto (bloqueado si su resumen está `paid`). Conserva el snapshot salvo que cambien los datos indicados en `RN-03`. |
 | `DELETE` | `/expenses/{id}` | `user` | Soft-delete (`deleted_at`). Bloqueado si su resumen está `paid`. |
 | `POST` | `/expenses/{id}/repeat` | `user` | Clona un gasto con fecha de hoy (`America/Argentina/Buenos_Aires`) y cotización BNA vigente. |
 | `GET` | `/expenses/import/template` | `user` | Descarga la plantilla CSV oficial de **pag.ar**. |
@@ -240,7 +240,7 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | `GET` | `/card-statements/{id}` | `user` | Detalle del resumen y sus gastos incluidos. |
 | `POST` | `/card-statements/{id}/confirm` | `user` | Confirma `official_exchange_rate` del resumen y recalcula gastos USD `pending_confirmation` → `confirmed`. |
 | `POST` | `/card-statements/{id}/mark-paid` | `user` | Marca resumen y sus gastos como `paid` (bloquea modificaciones). |
-| `POST` | `/card-statements/{id}/reopen` | `user` | Reabre un resumen `paid` (pasa gastos a `confirmed` / resumen a `closed`). |
+| `POST` | `/card-statements/{id}/reopen` | `user` | Reabre un resumen `paid` (pasa gastos a `confirmed`, o a `pending_confirmation` si son USD sin cotización oficial / resumen a `closed`). |
 | `GET` | `/installment-plans` | `user` | Lista planes (`active`, `completed`, `cancelled`). |
 | `POST` | `/installment-plans` | `user` | Crea plan nuevo o en curso (`starting_installment`) y genera las filas en `expenses`. |
 | `GET` | `/installment-plans/commitments` | `user` | Proyección de compromiso mensual de cuotas pendientes por tarjeta y total. |

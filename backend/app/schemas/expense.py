@@ -82,6 +82,10 @@ class ExpensePreviewRequest(BaseModel):
         default=None, gt=Decimal("0"), le=MAX_EXCHANGE_RATE, allow_inf_nan=False
     )
     enabled_charge_rule_ids: list[UUID] | None = Field(default=None, max_length=MAX_LIST_ITEMS)
+    card_id: UUID | None = None
+    expense_id: UUID | None = Field(
+        default=None, description="Gasto que se está editando: conserva su cotización e impuestos."
+    )
 
 
 class RealCashflowResponse(BaseModel):

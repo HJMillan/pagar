@@ -1896,6 +1896,13 @@ export interface components {
             manual_exchange_rate?: number | string | null;
             /** Enabled Charge Rule Ids */
             enabled_charge_rule_ids?: string[] | null;
+            /** Card Id */
+            card_id?: string | null;
+            /**
+             * Expense Id
+             * @description Gasto que se está editando: conserva su cotización e impuestos.
+             */
+            expense_id?: string | null;
         };
         /** ExpensePreviewResponse */
         ExpensePreviewResponse: {

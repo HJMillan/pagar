@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from app.services.tax_calculator import calculate_expense_taxes
+from app.services.tax_calculator import calculate_expense_taxes, merge_saved_charges
 
 
 @dataclass
@@ -325,3 +325,43 @@ def test_ars_rules_disabled_by_default_and_applied_when_selected() -> None:
     )
     assert enabled_ars.charges_ars == Decimal("120.00")
     assert enabled_ars.total_ars == Decimal("10120.00")
+
+
+@dataclass
+class FakeSavedCharge:
+    charge_rule_id: UUID | None
+    name: str
+    percentage: Decimal
+    calculation_base: str = "BASE_AMOUNT"
+
+
+def test_saved_charges_replace_current_rules() -> None:
+    edited = FakeChargeRule(code="EDITED", name="Editada", percentage=Decimal("1.00"))
+    other = FakeChargeRule(code="OTHER", name="Otra", percentage=Decimal("50.00"))
+    saved = [
+        # Its rule was deleted, and it goes over the previous taxes
+        FakeSavedCharge(None, "Sobre impuestos", Decimal("10.00"), "AMOUNT_WITH_TAX"),
+        FakeSavedCharge(edited.id, "Editada", Decimal("30.00")),
+        FakeSavedCharge(None, "Borrada", Decimal("21.00")),
+    ]
+
+    def total(enabled: set[UUID], live: set[UUID | None]) -> Decimal:
+        return calculate_expense_taxes(
+            amount=Decimal("100.00"),
+            currency="USD",
+            expense_date=date(2026, 12, 28),
+            rules=merge_saved_charges(
+                rules=[edited, other], saved_charges=saved, currency="USD", live_rule_ids=live
+            ),
+            exchange_rate=Decimal("1000.0000"),
+            expense_origin="foreign_digital_service",
+            usd_settlement="ars_card",
+            enabled_rule_ids=enabled,
+        ).total_ars
+
+    # 100000 * (1 + 0.30 + 0.21) * 1.10
+    assert total({edited.id}, set()) == Decimal("166100.00")
+    # Live rules keep their current percentage: 100000 * (1 + 0.01 + 0.21) * 1.10
+    assert total({edited.id}, {edited.id}) == Decimal("134200.00")
+    # Charges without a rule stay on: 100000 * (1 + 0.21) * 1.10
+    assert total(set(), set()) == Decimal("133100.00")

@@ -1,7 +1,8 @@
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
+from sys import maxsize
 from typing import Protocol
 from uuid import UUID
 
@@ -21,6 +22,31 @@ class ChargeRuleLike(Protocol):
     valid_to: date | None
     sort_order: int
     active: bool
+
+
+class SavedChargeLike(Protocol):
+    charge_rule_id: UUID | None
+    name: str
+    percentage: Decimal
+    calculation_base: str
+
+
+@dataclass
+class SavedChargeRule:
+    """A charge frozen in an expense, seen as a rule so it can be applied to new amounts."""
+
+    id: UUID | None
+    code: str
+    name: str
+    percentage: Decimal
+    calculation_base: str
+    applies_to_currency: str
+    sort_order: int
+    applies_to_origins: list[str] = field(default_factory=list)
+    applies_to_settlements: list[str] = field(default_factory=list)
+    valid_from: date | None = None
+    valid_to: date | None = None
+    active: bool = True
 
 
 @dataclass(frozen=True)
@@ -80,6 +106,44 @@ def filter_applicable_rules(
     return applicable
 
 
+def merge_saved_charges(
+    *,
+    rules: Sequence[ChargeRuleLike],
+    saved_charges: Sequence[SavedChargeLike],
+    currency: str,
+    live_rule_ids: Collection[UUID | None] = (),
+) -> list[ChargeRuleLike]:
+    """
+    Replace each rule by what the expense saved of it, except those in `live_rule_ids`.
+
+    The snapshot does not store the position of a charge. If its rule was deleted, charges over
+    the base go first and those over previous taxes go last.
+    """
+    rules_by_id = {rule.id: rule for rule in rules}
+    saved: list[ChargeRuleLike] = []
+    for charge in saved_charges:
+        if charge.charge_rule_id is not None and charge.charge_rule_id in live_rule_ids:
+            continue
+        rule = rules_by_id.get(charge.charge_rule_id) if charge.charge_rule_id else None
+        if rule is not None:
+            sort_order = rule.sort_order
+        else:
+            sort_order = -1 if charge.calculation_base == "BASE_AMOUNT" else maxsize
+        saved.append(
+            SavedChargeRule(
+                id=charge.charge_rule_id,
+                code=rule.code if rule is not None else "",
+                name=charge.name,
+                percentage=charge.percentage,
+                calculation_base=charge.calculation_base,
+                applies_to_currency=currency,
+                sort_order=sort_order,
+            )
+        )
+    saved_ids = {rule.id for rule in saved}
+    return [rule for rule in rules if rule.id not in saved_ids] + saved
+
+
 def calculate_expense_taxes(
     *,
     amount: Decimal,
@@ -130,7 +194,8 @@ def calculate_expense_taxes(
 
     for rule in candidate_rules:
         pct = round_percentage(rule.percentage)
-        is_enabled = rule.id in effective_enabled_ids if rule.id is not None else False
+        # Only saved charges whose rule was deleted lack an id, and they cannot be switched off.
+        is_enabled = rule.id is None or rule.id in effective_enabled_ids
         if is_enabled:
             base_for_tax = (
                 base_amount_ars

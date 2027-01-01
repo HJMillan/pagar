@@ -393,6 +393,75 @@ describe("ExpensesPage", () => {
     expect(previewBodies[1]?.enabled_charge_rule_ids).toEqual([iibbId]);
   });
 
+  it("previews an edit against the saved expense and its card", async () => {
+    document.cookie = "csrf_token=edit-csrf-token; path=/";
+    const previewBodies: Array<Record<string, unknown>> = [];
+    const cards = ["Visa", "Master"].map((name, index) => ({
+      id: `${index + 5}`.repeat(8) + "-5555-4555-8555-555555555555",
+      name,
+      closing_day: 25,
+      due_day: 5,
+      color_token: "category-1",
+      is_deleted: false,
+    }));
+    const saved = {
+      ...SAMPLE_EXPENSE,
+      concept: "Streaming",
+      amount: "10.00",
+      currency: "USD",
+      payment_method: "credit_card",
+      card_id: cards[0]?.id,
+      expense_origin: "foreign_digital_service",
+      usd_settlement: "ars_card",
+      exchange_rate: "2000.0000",
+      rate_source: "statement_official",
+      rate_date: "2026-12-25",
+      base_amount_ars: "20000.00",
+      total_ars: "20000.00",
+    };
+
+    server.use(
+      http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
+      http.get("*/api/v1/tags", () => HttpResponse.json([SAMPLE_TAG])),
+      http.get("*/api/v1/cards", () => HttpResponse.json(cards)),
+      http.get("*/api/v1/expense-templates", () => HttpResponse.json([])),
+      http.get("*/api/v1/expenses", () =>
+        HttpResponse.json({ items: [saved], page: 1, page_size: 10, total: 1, total_pages: 1 }),
+      ),
+      http.post("*/api/v1/expenses/preview", async ({ request }) => {
+        previewBodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({
+          amount: "10.00",
+          currency: "USD",
+          exchange_rate: "2000.0000",
+          quote_kind: "billete",
+          rate_side: "sell",
+          rate_source: "statement_official",
+          rate_date: "2026-12-25",
+          is_fallback_date: false,
+          is_manual_rate: false,
+          base_amount_ars: "20000.00",
+          charges: [],
+          charges_ars: "0.00",
+          total_ars: "20000.00",
+          real_cashflow: { capital_amount: "20000.00", capital_currency: "ARS", taxes_ars: "0.00" },
+        });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderExpenses();
+
+    await user.click(await screen.findByRole("button", { name: "Editar Streaming" }));
+    await user.click(await screen.findByRole("button", { name: /vista previa/i }));
+    expect(await screen.findByText(/Resumen oficial/)).toBeInTheDocument();
+    expect(previewBodies[0]).toMatchObject({ expense_id: saved.id, card_id: saved.card_id });
+
+    // Another card means another statement, so that figure no longer applies
+    await user.selectOptions(screen.getByLabelText("Tarjeta"), "Master");
+    await waitFor(() => expect(screen.queryByText(/Resumen oficial/)).not.toBeInTheDocument());
+  });
+
   it("shows row-by-row error table when CSV import fails validation", async () => {
     document.cookie = "csrf_token=csv-csrf-token; path=/";
     server.use(

@@ -46,6 +46,9 @@ Cada caso debe probarse como test unitario parametrizado con `Decimal("100.00")`
 * Plan en curso (`starting_installment = 5`, `total_installments = 12`): solo se generan cuotas `5/12` a `12/12`, sin registros en meses pasados.
 * Confirmar `card_statement` con `official_exchange_rate` recalcula solo `pending_confirmation` en `USD` y deja intactos los gastos `ARS` o ya `confirmed`.
 * Marcar resumen `paid` bloquea `POST`, `PUT` y `DELETE` sobre sus gastos (`EXPENSE_STATEMENT_PAID`); `reopen` vuelve a habilitarlos.
+* Pagar y reabrir un resumen con USD sin cotización oficial los devuelve a `pending_confirmation`.
+* Editar un gasto USD conserva cotización, porcentajes y `status`, salvo los cambios indicados en `RN-03`; pasar de USD con tarjeta a ARS (o al revés) actualiza `status`.
+* Confirmar un resumen conserva el cargo de una regla fiscal eliminada o desactivada.
 * Anular plan cambia a `cancelled` únicamente las cuotas no pagadas, conservando intactas las cuotas `paid`.
 
 ### 2.3 Aislamiento multiusuario y seguridad (`RN-09`)

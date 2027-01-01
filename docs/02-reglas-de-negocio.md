@@ -102,6 +102,9 @@ Ejemplo ilustrativo con **USD 100,00** y cotización base **BNA Billete Venta = 
 
 * Editar una regla en `charge_rules` o actualizar/corregir una fila en `exchange_rates` **nunca modifica** los gastos ya guardados ni sus filas en `expense_charges`.
 * Únicamente los gastos en estado `pending_confirmation` asociados a un resumen de tarjeta se recalculan cuando el usuario confirma la cotización oficial de ese resumen (`RN-06`).
+* **Editar un gasto conserva su snapshot** (cotización, porcentajes y estado) mientras no cambien la moneda, la fecha, el origen, la liquidación ni la cotización manual. En `USD` tampoco debe cambiar la tarjeta, ni pasar de tarjeta a otro medio de pago o al revés, porque la cotización oficial es la de su resumen.
+  * Cambiar solo el monto o los cargos habilitados recalcula con la cotización y los porcentajes guardados.
+  * Si cambia alguno de esos datos, se recalcula como un gasto nuevo y `status` vuelve a asignarse según `RN-07`.
 
 ---
 
@@ -195,9 +198,10 @@ open ──(confirmar cotización USD o cerrar)──▶ closed ──(marcar pa
 
 1. **Confirmación de resumen USD:** cuando el usuario ingresa `official_exchange_rate` en un resumen, todos los gastos del resumen con `currency = USD` y `status = pending_confirmation`:
    * reciben `exchange_rate = official_exchange_rate` e `is_manual_rate = false`;
-   * recalculan `base_amount_ars`, `expense_charges`, `charges_ars` y `total_ars` usando la regla vigente del usuario al momento de confirmación (respetando los cargos habilitados en cada gasto);
+   * recalculan `base_amount_ars`, `expense_charges`, `charges_ars` y `total_ars` usando la regla vigente del usuario al momento de confirmación (respetando los cargos habilitados en cada gasto). Si la regla de un cargo fue eliminada, desactivada o venció, se usa el porcentaje guardado en el gasto;
    * pasan a `status = confirmed`.
 2. **Bloqueo en estado `paid`:** cuando un resumen está `paid`, sus gastos pasan a `paid` y **no se permite** crear, editar ni eliminar gastos dentro de ese resumen. Para modificar cualquier movimiento se debe ejecutar explícitamente la acción `reopen` sobre el resumen.
+3. **Pago con USD pendientes y reapertura:** un resumen se puede pagar aunque tenga consumos USD sin cotización oficial. Al reabrirlo, esos consumos (`rate_source` distinto de `statement_official`) vuelven a `pending_confirmation`; los demás pasan a `confirmed`.
 
 ### Planes de cuotas (`installment_plans`)
 
@@ -234,7 +238,8 @@ open ──(confirmar cotización USD o cerrar)──▶ closed ──(marcar pa
 * `scheduled` → `pending_confirmation` | `confirmed` | `cancelled`
 * `pending_confirmation` → `confirmed` | `paid` | `cancelled`
 * `confirmed` → `paid` | `cancelled`
-* `paid` → `confirmed` (solo mediante acción `reopen` sobre el `card_statement` padre)
+* `confirmed` ↔ `pending_confirmation` (solo al editar un gasto: cambia su moneda o medio de pago, o deja de valer la cotización confirmada; ver `RN-03`)
+* `paid` → `confirmed` | `pending_confirmation` (consumo USD sin cotización oficial) (solo mediante acción `reopen` sobre el `card_statement` padre)
 * `cancelled` → *(estado final)*
 
 ### Regla de imputación temporal: Devengado vs. Caja

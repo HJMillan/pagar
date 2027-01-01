@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 from uuid import UUID
@@ -32,7 +33,14 @@ from app.schemas.card_statement import (
 )
 from app.services.card_calculator import compute_closing_date, compute_due_date
 from app.services.expense_service import _to_expense_response
-from app.services.tax_calculator import calculate_expense_taxes
+from app.services.tax_calculator import (
+    ChargeRuleLike,
+    calculate_expense_taxes,
+    filter_applicable_rules,
+    merge_saved_charges,
+)
+
+STATEMENT_RATE_SOURCE = "statement_official"
 
 
 def _build_card_summary(card: Card) -> CardSummary:
@@ -208,20 +216,34 @@ class CardStatementService:
         usd_settlement_override: str | None = None,
     ) -> None:
         effective_settlement = usd_settlement_override or exp.usd_settlement
-        enabled_ids = (
-            {
+        rules: Sequence[ChargeRuleLike] = all_rules
+        enabled_ids: set[UUID] | None = None
+        if effective_settlement == exp.usd_settlement:
+            # Per RN-06: same enabled charges, with today's percentage if the rule is still in
+            # force and with the one saved in the expense otherwise.
+            enabled_ids = {
                 charge.charge_rule_id
                 for charge in exp.charges
                 if charge.charge_rule_id is not None
             }
-            if usd_settlement_override is None
-            else None
-        )
+            in_force = filter_applicable_rules(
+                rules=all_rules,
+                currency="USD",
+                expense_date=calc_date,
+                expense_origin=exp.expense_origin,
+                usd_settlement=effective_settlement,
+            )
+            rules = merge_saved_charges(
+                rules=all_rules,
+                saved_charges=exp.charges,
+                currency="USD",
+                live_rule_ids={rule.id for rule in in_force},
+            )
         calc = calculate_expense_taxes(
             amount=exp.amount,
             currency="USD",
             expense_date=calc_date,
-            rules=all_rules,
+            rules=rules,
             exchange_rate=official_rate,
             expense_origin=exp.expense_origin,
             usd_settlement=effective_settlement,
@@ -229,7 +251,7 @@ class CardStatementService:
         )
         exp.usd_settlement = effective_settlement
         exp.exchange_rate = official_rate
-        exp.rate_source = "statement_official"
+        exp.rate_source = STATEMENT_RATE_SOURCE
         exp.rate_date = closing_date
         exp.is_manual_rate = False
         exp.base_amount_ars = calc.base_amount_ars
@@ -250,6 +272,8 @@ class CardStatementService:
             if item.enabled
         ]
         await self._expenses.replace_charges(exp.id, new_charges)
+        # They were replaced in the database: do not answer with the loaded ones.
+        self._db.expire(exp, ["charges"])
 
     async def confirm_statement_expense(
         self,
@@ -419,7 +443,11 @@ class CardStatementService:
         touched_plan_ids: set[UUID] = set()
         for exp in expenses:
             if exp.status == "paid":
-                exp.status = "confirmed"
+                # Paying does not confirm the rate, so USD without the official one goes back.
+                is_unconfirmed_usd = (
+                    exp.currency == "USD" and exp.rate_source != STATEMENT_RATE_SOURCE
+                )
+                exp.status = "pending_confirmation" if is_unconfirmed_usd else "confirmed"
                 if exp.installment_plan_id is not None:
                     touched_plan_ids.add(exp.installment_plan_id)
 
