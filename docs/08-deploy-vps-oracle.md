@@ -120,7 +120,7 @@ openssl rand -hex 32   # usar para JWT_SECRET
 openssl rand -hex 32   # usar para CSRF_SECRET
 openssl rand -hex 32   # usar para CRON_SECRET
 openssl rand -hex 24   # usar para POSTGRES_PASSWORD (y repetir en DATABASE_URL)
-openssl rand -hex 32   # opcional para BACKUP_ENCRYPTION_KEY
+openssl rand -hex 32   # usar para BACKUP_ENCRYPTION_KEY (obligatoria para los backups)
 ```
 
 Editá `.env.prod` (`nano .env.prod`) según cómo vayas a exponer la app:
@@ -144,7 +144,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 docker compose -f docker-compose.prod.yml --env-file .env.prod ps
 ```
 
-*(Al iniciar, `backend/entrypoint.sh` ejecuta automáticamente `alembic upgrade head`. Ni `postgres`, ni `backend`, ni `frontend` exponen puertos al exterior — solo Caddy escucha en 80/443.)*
+*(Al iniciar, `backend/entrypoint.sh` ejecuta automáticamente `alembic upgrade head`. Ni `postgres`, ni `backend`, ni `frontend` exponen puertos al exterior — solo Caddy escucha en 80/443 y le pasa todo el tráfico a nginx, que aplica los límites de solicitudes.)*
 
 Verificá la salud:
 
@@ -187,7 +187,8 @@ Probá abrir `/register` en el navegador: debería aparecer el formulario con el
 0 4 * * 0 APP_DIR=/home/ubuntu/pagar BACKUP_DIR=/home/ubuntu/pagar-backups sh /home/ubuntu/pagar/scripts/vps_backup.sh >> /home/ubuntu/pagar-backup.log 2>&1 # pagar:weekly-backup
 ```
 
-*(Para guardar backups fuera del contenedor, montá una carpeta del host o ejecutá `pg_dump` desde el host hacia un bucket externo como Cloudflare R2.)*
+> [!WARNING]
+> Estos backups quedan en el mismo servidor: si se pierde el VPS, se pierden también. Hasta definir un destino externo, copiá los archivos `.enc` a otro lugar. Guardá `BACKUP_ENCRYPTION_KEY` fuera del servidor, porque sin ella no se pueden restaurar.
 
 ---
 

@@ -1,4 +1,6 @@
 from dataclasses import dataclass
+from datetime import datetime, timedelta
+from math import ceil
 from uuid import UUID
 
 import jwt
@@ -12,20 +14,30 @@ from app.core.provinces import get_province
 from app.core.security import (
     DUMMY_PASSWORD_HASH,
     create_access_token,
+    create_device_token,
     create_refresh_token,
     decode_token,
     generate_csrf_token,
     hash_password,
     hash_token,
+    is_known_device,
     verify_password,
 )
 from app.core.seed_data import build_initial_categories, build_initial_charge_rules
 from app.models.auth import RefreshToken
 from app.models.user import User, UserSettings
-from app.repositories.auth_repository import AuthRepository
+from app.repositories.auth_repository import ACCOUNT_WIDE_IP, AuthRepository
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.charge_rule_repository import ChargeRuleRepository
 from app.repositories.user_repository import UserRepository
+
+
+def _describe_wait(wait: timedelta) -> str:
+    seconds = max(1, ceil(wait.total_seconds()))
+    if seconds < 60:
+        return f"{seconds} segundo{'' if seconds == 1 else 's'}"
+    minutes = ceil(seconds / 60)
+    return f"{minutes} minuto{'' if minutes == 1 else 's'}"
 
 
 @dataclass(frozen=True)
@@ -33,6 +45,7 @@ class SessionTokens:
     access_token: str
     refresh_token: str
     csrf_token: str
+    device_token: str
 
 
 class AuthService:
@@ -109,6 +122,7 @@ class AuthService:
                 access_token=access_token,
                 refresh_token=refresh_token,
                 csrf_token=csrf_token,
+                device_token=create_device_token(user.id, self._settings),
             ),
             stored,
         )
@@ -170,6 +184,7 @@ class AuthService:
         email: str,
         password: str,
         ip_address: str,
+        device_token: str | None = None,
         user_agent: str | None = None,
     ) -> tuple[User, SessionTokens]:
         normalized_email = email.lower().strip()
@@ -188,6 +203,12 @@ class AuthService:
             )
 
         user = await self._users.get_by_email(normalized_email)
+        known_device = user is not None and is_known_device(
+            device_token, user.id, self._settings
+        )
+        if not known_device:
+            await self._claim_account_attempt(normalized_email, now)
+
         if user is None or not user.is_active:
             verify_password(password, DUMMY_PASSWORD_HASH)
             password_ok = False
@@ -209,9 +230,33 @@ class AuthService:
             )
 
         await self._auth.reset_login_attempt(normalized_email, ip_address, now)
+        if not known_device:
+            await self._auth.reset_login_attempt(normalized_email, ACCOUNT_WIDE_IP, now)
         tokens, _ = await self._issue_session(user, user_agent=user_agent)
         await self._db.commit()
         return user, tokens
+
+    async def _claim_account_attempt(self, email: str, now: datetime) -> None:
+        """Count this attempt before checking the password, so parallel ones cannot all pass."""
+        locked_until = await self._auth.claim_account_attempt(
+            email=email,
+            max_attempts=self._settings.login_max_attempts,
+            delay_seconds=self._settings.login_account_delay_seconds,
+            max_delay_seconds=self._settings.login_lock_minutes * 60,
+            now=now,
+        )
+        if locked_until is None:
+            return
+        raise AppError(
+            code=ErrorCode.AUTH_RATE_LIMITED,
+            message=(
+                "Hubo demasiados intentos fallidos en esta cuenta. "
+                f"Probá de nuevo en {_describe_wait(locked_until - now)}, "
+                "o desde un dispositivo donde ya hayas ingresado."
+            ),
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            details={"locked_until": locked_until.isoformat()},
+        )
 
     async def refresh_session(
         self,

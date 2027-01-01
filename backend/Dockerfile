@@ -9,8 +9,8 @@ COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /uvx /bin/
 
 WORKDIR /app
 
-COPY pyproject.toml ./
-RUN uv sync --no-dev --no-install-project && rm -rf /tmp/uv-cache
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project && rm -rf /tmp/uv-cache
 
 COPY . ./
 RUN chmod +x /app/entrypoint.sh \

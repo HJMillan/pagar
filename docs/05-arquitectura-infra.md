@@ -174,7 +174,9 @@ Aunque en la v1.0 no se construye app nativa, la arquitectura ya deja el camino 
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Backend | `15` | Duración del access JWT. |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | Backend | `30` | Duración del refresh token. |
 | `LOGIN_MAX_ATTEMPTS` | Backend | `5` | Intentos fallidos antes de bloquear. |
-| `LOGIN_LOCK_MINUTES` | Backend | `15` | Duración del bloqueo de login. |
+| `LOGIN_LOCK_MINUTES` | Backend | `15` | Duración del bloqueo de login y máximo de la espera por cuenta. |
+| `LOGIN_ACCOUNT_DELAY_SECONDS` | Backend | `30` | Primera espera por cuenta; se duplica con cada intento fallido. |
+| `KNOWN_DEVICE_EXPIRE_DAYS` | Backend | `180` | Cuánto se recuerda un dispositivo donde ya se ingresó. |
 | `CSV_MAX_ROWS` | Backend | `1000` | Límite configurable de filas por importación CSV. |
 | `CSV_MAX_FILE_BYTES` | Backend | `2097152` | Límite configurable de tamaño CSV (2 MB). |
 | `SENTRY_DSN` | Backend | *(opcional)* | Reporte de errores en producción. |
@@ -188,5 +190,11 @@ Aunque en la v1.0 no se construye app nativa, la arquitectura ya deja el camino 
 ## 8. Operación, monitoreo y backups
 
 * **CI (GitHub Actions en cada PR):** Ruff, ESLint, verificación de prohibición de colores literales, Pytest (incluyendo aislamiento entre 2 usuarios y casos legales USD), Vitest, build de frontend y flujo Playwright (login + carga de gasto).
-* **Backups:** ejecución semanal automática de `pg_dump` en GitHub Actions hacia almacenamiento privado (y luego `cron` en VPS). Se incluye una **prueba periódica de restauración** sobre una base temporal antes de cerrar la Etapa 7.
+* **Versiones fijas de Python:** `backend/uv.lock` fija cada paquete para Docker y CI. `requirements.txt` (lo usa Vercel) se genera desde ahí y CI falla si no coinciden. Para actualizar, desde `backend/`:
+  ```bash
+  uv lock --upgrade
+  uv export --frozen --no-dev --no-emit-project --no-hashes --no-header --no-annotate -o ../requirements.txt
+  ```
+* **Límites de solicitudes en el VPS:** Caddy entrega todo el tráfico a nginx (`frontend`), que limita por visitante (30 por segundo en la API; 30 por minuto en login y registro) y reenvía la API al backend.
+* **Backups:** ejecución semanal automática de `pg_dump` en GitHub Actions hacia almacenamiento privado (y luego `cron` en VPS). Sin una `BACKUP_ENCRYPTION_KEY` de al menos 32 caracteres el backup se cancela con error y no escribe nada. El backup del VPS queda en el mismo servidor hasta definir un destino externo. Se incluye una **prueba periódica de restauración** sobre una base temporal antes de cerrar la Etapa 7.
 * **Observabilidad:** Sentry en frontend y backend para capturar excepciones no controladas y fallos consecutivos del cron de cotizaciones BNA.

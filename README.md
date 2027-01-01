@@ -110,19 +110,19 @@ E2E_BASE_URL=http://localhost:8088 npm --prefix e2e exec playwright -- test --co
    ```
 3. Configurar en **GitHub Actions** (Settings → Secrets and variables):
    * Variable `APP_DOMAIN` (habilita `.github/workflows/sync-rates.yml` y `.github/workflows/backup-db.yml`).
-   * Secrets `CRON_SECRET`, `DATABASE_URL` y opcionalmente `BACKUP_ENCRYPTION_KEY`.
+   * Secrets `CRON_SECRET`, `DATABASE_URL` y `BACKUP_ENCRYPTION_KEY` (32 caracteres o más).
 
 ### 4. Migración a producción VPS (Docker, cero vendor lock-in)
 
 ```bash
 # 1. Generar backup desde Neon (o desde Postgres en VPS)
-DATABASE_URL="<origen>" BACKUP_ENCRYPTION_KEY="<opcional>" sh scripts/backup_db.sh
+DATABASE_URL="<origen>" BACKUP_ENCRYPTION_KEY="<clave de 32+ caracteres>" sh scripts/backup_db.sh
 
 # 2. En la VPS: levantar Postgres + backend + frontend con .env de producción (DATABASE_POOL_MODE=queue_pool)
 docker compose up -d --build
 
 # 3. Restaurar el backup en el Postgres de la VPS
-BACKUP_ENCRYPTION_KEY="<opcional>" sh scripts/restore_db.sh backups/pagar_YYYYMMDD_HHMMSSZ.dump "postgresql://pagar:<pass>@<host>:5432/pagar"
+BACKUP_ENCRYPTION_KEY="<la misma clave>" sh scripts/restore_db.sh backups/pagar_YYYYMMDD_HHMMSSZ.dump.enc "postgresql://pagar:<pass>@<host>:5432/pagar"
 
 # 4. Programar en cron del host:
 #    - sync_rates: docker compose exec -T backend uv run --no-sync python -m app.jobs.sync_rates

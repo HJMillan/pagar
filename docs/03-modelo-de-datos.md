@@ -101,7 +101,7 @@ Control de rate-limit de login persistido en PostgreSQL (funciona igual en serve
 | --- | --- | :---: | --- | --- |
 | `id` | `UUID` | No | — | `PK` |
 | `email` | `VARCHAR(255)` | No | — | Email normalizado en minúsculas |
-| `ip_address` | `VARCHAR(45)` | No | — | IPv4 o IPv6 |
+| `ip_address` | `VARCHAR(45)` | No | — | IPv4 o IPv6. El valor `*` es la fila que suma los intentos de la cuenta desde cualquier IP |
 | `failed_count` | `INTEGER` | No | `0` | Intentos fallidos consecutivos |
 | `locked_until` | `TIMESTAMPTZ` | Sí | `NULL` | Fecha/hora UTC hasta la cual está bloqueado |
 | `last_attempt_at` | `TIMESTAMPTZ` | No | `now()` | UTC |

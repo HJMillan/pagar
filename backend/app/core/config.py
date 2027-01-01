@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = Field(default=30, ge=1)
     login_max_attempts: int = Field(default=5, ge=1)
     login_lock_minutes: int = Field(default=15, ge=1)
+    login_account_delay_seconds: int = Field(default=30, ge=1)
+    known_device_expire_days: int = Field(default=180, ge=1)
 
     rate_limit_login_ip_max: int = Field(default=30, ge=1)
     rate_limit_login_ip_window_seconds: int = Field(default=900, ge=1)

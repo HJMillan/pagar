@@ -7,6 +7,14 @@ if [ -z "${DATABASE_URL:-}" ]; then
   exit 1
 fi
 
+# Only for callers that encrypt the file themselves right away (.github/workflows/backup-db.yml).
+if [ "${BACKUP_ALLOW_PLAINTEXT:-0}" != "1" ]; then
+  if [ "$(printf '%s' "${BACKUP_ENCRYPTION_KEY:-}" | wc -c)" -lt 32 ]; then
+    echo "Error: BACKUP_ENCRYPTION_KEY must have at least 32 characters. No backup was made." >&2
+    exit 1
+  fi
+fi
+
 normalize_url() {
   printf '%s' "$1" | sed -e 's|^postgresql+psycopg://|postgresql://|' -e 's|^postgres://|postgresql://|'
 }

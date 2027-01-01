@@ -113,7 +113,9 @@ async def test_create_admin_and_login_flow_with_rate_limit(
         assert resp.status_code == 401
         assert resp.json()["error"]["code"] == "AUTH_INVALID_CREDENTIALS"
 
-    attempt = (await db_session.execute(select(LoginAttempt))).scalar_one()
+    attempt = (
+        await db_session.execute(select(LoginAttempt).where(LoginAttempt.ip_address != "*"))
+    ).scalar_one()
     assert attempt.failed_count == 5
     assert attempt.locked_until is not None
 

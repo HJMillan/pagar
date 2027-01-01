@@ -57,6 +57,7 @@ jobs:
           DUMP_PATH=$(docker run --rm \
             --env DATABASE_URL \
             --env BACKUP_DIR=/backups \
+            --env BACKUP_ALLOW_PLAINTEXT=1 \
             -v "$BACKUP_HOST_DIR:/backups" \
             -v "$GITHUB_WORKSPACE/scripts/backup_db.sh:/backup_db.sh:ro" \
             postgres:16-alpine \

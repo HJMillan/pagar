@@ -68,7 +68,7 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | **AUTH** | `AUTH_UNAUTHORIZED` | `401` | Falta token o es inválido/expirado. |
 | **AUTH** | `AUTH_FORBIDDEN` | `403` | Rol insuficiente (ej. usuario no `admin` intentando cargar BNA oficial). |
 | **AUTH** | `AUTH_CSRF_INVALID` | `403` | Header `X-CSRF-Token` ausente o no coincide / `Origin` inválido. |
-| **AUTH** | `AUTH_RATE_LIMITED` | `429` | Login bloqueado 15 min tras 5 intentos fallidos consecutivos. |
+| **AUTH** | `AUTH_RATE_LIMITED` | `429` | Login bloqueado 15 min tras 5 intentos fallidos desde la misma IP, o en espera creciente por intentos sobre la misma cuenta (`details.locked_until`). También, límite de solicitudes superado. |
 | **AUTH** | `AUTH_REGISTRATION_DISABLED` | `403` | `ALLOW_PUBLIC_REGISTRATION=false`. |
 | **AUTH** | `AUTH_INVALID_CRON_SECRET` | `401` | Header `X-Cron-Secret` ausente o incorrecto. |
 | **EXPENSE** | `EXPENSE_INVALID_USD_FIELDS` | `422` | Faltan `expense_origin` o `usd_settlement` en gasto `USD` (o vienen en `ARS`). |

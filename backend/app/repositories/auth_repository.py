@@ -1,11 +1,15 @@
 from datetime import datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import case, delete, or_, select, update
+from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.auth import LoginAttempt, RateLimitBucket, RefreshToken
+
+# `login_attempts` row that adds up an account's failures from every address.
+ACCOUNT_WIDE_IP = "*"
+ACCOUNT_FAILURES_KEPT_FOR = timedelta(hours=24)
 
 
 class AuthRepository:
@@ -105,6 +109,59 @@ class AuthRepository:
         attempt = result.scalar_one()
         await self._db.commit()
         return attempt
+
+    async def claim_account_attempt(
+        self,
+        *,
+        email: str,
+        max_attempts: int,
+        delay_seconds: int,
+        max_delay_seconds: int,
+        now: datetime,
+    ) -> datetime | None:
+        """Count one attempt on the account, or return until when it has to wait.
+
+        From `max_attempts` on, every attempt doubles the wait up to `max_delay_seconds`.
+        """
+        next_count = case(
+            (LoginAttempt.last_attempt_at < now - ACCOUNT_FAILURES_KEPT_FOR, 1),
+            else_=LoginAttempt.failed_count + 1,
+        )
+        # The cap on the exponent only avoids overflowing after thousands of attempts.
+        wait_seconds = func.least(
+            delay_seconds * func.power(2, func.least(next_count - max_attempts, 20)),
+            max_delay_seconds,
+        )
+        stmt = (
+            pg_insert(LoginAttempt)
+            .values(
+                id=uuid4(),
+                email=email,
+                ip_address=ACCOUNT_WIDE_IP,
+                failed_count=1,
+                locked_until=now + timedelta(seconds=delay_seconds) if max_attempts <= 1 else None,
+                last_attempt_at=now,
+            )
+            .on_conflict_do_update(
+                index_elements=[LoginAttempt.email, LoginAttempt.ip_address],
+                set_={
+                    "failed_count": next_count,
+                    "locked_until": case(
+                        (next_count >= max_attempts, now + wait_seconds * timedelta(seconds=1)),
+                        else_=None,
+                    ),
+                    "last_attempt_at": now,
+                },
+                where=or_(LoginAttempt.locked_until.is_(None), LoginAttempt.locked_until <= now),
+            )
+            .returning(LoginAttempt.id)
+        )
+        claimed = (await self._db.execute(stmt)).scalar_one_or_none()
+        await self._db.commit()
+        if claimed is not None:
+            return None
+        attempt = await self.get_login_attempt(email, ACCOUNT_WIDE_IP)
+        return attempt.locked_until if attempt is not None else None
 
     async def reset_login_attempt(self, email: str, ip_address: str, now: datetime) -> None:
         attempt = await self.get_login_attempt(email, ip_address)

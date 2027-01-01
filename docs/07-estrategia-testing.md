@@ -63,7 +63,9 @@ Cada caso debe probarse como test unitario parametrizado con `Decimal("100.00")`
 * `POST /api/v1/internal/sync-rates` sin o con `X-Cron-Secret` incorrecto devuelve `401` (`AUTH_INVALID_CRON_SECRET`).
 * Peticiones mutadoras sin `X-CSRF-Token` o con `Origin` no permitido devuelven `403` (`AUTH_CSRF_INVALID`).
 * 5 intentos fallidos de login bloquean el 6.º intento por 15 minutos (`429`, `AUTH_RATE_LIMITED`), persistido en `login_attempts`.
-* `refresh_tokens`: tras `/auth/refresh`, el token anterior queda revocado y no puede reutilizarse; tras `/auth/logout`, ambos tokens dejan de ser válidos.
+* Cambiar de IP no evita la espera por cuenta: crece de 30 segundos a 15 minutos, no frena a un dispositivo conocido y responde igual para un email sin cuenta.
+* Un backup sin `BACKUP_ENCRYPTION_KEY` válida termina con error y no escribe ningún archivo.
+* `refresh_tokens`: tras `/auth/refresh`, el token anterior queda revocado y no puede reutilizarse; tras `/auth/logout`, el refresh token queda revocado y se borran las cookies de sesión. Un access token copiado antes sirve hasta vencer (15 minutos como máximo).
 * Reutilizar un `refresh_token` ya renovado cierra la sesión de ese dispositivo, no las de los demás.
 * Varias pestañas con el access token vencido renuevan la sesión una sola vez, y guardar tras una pausa larga funciona sin volver a ingresar.
 * Con `ALLOW_PUBLIC_REGISTRATION=false`, `POST /api/v1/auth/register` devuelve `403` (`AUTH_REGISTRATION_DISABLED`).

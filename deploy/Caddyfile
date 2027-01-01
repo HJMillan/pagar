@@ -22,13 +22,6 @@
     }
     respond @dotfiles 404
 
-    handle /api/* {
-        header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
-        header Cache-Control "no-store"
-        reverse_proxy backend:8000
-    }
-
-    handle {
-        reverse_proxy frontend:8080
-    }
+    # The API also goes through nginx: its request limits live there.
+    reverse_proxy frontend:8080
 }

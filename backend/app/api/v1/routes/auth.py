@@ -11,6 +11,7 @@ from app.core.deps import (
     verify_cookie_csrf,
 )
 from app.core.security import (
+    DEVICE_COOKIE_NAME,
     REFRESH_COOKIE_NAME,
     clear_auth_cookies,
     set_auth_cookies,
@@ -82,6 +83,7 @@ async def register(
         access_token=tokens.access_token,
         refresh_token=tokens.refresh_token,
         csrf_token=tokens.csrf_token,
+        device_token=tokens.device_token,
         settings=settings,
     )
     return UserResponse.model_validate(user)
@@ -106,6 +108,7 @@ async def login(
         email=str(payload.email),
         password=payload.password,
         ip_address=_client_ip(request),
+        device_token=request.cookies.get(DEVICE_COOKIE_NAME),
         user_agent=request.headers.get("User-Agent"),
     )
     set_auth_cookies(
@@ -113,6 +116,7 @@ async def login(
         access_token=tokens.access_token,
         refresh_token=tokens.refresh_token,
         csrf_token=tokens.csrf_token,
+        device_token=tokens.device_token,
         settings=settings,
     )
     return UserResponse.model_validate(user)
@@ -140,6 +144,7 @@ async def refresh(
         access_token=tokens.access_token,
         refresh_token=tokens.refresh_token,
         csrf_token=tokens.csrf_token,
+        device_token=tokens.device_token,
         settings=settings,
     )
     return UserResponse.model_validate(user)

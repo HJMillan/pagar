@@ -268,10 +268,14 @@ open ──(confirmar cotización USD o cerrar)──▶ closed ──(marcar pa
    * **Access token:** duración **15 minutos**, en cookie `HttpOnly`, `SameSite=Lax`, `Secure` en producción.
    * **Refresh token:** duración **30 días**, en cookie `HttpOnly`, `SameSite=Lax`, `Secure` en producción; su **hash** se almacena en la tabla `refresh_tokens` con rotación y revocación real en `/auth/refresh` y `/auth/logout`.
    * **Reutilización:** cada refresh token sirve una sola vez. Si se presenta uno ya renovado, se lo trata como robado y se revoca la sesión de ese dispositivo (toda su cadena de renovaciones). Las sesiones de otros dispositivos no se tocan.
+   * **Cierre de sesión:** el refresh token deja de servir en el momento. El access token se borra del navegador, pero si alguien lo copió antes sigue siendo válido hasta vencer (15 minutos como máximo). Se acepta para no consultar una lista de tokens en cada pedido.
    * **Una sola renovación a la vez:** en la web, los pedidos y las pestañas de un mismo navegador comparten la renovación (`refreshSession` en el cliente API).
 3. **Protección CSRF:** esquema Double Submit Cookie (`csrf_token` legible por JS enviado en header `X-CSRF-Token`) para todos los métodos que modifican estado (`POST`, `PUT`, `PATCH`, `DELETE`), más validación de `Origin` / `Referer` contra `FRONTEND_ORIGIN`.
 4. **Rate-limit de login persistido en PostgreSQL (`login_attempts`):**
    * Tras **5 intentos fallidos consecutivos** (evaluado por combinación de `email` e `ip_address`), el login queda bloqueado por **15 minutos**.
+   * **Espera por cuenta:** los intentos sobre una misma cuenta se suman aunque cambie la IP. Desde el 5.º, cada intento fallido obliga a esperar antes del siguiente: 30 segundos, 1 minuto, 2, 4, 8 y un máximo de 15 minutos. La cuenta nunca queda bloqueada del todo. La suma vuelve a cero al ingresar bien o tras 24 horas sin intentos fallidos.
+   * **Dispositivos conocidos:** el navegador donde la persona ya ingresó guarda una cookie firmada (`known_device`, `HttpOnly`, 180 días) y no hace la espera por cuenta, aunque haya cerrado sesión. Esa cookie no da acceso por sí sola, y el bloqueo por `email` e IP también rige para esos dispositivos.
+   * Un email sin cuenta responde igual que uno registrado.
    * Persistirlo en PostgreSQL garantiza funcionamiento idéntico en Vercel serverless y en VPS Docker.
 5. **Aislamiento multiusuario:** toda consulta en la capa de repositorios filtra obligatoriamente por `user_id` obtenido del token autenticado (nunca desde el payload del cliente). Se valida con tests automatizados usando dos usuarios distintos.
 6. **Compatibilidad móvil futura:** el backend acepta cookies `HttpOnly` para web y está diseñado para habilitar `Authorization: Bearer` sin cambiar las rutas de negocio.

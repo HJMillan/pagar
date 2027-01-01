@@ -24,6 +24,11 @@ set -a
 . "$ENV_FILE"
 set +a
 
+if [ "$(printf '%s' "${BACKUP_ENCRYPTION_KEY:-}" | wc -c)" -lt 32 ]; then
+  echo "Error: BACKUP_ENCRYPTION_KEY must have at least 32 characters in $ENV_FILE. No backup was made." >&2
+  exit 1
+fi
+
 POSTGRES_USER="${POSTGRES_USER:-pagar}"
 POSTGRES_DB="${POSTGRES_DB:-pagar}"
 
@@ -34,9 +39,7 @@ TIMESTAMP="$(date -u +%Y%m%d_%H%M%SZ)"
 DUMP_PATH="${BACKUP_DIR}/pagar_${TIMESTAMP}.dump"
 
 cleanup() {
-  if [ -f "$DUMP_PATH" ] && [ "${KEEP_PLAIN_DUMP:-0}" != "1" ]; then
-    rm -f "$DUMP_PATH"
-  fi
+  rm -f "$DUMP_PATH"
 }
 trap cleanup EXIT INT TERM
 
@@ -55,18 +58,12 @@ if [ ! -s "$DUMP_PATH" ]; then
   exit 1
 fi
 
-FINAL_PATH="$DUMP_PATH"
-if [ -n "${BACKUP_ENCRYPTION_KEY:-}" ]; then
-  ENC_PATH="${DUMP_PATH}.enc"
-  openssl enc -aes-256-cbc -pbkdf2 -iter "$PBKDF2_ITER" -salt \
-    -in "$DUMP_PATH" \
-    -out "$ENC_PATH" \
-    -pass env:BACKUP_ENCRYPTION_KEY
-  rm -f "$DUMP_PATH"
-  FINAL_PATH="$ENC_PATH"
-else
-  KEEP_PLAIN_DUMP=1
-fi
+FINAL_PATH="${DUMP_PATH}.enc"
+openssl enc -aes-256-cbc -pbkdf2 -iter "$PBKDF2_ITER" -salt \
+  -in "$DUMP_PATH" \
+  -out "$FINAL_PATH" \
+  -pass env:BACKUP_ENCRYPTION_KEY
+rm -f "$DUMP_PATH"
 
 if [ ! -s "$FINAL_PATH" ]; then
   echo "Error: final backup file is missing or empty: $FINAL_PATH" >&2

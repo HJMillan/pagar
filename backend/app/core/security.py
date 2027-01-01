@@ -16,6 +16,7 @@ from app.core.config import Settings
 ACCESS_COOKIE_NAME = "access_token"
 REFRESH_COOKIE_NAME = "refresh_token"
 CSRF_COOKIE_NAME = "csrf_token"
+DEVICE_COOKIE_NAME = "known_device"
 CSRF_HEADER_NAME = "X-CSRF-Token"
 
 JWT_ALGORITHM = "HS256"
@@ -72,7 +73,7 @@ def verify_csrf_token(
 def _create_jwt(
     *,
     subject: UUID,
-    token_type: Literal["access", "refresh"],
+    token_type: Literal["access", "refresh", "device"],
     expires_delta: timedelta,
     secret: str,
     role: str | None = None,
@@ -110,6 +111,27 @@ def create_refresh_token(user_id: UUID, settings: Settings) -> tuple[str, Any]:
         expires_delta=timedelta(days=settings.refresh_token_expire_days),
         secret=settings.jwt_secret,
     )
+
+
+def create_device_token(user_id: UUID, settings: Settings) -> str:
+    """Mark a browser where this user has signed in. It never grants access by itself."""
+    token, _ = _create_jwt(
+        subject=user_id,
+        token_type="device",  # noqa: S106
+        expires_delta=timedelta(days=settings.known_device_expire_days),
+        secret=settings.jwt_secret,
+    )
+    return token
+
+
+def is_known_device(token: str | None, user_id: UUID, settings: Settings) -> bool:
+    if not token:
+        return False
+    try:
+        payload = decode_token(token, settings)
+    except jwt.PyJWTError:
+        return False
+    return payload.get("type") == "device" and payload.get("sub") == str(user_id)
 
 
 def decode_token(token: str, settings: Settings) -> dict[str, Any]:
@@ -158,6 +180,7 @@ def set_auth_cookies(
     access_token: str,
     refresh_token: str,
     csrf_token: str,
+    device_token: str,
     settings: Settings,
 ) -> None:
     is_secure = settings.is_cookie_secure
@@ -191,9 +214,19 @@ def set_auth_cookies(
         secure=is_secure,
         path="/",
     )
+    response.set_cookie(
+        key=DEVICE_COOKIE_NAME,
+        value=device_token,
+        max_age=settings.known_device_expire_days * 24 * 60 * 60,
+        httponly=True,
+        samesite="lax",
+        secure=is_secure,
+        path="/api/v1/auth",
+    )
 
 
 def clear_auth_cookies(response: Response, settings: Settings) -> None:
+    """Sign out. The device cookie stays: signing out does not make the browser unknown."""
     is_secure = settings.is_cookie_secure
     response.delete_cookie(key=ACCESS_COOKIE_NAME, path="/", secure=is_secure, samesite="lax")
     response.delete_cookie(
