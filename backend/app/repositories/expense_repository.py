@@ -1,12 +1,25 @@
+from collections.abc import Collection
 from datetime import date, datetime
+from decimal import Decimal
+from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import delete, extract, func, select
+from sqlalchemy import and_, case, delete, extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import raiseload
 
 from app.models.card import CardStatement
 from app.models.expense import Expense, ExpenseCharge, ExpenseTag
 from app.models.tag import Tag
+
+
+class StatementTotals(NamedTuple):
+    """Net totals of a card statement: refunds subtract and cancelled expenses do not count."""
+
+    total_ars: Decimal
+    total_usd_capital: Decimal
+    pending_usd_count: int
+    active_count: int
 
 
 class ExpenseRepository:
@@ -141,7 +154,13 @@ class ExpenseRepository:
         expense_origin: str | None = None,
         card_id: UUID | None = None,
         search: str | None = None,
+        with_details: bool = True,
     ) -> list[tuple[Expense, date]]:
+        """List active expenses with their effective date.
+
+        Pass `with_details=False` when only amounts and category are needed: it skips the two
+        extra queries for tags and charges, and reading either of them raises an error.
+        """
         effective_date = (
             func.coalesce(CardStatement.due_date, Expense.expense_date)
             if view_mode == "cash"
@@ -178,6 +197,8 @@ class ExpenseRepository:
             filters.append(Expense.concept.ilike(term, escape="\\"))
 
         stmt = select(Expense, effective_date.label("effective_date"))
+        if not with_details:
+            stmt = stmt.options(raiseload(Expense.tags), raiseload(Expense.charges))
         if view_mode == "cash":
             stmt = stmt.outerjoin(CardStatement, CardStatement.id == Expense.statement_id)
         stmt = stmt.where(*filters).order_by(effective_date.desc(), Expense.created_at.desc())
@@ -185,6 +206,16 @@ class ExpenseRepository:
         result = await self._db.execute(stmt)
         rows = result.unique().all()
         return [(row[0], row[1]) for row in rows]
+
+    async def get_with_details(
+        self, expense_ids: Collection[UUID], user_id: UUID
+    ) -> dict[UUID, Expense]:
+        """Load tags and charges for expenses listed with `with_details=False`."""
+        if not expense_ids:
+            return {}
+        stmt = select(Expense).where(Expense.user_id == user_id, Expense.id.in_(expense_ids))
+        result = await self._db.execute(stmt)
+        return {expense.id: expense for expense in result.scalars().unique().all()}
 
     async def replace_tags(self, expense_id: UUID, tag_ids: list[UUID]) -> None:
         await self._db.execute(delete(ExpenseTag).where(ExpenseTag.expense_id == expense_id))
@@ -214,6 +245,40 @@ class ExpenseRepository:
         )
         result = await self._db.execute(stmt)
         return list(result.scalars().unique().all())
+
+    async def get_totals_by_statement(
+        self, statement_ids: Collection[UUID], user_id: UUID
+    ) -> dict[UUID, StatementTotals]:
+        """Total several statements in a single query. Those without active expenses are omitted.
+
+        Must match `_aggregate_statement_expenses`, which totals already loaded expenses.
+        """
+        if not statement_ids:
+            return {}
+        is_refund = Expense.entry_type == "refund"
+        is_usd = Expense.currency == "USD"
+        signed_total = case((is_refund, -Expense.total_ars), else_=Expense.total_ars)
+        signed_amount = case((is_refund, -Expense.amount), else_=Expense.amount)
+        stmt = (
+            select(
+                Expense.statement_id,
+                func.sum(signed_total),
+                func.coalesce(func.sum(signed_amount).filter(is_usd), Decimal("0.00")),
+                func.count(Expense.id).filter(
+                    and_(is_usd, Expense.status == "pending_confirmation")
+                ),
+                func.count(Expense.id),
+            )
+            .where(
+                Expense.user_id == user_id,
+                Expense.statement_id.in_(statement_ids),
+                Expense.deleted_at.is_(None),
+                Expense.status != "cancelled",
+            )
+            .group_by(Expense.statement_id)
+        )
+        rows = (await self._db.execute(stmt)).all()
+        return {row[0]: StatementTotals(row[1], row[2], row[3], row[4]) for row in rows}
 
     async def soft_delete(self, expense: Expense, deleted_at: datetime) -> None:
         expense.deleted_at = deleted_at

@@ -50,6 +50,8 @@ from app.services.statistics_calculator import (
     subtract_one_year,
 )
 
+RECENT_EXPENSES_LIMIT = 8
+
 
 def compute_totals(expenses: list[Expense]) -> DashboardTotals:
     total_equiv = Decimal("0.00")
@@ -255,6 +257,7 @@ class AnalyticsService:
             view_mode=effective_mode,
             date_from=range_start,
             date_to=range_end,
+            with_details=False,
         )
 
         current_rows = [
@@ -301,7 +304,9 @@ class AnalyticsService:
         ]
 
         monthly_evolution = _compute_monthly_buckets(rows, periods=periods)
-        recent = [_to_expense_response(exp) for exp in current_expenses[:8]]
+        recent_ids = [exp.id for exp in current_expenses[:RECENT_EXPENSES_LIMIT]]
+        recent_details = await self._expenses.get_with_details(recent_ids, user_id)
+        recent = [_to_expense_response(recent_details[expense_id]) for expense_id in recent_ids]
 
         # Monthly balance (incomes vs. expenses in active view_mode)
         incomes = await self._incomes.list_for_period(
@@ -396,6 +401,7 @@ class AnalyticsService:
             expense_origin=expense_origin,
             card_id=card_id,
             search=search,
+            with_details=False,
         )
         expenses = [exp for exp, _ in rows]
         totals = compute_totals(expenses)
@@ -457,6 +463,7 @@ class AnalyticsService:
             expense_origin=expense_origin,
             card_id=card_id,
             search=search,
+            with_details=False,
         )
         yoy_prev_total = round_money(
             sum(
@@ -503,6 +510,7 @@ class AnalyticsService:
             expense_origin=expense_origin,
             card_id=card_id,
             search=search,
+            with_details=False,
         )
         cur_cat_map: dict[UUID | None, tuple[str, str, Decimal]] = {}
         baseline_totals: dict[UUID | None, Decimal] = defaultdict(lambda: Decimal("0.00"))

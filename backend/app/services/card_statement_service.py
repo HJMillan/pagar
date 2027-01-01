@@ -21,7 +21,7 @@ from app.models.charge_rule import ChargeRule
 from app.models.expense import Expense, ExpenseCharge
 from app.repositories.card_statement_repository import CardStatementRepository
 from app.repositories.charge_rule_repository import ChargeRuleRepository
-from app.repositories.expense_repository import ExpenseRepository
+from app.repositories.expense_repository import ExpenseRepository, StatementTotals
 from app.repositories.installment_plan_repository import InstallmentPlanRepository
 from app.schemas.card import CardSummary
 from app.schemas.card_statement import (
@@ -46,9 +46,11 @@ def _build_card_summary(card: Card) -> CardSummary:
     )
 
 
-def _aggregate_statement_expenses(
-    expenses: list[Expense],
-) -> tuple[Decimal, Decimal, int, int]:
+EMPTY_STATEMENT_TOTALS = StatementTotals(Decimal("0.00"), Decimal("0.00"), 0, 0)
+
+
+def _aggregate_statement_expenses(expenses: list[Expense]) -> StatementTotals:
+    """Total loaded expenses. Must match `ExpenseRepository.get_totals_by_statement`."""
     total_ars = Decimal("0.00")
     total_usd_capital = Decimal("0.00")
     pending_usd_count = 0
@@ -64,18 +66,18 @@ def _aggregate_statement_expenses(
             if exp.status == "pending_confirmation":
                 pending_usd_count += 1
 
-    return (
-        round_money(total_ars),
-        round_money(total_usd_capital),
-        pending_usd_count,
-        active_count,
+    return StatementTotals(
+        total_ars=round_money(total_ars),
+        total_usd_capital=round_money(total_usd_capital),
+        pending_usd_count=pending_usd_count,
+        active_count=active_count,
     )
 
 
 def _to_statement_response(
-    statement: CardStatement, expenses: list[Expense]
+    statement: CardStatement, totals: StatementTotals
 ) -> CardStatementResponse:
-    total_ars, total_usd, pending_usd, active_count = _aggregate_statement_expenses(expenses)
+    total_ars, total_usd, pending_usd, active_count = totals
     return CardStatementResponse(
         id=statement.id,
         card=_build_card_summary(statement.card),
@@ -176,18 +178,20 @@ class CardStatementService:
             month=month,
             status=status_filter,
         )
-        responses: list[CardStatementResponse] = []
-        for statement in statements:
-            expenses = await self._expenses.list_by_statement(statement.id, user_id)
-            responses.append(_to_statement_response(statement, expenses))
-        return responses
+        totals = await self._expenses.get_totals_by_statement(
+            [statement.id for statement in statements], user_id
+        )
+        return [
+            _to_statement_response(statement, totals.get(statement.id, EMPTY_STATEMENT_TOTALS))
+            for statement in statements
+        ]
 
     async def get_statement_detail(
         self, statement_id: UUID, user_id: UUID
     ) -> CardStatementDetailResponse:
         statement = await self._get_owned_statement(statement_id, user_id)
         expenses = await self._expenses.list_by_statement(statement.id, user_id)
-        base = _to_statement_response(statement, expenses)
+        base = _to_statement_response(statement, _aggregate_statement_expenses(expenses))
         return CardStatementDetailResponse(
             **base.model_dump(),
             expenses=[_to_expense_response(exp) for exp in expenses],

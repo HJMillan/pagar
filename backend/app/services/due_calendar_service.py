@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.money import MONEY_QUANT, format_decimal_str, today_ar
+from app.models.card import CardStatement
 from app.repositories.card_repository import CardRepository
 from app.repositories.card_statement_repository import CardStatementRepository
 from app.repositories.expense_repository import ExpenseRepository
@@ -18,7 +19,7 @@ from app.schemas.recurring import (
     DueCalendarResponse,
 )
 from app.services.card_calculator import compute_closing_date, compute_due_date
-from app.services.card_statement_service import _aggregate_statement_expenses
+from app.services.card_statement_service import EMPTY_STATEMENT_TOTALS
 from app.services.recurring_calculator import (
     compute_days_until,
     evaluate_due_status,
@@ -26,6 +27,15 @@ from app.services.recurring_calculator import (
 )
 
 DEFAULT_CARD_REMIND_DAYS = 5
+
+
+def _shows_due_date(
+    stmt: CardStatement, *, range_start: date, range_end: date, include_completed: bool
+) -> bool:
+    """Due dates in range, plus older ones still unpaid. Paid ones only when requested."""
+    if stmt.status == "paid":
+        return include_completed and range_start <= stmt.due_date <= range_end
+    return stmt.due_date <= range_end
 
 
 class DueCalendarService:
@@ -104,6 +114,19 @@ class DueCalendarService:
 
         # 2. Credit card statements (closing & due dates) + projected dates for cards w/o stmt
         statements = await self._statements.list_for_user(user_id=user_id)
+        due_statement_ids = {
+            stmt.id
+            for stmt in statements
+            if _shows_due_date(
+                stmt,
+                range_start=range_start,
+                range_end=range_end,
+                include_completed=include_completed,
+            )
+        }
+        statement_totals = await self._expenses.get_totals_by_statement(
+            due_statement_ids, user_id
+        )
         covered_closing_periods: set[tuple[UUID, int, int]] = set()
         covered_due_dates: set[tuple[UUID, date]] = set()
 
@@ -144,11 +167,8 @@ class DueCalendarService:
                     )
                 )
 
-            due_in_range = range_start <= stmt.due_date <= range_end
-            due_overdue_unpaid = (stmt.due_date < range_start) and not is_paid
-            if due_in_range or due_overdue_unpaid:
-                stmt_expenses = await self._expenses.list_by_statement(stmt.id, user_id)
-                total_ars, *_ = _aggregate_statement_expenses(stmt_expenses)
+            if stmt.id in due_statement_ids:
+                total_ars = statement_totals.get(stmt.id, EMPTY_STATEMENT_TOTALS).total_ars
                 items.append(
                     DueCalendarItem(
                         id=f"card_due:{stmt.id}",

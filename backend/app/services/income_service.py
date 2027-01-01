@@ -396,6 +396,7 @@ class IncomeService:
             view_mode=effective_mode,
             date_from=date(target_year, target_month, 1),
             date_to=date(target_year, target_month, last_day),
+            with_details=False,
         )
         total_expenses_ars = sum(
             (signed_expense_value(exp.total_ars, exp.entry_type) for exp, _ in expense_rows),

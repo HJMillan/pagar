@@ -103,6 +103,7 @@ class BudgetService:
             view_mode=view_mode,
             date_from=date(year, month, 1),
             date_to=date(year, month, last_day),
+            with_details=False,
         )
         total_spent = Decimal("0.00")
         by_category: dict[UUID | None, Decimal] = defaultdict(lambda: Decimal("0.00"))

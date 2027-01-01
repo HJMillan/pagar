@@ -134,6 +134,7 @@ pag-ar/
    * En Vercel + Neon se usa **`null_pool`** apuntando al endpoint *pooler* de Neon (evita agotar conexiones entre invocaciones efímeras).
    * En Docker local y VPS se usa **`queue_pool`** con pool estándar de SQLAlchemy.
    * La función de Vercel corre en la **misma región que la base** (`"regions": ["gru1"]` en `vercel.json`, São Paulo, igual que Neon `sa-east-1`). Con `null_pool` cada request abre una conexión nueva, así que una región lejana suma varios viajes de red por pedido. Si la base cambia de región, hay que cambiar también este valor.
+   * En Dashboard, avisos de vencimientos, resúmenes y estadísticas, la cantidad de consultas por pedido **no crece con los datos**. Los totales de varios resúmenes se piden juntos (`get_totals_by_statement`), y etiquetas e impuestos se cargan solo donde se muestran (`with_details=False` en el resto). `tests/integration/test_query_efficiency.py` fija el máximo por endpoint.
 3. **Estado cero en memoria:**
    * Tanto el rate-limit de login (`login_attempts`) como la revocación de sesiones (`refresh_tokens`) residen en **PostgreSQL**, nunca en diccionarios en memoria.
 4. **Entrypoint separado:**
