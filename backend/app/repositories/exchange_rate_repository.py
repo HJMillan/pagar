@@ -1,10 +1,13 @@
+from collections.abc import Collection
 from datetime import date, datetime
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import case, func, select
+from sqlalchemy import Date, case, cast, func, select, true
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.models.exchange_rate import ExchangeRate
 
@@ -14,6 +17,13 @@ SOURCE_PRIORITY = case(
     (ExchangeRate.source == "dolarapi", 3),
     (ExchangeRate.source == "argentinadatos", 4),
     else_=5,
+)
+
+
+LATEST_FIRST = (
+    ExchangeRate.rate_date.desc(),
+    SOURCE_PRIORITY.asc(),
+    ExchangeRate.fetched_at.desc(),
 )
 
 
@@ -68,15 +78,31 @@ class ExchangeRateRepository:
                 ExchangeRate.quote_kind == quote_kind,
                 ExchangeRate.rate_date <= target_date,
             )
-            .order_by(
-                ExchangeRate.rate_date.desc(),
-                SOURCE_PRIORITY.asc(),
-                ExchangeRate.fetched_at.desc(),
-            )
+            .order_by(*LATEST_FIRST)
             .limit(1)
         )
         result = await self._db.execute(stmt)
         return result.scalar_one_or_none()
+
+    async def get_latest_by_date(
+        self, *, quote_kind: str, target_dates: Collection[date]
+    ) -> dict[date, ExchangeRate]:
+        """`get_latest_on_or_before` for several dates at once; omits those without a rate."""
+        if not target_dates:
+            return {}
+        target = func.unnest(
+            cast(sorted(target_dates), ARRAY(Date))
+        ).column_valued("target_date")
+        latest = aliased(
+            ExchangeRate,
+            select(ExchangeRate)
+            .where(ExchangeRate.quote_kind == quote_kind, ExchangeRate.rate_date <= target)
+            .order_by(*LATEST_FIRST)
+            .limit(1)
+            .lateral("latest"),
+        )
+        rows = await self._db.execute(select(target, latest).join(latest, true()))
+        return {row[0]: row[1] for row in rows.all()}
 
     async def list_paginated(
         self,
@@ -105,11 +131,7 @@ class ExchangeRateRepository:
         items_stmt = (
             select(ExchangeRate)
             .where(*filters)
-            .order_by(
-                ExchangeRate.rate_date.desc(),
-                SOURCE_PRIORITY.asc(),
-                ExchangeRate.fetched_at.desc(),
-            )
+            .order_by(*LATEST_FIRST)
             .offset(offset)
             .limit(page_size)
         )

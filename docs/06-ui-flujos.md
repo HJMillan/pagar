@@ -35,7 +35,7 @@
 * **Entrega progresiva:** en Etapa 1 se deja `/` conectado con estructura base y verificación contra `/health`; en **Etapa 7** (ya con datos y vistas reales de la app) se construye la landing visual premium completa con **GSAP (+ ScrollTrigger)** cargada con *lazy-load*.
 
 ### 2.1 Dashboard (`/dashboard`)
-* **Controles globales en cabecera:** selector de mes/año y toggle **Devengado / Caja**.
+* **Controles globales en cabecera:** selector de mes/año y toggle **Devengado / Caja**. Arranca en la vista elegida en Ajustes y pide los datos una sola vez, cuando ya la conoce (igual en Estadísticas, Presupuestos e Ingresos).
 * **Tarjetas KPI:**
   * Total equivalente en ARS + variación vs. mes anterior.
   * Gastos puros en ARS.

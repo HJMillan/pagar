@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Calculator, Pencil, Plus, Trash2, Wallet, X } from "lucide-react";
 import { AnimatePresence } from "motion/react";
@@ -39,8 +39,8 @@ import {
   type IncomePreviewResponse,
   type IncomeResponse,
   type IncomeSourceType,
-  type ViewMode,
 } from "@/features/incomes/useIncomes";
+import { useViewMode } from "@/features/settings/useViewMode";
 import { cn } from "@/lib/utils";
 import {
   formatArs,
@@ -82,20 +82,13 @@ type IncomeFormValues = z.infer<typeof incomeSchema>;
 
 export function IncomesPage() {
   const [monthValue, setMonthValue] = useState(getCurrentMonthAr);
-  const [viewMode, setViewMode] = useState<ViewMode>("accrual");
-  const [hasPickedView, setHasPickedView] = useState(false);
+  const { viewMode, setViewMode, isViewModeReady } = useViewMode();
   const [currencyFilter, setCurrencyFilter] = useState<"" | "ARS" | "USD">("");
   const [searchTerm, setSearchTerm] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<IncomeResponse | null>(null);
   const [preview, setPreview] = useState<IncomePreviewResponse | null>(null);
   const settingsQuery = useUserSettings();
-
-  useEffect(() => {
-    if (!hasPickedView && settingsQuery.data?.default_dashboard_view) {
-      setViewMode(settingsQuery.data.default_dashboard_view);
-    }
-  }, [hasPickedView, settingsQuery.data?.default_dashboard_view]);
 
   const defaultCurrency = settingsQuery.data?.default_currency ?? "ARS";
   const defaultQuoteKind = settingsQuery.data?.default_quote_kind ?? "billete";
@@ -105,7 +98,7 @@ export function IncomesPage() {
   const year = Number(yearStr) || Number(getCurrentMonthAr().slice(0, 4));
   const month = Number(monthStr) || Number(getCurrentMonthAr().slice(5, 7));
 
-  const balanceQuery = useMonthlyBalance(year, month, viewMode);
+  const balanceQuery = useMonthlyBalance(year, month, viewMode, isViewModeReady);
   const incomesQuery = useIncomes({
     year,
     month,
@@ -283,10 +276,7 @@ export function IncomesPage() {
             ariaLabel="Modo de imputación de balance"
             items={VIEW_MODE_TABS}
             value={viewMode}
-            onValueChange={(next) => {
-              setHasPickedView(true);
-              setViewMode(next);
-            }}
+            onValueChange={setViewMode}
           />
 
           <Button type="button" onClick={openNewForm}>

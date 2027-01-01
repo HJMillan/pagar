@@ -15,8 +15,9 @@ export const BUDGET_QUERY_KEYS = {
     ["budgets", year, month, viewMode] as const,
 };
 
-export function useBudgets(year: number, month: number, viewMode: ViewMode) {
+export function useBudgets(year: number, month: number, viewMode: ViewMode, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: BUDGET_QUERY_KEYS.period(year, month, viewMode),
     placeholderData: keepPreviousData,
     queryFn: async () => {

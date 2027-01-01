@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,8 +22,9 @@ from app.core.money import (
     round_money,
     round_rate,
 )
-from app.models.expense import Expense, ExpenseCharge
+from app.models.expense import Expense, ExpenseCharge, ExpenseTag
 from app.repositories.card_repository import CardRepository
+from app.repositories.card_statement_repository import StatementPeriod
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.charge_rule_repository import ChargeRuleRepository
 from app.repositories.exchange_rate_repository import ExchangeRateRepository
@@ -34,6 +35,7 @@ from app.schemas.csv_import import CsvImportResponse, CsvRowError
 from app.schemas.expense import MAX_NOTES_LENGTH
 from app.services.card_calculator import compute_due_date, resolve_statement_period
 from app.services.card_statement_service import CardStatementService
+from app.services.expense_service import build_expense_details
 from app.services.tax_calculator import calculate_expense_taxes
 
 CSV_COLUMNS: tuple[str, ...] = (
@@ -417,6 +419,15 @@ class CsvImportService:
         default_side = user_settings.default_rate_side if user_settings else "sell"
         all_rules = await self._charge_rules.list_by_user(user_id)
 
+        rates_by_date = await self._exchange_rates.get_latest_by_date(
+            quote_kind=default_kind,
+            target_dates={
+                item.expense_date
+                for item in parsed_rows
+                if item.currency == "USD" and item.manual_exchange_rate is None
+            },
+        )
+
         # Resolve foreign references & rates BEFORE inserting anything (all-or-nothing).
         resolved_plans: list[dict[str, object]] = []
         for item in parsed_rows:
@@ -478,10 +489,7 @@ class CsvImportService:
                     rate_date = item.expense_date
                     is_manual_rate = True
                 else:
-                    stored_rate = await self._exchange_rates.get_latest_on_or_before(
-                        quote_kind=default_kind,
-                        target_date=item.expense_date,
-                    )
+                    stored_rate = rates_by_date.get(item.expense_date)
                     if stored_rate is None:
                         errors.append(
                             CsvRowError(
@@ -503,13 +511,12 @@ class CsvImportService:
                         rate_source = stored_rate.source
                         rate_date = stored_rate.rate_date
 
-            statement_period: tuple[int, int] | None = None
+            statement_period: StatementPeriod | None = None
             if card is not None:
                 try:
-                    statement_period = resolve_statement_period(
-                        item.expense_date, card.closing_day
-                    )
-                    compute_due_date(*statement_period, card.closing_day, card.due_day)
+                    year, month = resolve_statement_period(item.expense_date, card.closing_day)
+                    compute_due_date(year, month, card.closing_day, card.due_day)
+                    statement_period = StatementPeriod(card.id, year, month)
                 except AppError as exc:
                     errors.append(
                         CsvRowError(
@@ -565,21 +572,25 @@ class CsvImportService:
 
         total_imported_ars = Decimal("0.00")
 
+        expenses: list[Expense] = []
+        tags: list[ExpenseTag] = []
+        charges: list[ExpenseCharge] = []
+
         try:
+            statements = await self._statements.get_or_create_statements(
+                user_id=user_id,
+                cards_by_period={
+                    plan["statement_period"]: plan["card"]  # type: ignore[misc]
+                    for plan in resolved_plans
+                    if plan["card"] is not None
+                },
+            )
             for plan in resolved_plans:
                 item = plan["row"]  # type: ignore[assignment]
                 card = plan["card"]  # type: ignore[assignment]
                 statement_id: UUID | None = None
                 if card is not None:
-                    stmt_year, stmt_month = plan["statement_period"]  # type: ignore[misc]
-                    statement = await self._statements.get_or_create_statement(
-                        user_id=user_id,
-                        card=card,  # type: ignore[arg-type]
-                        statement_year=stmt_year,
-                        statement_month=stmt_month,
-                        require_mutable=True,
-                    )
-                    statement_id = statement.id
+                    statement_id = statements[plan["statement_period"]].id  # type: ignore[index]
 
                 calc = plan["calc"]  # type: ignore[assignment]
                 initial_status = (
@@ -588,6 +599,7 @@ class CsvImportService:
                     else "confirmed"
                 )
                 expense = Expense(
+                    id=uuid4(),
                     user_id=user_id,
                     category_id=plan["category_id"],  # type: ignore[arg-type]
                     card_id=card.id if card is not None else None,  # type: ignore[attr-defined]
@@ -611,26 +623,17 @@ class CsvImportService:
                     status=initial_status,
                     notes=item.notes,  # type: ignore[attr-defined]
                 )
-                await self._expenses.create(expense)
-                tag_ids = plan["tag_ids"]  # type: ignore[assignment]
-                if tag_ids:
-                    await self._expenses.replace_tags(expense.id, tag_ids)  # type: ignore[arg-type]
-                charge_entities = [
-                    ExpenseCharge(
-                        expense_id=expense.id,
-                        charge_rule_id=charge.charge_rule_id,
-                        name=charge.name,
-                        percentage=charge.percentage,
-                        calculation_base=charge.calculation_base,
-                        amount_ars=charge.amount_ars,
-                    )
-                    for charge in calc.charges
-                    if charge.enabled
-                ]
-                if charge_entities:
-                    await self._expenses.replace_charges(expense.id, charge_entities)
+                expenses.append(expense)
+                new_tags, new_charges = build_expense_details(
+                    expense.id,
+                    tag_ids=plan["tag_ids"],  # type: ignore[arg-type]
+                    calc=calc,  # type: ignore[arg-type]
+                )
+                tags += new_tags
+                charges += new_charges
                 total_imported_ars += calc.total_ars
 
+            await self._expenses.create_many(expenses, tags=tags, charges=charges)
             await self._db.commit()
         except Exception:
             await self._db.rollback()

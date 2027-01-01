@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AlertTriangle, Download, FileSpreadsheet, FileText, TrendingDown, TrendingUp } from "lucide-react";
 import {
   Bar,
@@ -34,15 +34,15 @@ import {
   PAYMENT_METHOD_LABELS,
   VIEW_MODE_TABS,
 } from "@/config/tokens";
-import { useUserSettings } from "@/features/auth/useAuth";
 import { useCards } from "@/features/cards/useCards";
-import { useStatistics, type ViewMode } from "@/features/dashboard/useAnalytics";
+import { useStatistics } from "@/features/dashboard/useAnalytics";
 import { useCategories } from "@/features/expenses/useExpenses";
 import {
   useExportExpensesCsvMutation,
   useExportMonthlyExcelMutation,
   useExportMonthlyPdfMutation,
 } from "@/features/reports/useReports";
+import { useViewMode } from "@/features/settings/useViewMode";
 import { cn } from "@/lib/utils";
 import { formatArs, formatPercentAr, formatUsd, getCurrentMonthAr } from "@/utils/format";
 
@@ -59,16 +59,8 @@ export function StatisticsPage() {
   >("");
   const [cardId, setCardId] = useState("");
   const [search, setSearch] = useState("");
-  const [viewMode, setViewMode] = useState<ViewMode>("accrual");
-  const [hasPickedView, setHasPickedView] = useState(false);
+  const { viewMode, setViewMode, isViewModeReady } = useViewMode();
   const [reportMonth, setReportMonth] = useState(getCurrentMonthAr);
-  const settingsQuery = useUserSettings();
-
-  useEffect(() => {
-    if (!hasPickedView && settingsQuery.data?.default_dashboard_view) {
-      setViewMode(settingsQuery.data.default_dashboard_view);
-    }
-  }, [hasPickedView, settingsQuery.data?.default_dashboard_view]);
 
   const hasActiveFilters = Boolean(
     dateFrom ||
@@ -98,17 +90,20 @@ export function StatisticsPage() {
 
   const categoriesQuery = useCategories();
   const cardsQuery = useCards();
-  const statsQuery = useStatistics({
-    dateFrom: dateFrom || undefined,
-    dateTo: dateTo || undefined,
-    categoryId: categoryId || undefined,
-    currency,
-    paymentMethod,
-    expenseOrigin,
-    cardId: cardId || undefined,
-    search: search.trim() || undefined,
-    viewMode,
-  });
+  const statsQuery = useStatistics(
+    {
+      dateFrom: dateFrom || undefined,
+      dateTo: dateTo || undefined,
+      categoryId: categoryId || undefined,
+      currency,
+      paymentMethod,
+      expenseOrigin,
+      cardId: cardId || undefined,
+      search: search.trim() || undefined,
+      viewMode,
+    },
+    isViewModeReady,
+  );
 
   const exportCsv = useExportExpensesCsvMutation();
   const exportExcel = useExportMonthlyExcelMutation();
@@ -180,10 +175,7 @@ export function StatisticsPage() {
           ariaLabel="Modo de imputación de estadísticas"
           items={VIEW_MODE_TABS}
           value={viewMode}
-          onValueChange={(next) => {
-            setHasPickedView(true);
-            setViewMode(next);
-          }}
+          onValueChange={setViewMode}
         />
       </div>
 

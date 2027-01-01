@@ -1,6 +1,7 @@
 from collections import defaultdict
+from collections.abc import Sequence
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,13 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import AppError, ErrorCode
 from app.core.money import MONEY_QUANT, format_decimal_str, round_money, round_rate, today_ar
 from app.models.card import InstallmentPlan
-from app.models.expense import Expense, ExpenseCharge
+from app.models.expense import Expense, ExpenseCharge, ExpenseTag
 from app.repositories.card_repository import CardRepository
+from app.repositories.card_statement_repository import StatementPeriod
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.charge_rule_repository import ChargeRuleRepository
 from app.repositories.exchange_rate_repository import ExchangeRateRepository
 from app.repositories.expense_repository import ExpenseRepository
-from app.repositories.installment_plan_repository import InstallmentPlanRepository
+from app.repositories.installment_plan_repository import (
+    InstallmentAmounts,
+    InstallmentPlanRepository,
+)
 from app.repositories.tag_repository import TagRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.card import CardSummary
@@ -28,12 +33,12 @@ from app.schemas.installment_plan import (
 )
 from app.services.card_calculator import compute_installment_schedule
 from app.services.card_statement_service import CardStatementService
-from app.services.expense_service import _to_expense_response
+from app.services.expense_service import _to_expense_response, build_expense_details
 from app.services.tax_calculator import calculate_expense_taxes
 
 
 def _to_plan_response(
-    plan: InstallmentPlan, installments: list[Expense]
+    plan: InstallmentPlan, installments: Sequence[Expense | InstallmentAmounts]
 ) -> InstallmentPlanResponse:
     paid_count = sum(1 for item in installments if item.status == "paid")
     cancelled_count = sum(1 for item in installments if item.status == "cancelled")
@@ -237,14 +242,20 @@ class InstallmentPlanService:
         )
         today = today_ar()
 
+        statements = await self._statements.get_or_create_statements(
+            user_id=user_id,
+            cards_by_period={
+                StatementPeriod(card.id, entry.statement_year, entry.statement_month): card
+                for entry in schedule.items
+            },
+        )
+        expenses: list[Expense] = []
+        tags: list[ExpenseTag] = []
+        charges: list[ExpenseCharge] = []
         for entry in schedule.items:
-            statement = await self._statements.get_or_create_statement(
-                user_id=user_id,
-                card=card,
-                statement_year=entry.statement_year,
-                statement_month=entry.statement_month,
-                require_mutable=True,
-            )
+            statement = statements[
+                StatementPeriod(card.id, entry.statement_year, entry.statement_month)
+            ]
             calc = calculate_expense_taxes(
                 amount=entry.amount,
                 currency=payload.currency,
@@ -266,6 +277,7 @@ class InstallmentPlanService:
                 item_status = "scheduled"
 
             expense = Expense(
+                id=uuid4(),
                 user_id=user_id,
                 category_id=payload.category_id,
                 card_id=card.id,
@@ -293,24 +305,14 @@ class InstallmentPlanService:
                 status=item_status,
                 notes=plan.notes,
             )
-            await self._expenses.create(expense)
-            if unique_tag_ids:
-                await self._expenses.replace_tags(expense.id, unique_tag_ids)
-            charge_entities = [
-                ExpenseCharge(
-                    expense_id=expense.id,
-                    charge_rule_id=charge.charge_rule_id,
-                    name=charge.name,
-                    percentage=charge.percentage,
-                    calculation_base=charge.calculation_base,
-                    amount_ars=charge.amount_ars,
-                )
-                for charge in calc.charges
-                if charge.enabled
-            ]
-            if charge_entities:
-                await self._expenses.replace_charges(expense.id, charge_entities)
+            expenses.append(expense)
+            new_tags, new_charges = build_expense_details(
+                expense.id, tag_ids=unique_tag_ids, calc=calc
+            )
+            tags += new_tags
+            charges += new_charges
 
+        await self._expenses.create_many(expenses, tags=tags, charges=charges)
         await self._db.commit()
         return await self.get_plan_detail(plan.id, user_id)
 
@@ -324,11 +326,8 @@ class InstallmentPlanService:
         plans = await self._plans.list_for_user(
             user_id=user_id, card_id=card_id, status=status_filter
         )
-        responses: list[InstallmentPlanResponse] = []
-        for plan in plans:
-            installments = await self._plans.list_expenses_by_plan(plan.id, user_id)
-            responses.append(_to_plan_response(plan, installments))
-        return responses
+        amounts = await self._plans.list_amounts_by_plan([plan.id for plan in plans], user_id)
+        return [_to_plan_response(plan, amounts.get(plan.id, [])) for plan in plans]
 
     async def get_plan_detail(
         self, plan_id: UUID, user_id: UUID

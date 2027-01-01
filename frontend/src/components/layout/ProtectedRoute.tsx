@@ -6,11 +6,13 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/config/routes";
-import { useCurrentUser } from "@/features/auth/useAuth";
+import { useCurrentUser, useUserSettings } from "@/features/auth/useAuth";
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { data: user, isPending, isError, isFetching, refetch } = useCurrentUser();
   const isAuthenticated = Boolean(user);
+  // Asked together with the session: several screens need the settings before their own data.
+  useUserSettings();
 
   useEffect(() => {
     if (!isAuthenticated) return undefined;

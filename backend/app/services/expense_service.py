@@ -18,7 +18,7 @@ from app.core.money import (
     round_rate,
     today_ar,
 )
-from app.models.expense import Expense, ExpenseCharge
+from app.models.expense import Expense, ExpenseCharge, ExpenseTag
 from app.repositories.card_repository import CardRepository
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.charge_rule_repository import ChargeRuleRepository
@@ -42,6 +42,7 @@ from app.schemas.expense import (
 from app.services.card_calculator import resolve_statement_period
 from app.services.tax_calculator import (
     ChargeRuleLike,
+    TaxCalculationResult,
     calculate_expense_taxes,
     merge_saved_charges,
 )
@@ -121,6 +122,27 @@ def _same_amounts(expense: Expense, payload: ExpensePreviewRequest) -> bool:
     return round_money(payload.amount) == expense.amount and (
         payload.enabled_charge_rule_ids is None
         or set(payload.enabled_charge_rule_ids) == _saved_rule_ids(expense)
+    )
+
+
+def build_expense_details(
+    expense_id: UUID, *, tag_ids: list[UUID], calc: TaxCalculationResult
+) -> tuple[list[ExpenseTag], list[ExpenseCharge]]:
+    """Tags and frozen charges of a new expense, for `ExpenseRepository.create_many`."""
+    return (
+        [ExpenseTag(expense_id=expense_id, tag_id=tag_id) for tag_id in tag_ids],
+        [
+            ExpenseCharge(
+                expense_id=expense_id,
+                charge_rule_id=charge.charge_rule_id,
+                name=charge.name,
+                percentage=charge.percentage,
+                calculation_base=charge.calculation_base,
+                amount_ars=charge.amount_ars,
+            )
+            for charge in calc.charges
+            if charge.enabled
+        ],
     )
 
 

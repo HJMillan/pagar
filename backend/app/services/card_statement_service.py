@@ -20,7 +20,7 @@ from app.core.money import (
 from app.models.card import Card, CardStatement
 from app.models.charge_rule import ChargeRule
 from app.models.expense import Expense, ExpenseCharge
-from app.repositories.card_statement_repository import CardStatementRepository
+from app.repositories.card_statement_repository import CardStatementRepository, StatementPeriod
 from app.repositories.charge_rule_repository import ChargeRuleRepository
 from app.repositories.expense_repository import ExpenseRepository, StatementTotals
 from app.repositories.installment_plan_repository import InstallmentPlanRepository
@@ -127,46 +127,54 @@ class CardStatementService:
         statement_month: int,
         require_mutable: bool = True,
     ) -> CardStatement:
-        existing = await self._statements.get_by_card_and_period(
-            card.id, user_id, statement_year, statement_month
+        period = StatementPeriod(card.id, statement_year, statement_month)
+        statements = await self.get_or_create_statements(
+            user_id=user_id, cards_by_period={period: card}, require_mutable=require_mutable
         )
-        if existing is None:
-            created = await self._statements.create_if_absent(
-                card_id=card.id,
-                user_id=user_id,
-                statement_year=statement_year,
-                statement_month=statement_month,
-                closing_date=compute_closing_date(
-                    statement_year, statement_month, card.closing_day
-                ),
-                due_date=compute_due_date(
-                    statement_year, statement_month, card.closing_day, card.due_day
-                ),
+        return statements[period]
+
+    async def get_or_create_statements(
+        self,
+        *,
+        user_id: UUID,
+        cards_by_period: dict[StatementPeriod, Card],
+        require_mutable: bool = True,
+    ) -> dict[StatementPeriod, CardStatement]:
+        """Find or open several statements with the same queries as for one."""
+        if not cards_by_period:
+            return {}
+        statements = await self._statements.get_by_periods(user_id, cards_by_period)
+        missing = {
+            period: (
+                compute_closing_date(period.year, period.month, card.closing_day),
+                compute_due_date(period.year, period.month, card.closing_day, card.due_day),
             )
-            if created is not None:
-                created.card = card
-                return created
-            existing = await self._statements.get_by_card_and_period(
-                card.id, user_id, statement_year, statement_month
-            )
-            if existing is None:
+            for period, card in cards_by_period.items()
+            if period not in statements
+        }
+        if missing:
+            await self._statements.create_absent(user_id, missing)
+            statements |= await self._statements.get_by_periods(user_id, missing)
+
+        for period in cards_by_period:
+            statement = statements.get(period)
+            if statement is None:
                 raise AppError(
                     code=ErrorCode.COMMON_INTERNAL_ERROR,
                     message="No se pudo abrir el resumen de la tarjeta.",
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
-
-        if require_mutable and existing.status == "paid":
-            raise AppError(
-                code=ErrorCode.EXPENSE_STATEMENT_PAID,
-                message=(
-                    "El resumen de este período ya está pagado. "
-                    "Reabrilo antes de agregar o modificar gastos."
-                ),
-                status_code=status.HTTP_409_CONFLICT,
-                details={"statement_id": str(existing.id)},
-            )
-        return existing
+            if require_mutable and statement.status == "paid":
+                raise AppError(
+                    code=ErrorCode.EXPENSE_STATEMENT_PAID,
+                    message=(
+                        "El resumen de este período ya está pagado. "
+                        "Reabrilo antes de agregar o modificar gastos."
+                    ),
+                    status_code=status.HTTP_409_CONFLICT,
+                    details={"statement_id": str(statement.id)},
+                )
+        return statements
 
     async def _get_owned_statement(self, statement_id: UUID, user_id: UUID) -> CardStatement:
         statement = await self._statements.get_by_id_for_user(statement_id, user_id)

@@ -54,8 +54,14 @@ export function useIncomes(filters: IncomeListFilters) {
   });
 }
 
-export function useMonthlyBalance(year: number, month: number, viewMode: ViewMode) {
+export function useMonthlyBalance(
+  year: number,
+  month: number,
+  viewMode: ViewMode,
+  enabled = true,
+) {
   return useQuery({
+    enabled,
     queryKey: INCOME_QUERY_KEYS.balance(year, month, viewMode),
     placeholderData: keepPreviousData,
     queryFn: async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -48,8 +48,8 @@ import {
   getColorDotClass,
   VIEW_MODE_TABS,
 } from "@/config/tokens";
-import { useUserSettings } from "@/features/auth/useAuth";
-import { useDashboardSummary, type ViewMode } from "@/features/dashboard/useAnalytics";
+import { useDashboardSummary } from "@/features/dashboard/useAnalytics";
+import { useViewMode } from "@/features/settings/useViewMode";
 import { cn } from "@/lib/utils";
 import {
   formatArs,
@@ -61,21 +61,13 @@ import {
 
 export function DashboardPage() {
   const [monthValue, setMonthValue] = useState(getCurrentMonthAr);
-  const [viewMode, setViewMode] = useState<ViewMode>("accrual");
-  const [hasPickedView, setHasPickedView] = useState(false);
-  const settingsQuery = useUserSettings();
-
-  useEffect(() => {
-    if (!hasPickedView && settingsQuery.data?.default_dashboard_view) {
-      setViewMode(settingsQuery.data.default_dashboard_view);
-    }
-  }, [hasPickedView, settingsQuery.data?.default_dashboard_view]);
+  const { viewMode, setViewMode, isViewModeReady } = useViewMode();
 
   const [yearStr, monthStr] = monthValue.split("-");
   const year = Number(yearStr) || Number(getCurrentMonthAr().slice(0, 4));
   const month = Number(monthStr) || Number(getCurrentMonthAr().slice(5, 7));
 
-  const summaryQuery = useDashboardSummary(year, month, viewMode);
+  const summaryQuery = useDashboardSummary(year, month, viewMode, isViewModeReady);
   const summary = summaryQuery.data;
 
   const deltaNum = summary ? Number(summary.previous_period_comparison.delta_ars) : 0;
@@ -125,10 +117,7 @@ export function DashboardPage() {
             ariaLabel="Modo de imputación del dashboard"
             items={VIEW_MODE_TABS}
             value={viewMode}
-            onValueChange={(next) => {
-              setHasPickedView(true);
-              setViewMode(next);
-            }}
+            onValueChange={setViewMode}
           />
         </div>
       </div>

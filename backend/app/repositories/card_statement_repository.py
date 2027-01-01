@@ -1,11 +1,19 @@
+from collections.abc import Collection
 from datetime import date
+from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.card import CardStatement
+
+
+class StatementPeriod(NamedTuple):
+    card_id: UUID
+    year: int
+    month: int
 
 
 class CardStatementRepository:
@@ -22,49 +30,49 @@ class CardStatementRepository:
         result = await self._db.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def get_by_card_and_period(
-        self,
-        card_id: UUID,
-        user_id: UUID,
-        statement_year: int,
-        statement_month: int,
-    ) -> CardStatement | None:
+    async def get_by_periods(
+        self, user_id: UUID, periods: Collection[StatementPeriod]
+    ) -> dict[StatementPeriod, CardStatement]:
         stmt = select(CardStatement).where(
-            CardStatement.card_id == card_id,
             CardStatement.user_id == user_id,
-            CardStatement.statement_year == statement_year,
-            CardStatement.statement_month == statement_month,
+            tuple_(
+                CardStatement.card_id,
+                CardStatement.statement_year,
+                CardStatement.statement_month,
+            ).in_(list(periods)),
         )
-        result = await self._db.execute(stmt)
-        return result.scalar_one_or_none()
+        found = (await self._db.execute(stmt)).scalars().all()
+        return {
+            StatementPeriod(item.card_id, item.statement_year, item.statement_month): item
+            for item in found
+        }
 
-    async def create_if_absent(
-        self,
-        *,
-        card_id: UUID,
-        user_id: UUID,
-        statement_year: int,
-        statement_month: int,
-        closing_date: date,
-        due_date: date,
-    ) -> CardStatement | None:
-        """Create an open statement. Return None if a simultaneous request created it first."""
-        stmt = (
-            insert(CardStatement)
-            .values(
-                card_id=card_id,
-                user_id=user_id,
-                statement_year=statement_year,
-                statement_month=statement_month,
-                closing_date=closing_date,
-                due_date=due_date,
-                status="open",
-            )
-            .on_conflict_do_nothing(constraint="uq_card_statements_card_period")
-            .returning(CardStatement)
+    async def create_absent(
+        self, user_id: UUID, dates_by_period: dict[StatementPeriod, tuple[date, date]]
+    ) -> None:
+        """Create open statements with their (closing, due) dates.
+
+        Skips those a simultaneous request created first. The fixed order keeps two requests
+        that create the same statements from blocking each other.
+        """
+        stmt = insert(CardStatement).on_conflict_do_nothing(
+            constraint="uq_card_statements_card_period"
         )
-        result = await self._db.execute(stmt)
-        return result.scalar_one_or_none()
+        await self._db.execute(
+            stmt,
+            [
+                {
+                    "card_id": period.card_id,
+                    "user_id": user_id,
+                    "statement_year": period.year,
+                    "statement_month": period.month,
+                    "closing_date": dates_by_period[period][0],
+                    "due_date": dates_by_period[period][1],
+                    "status": "open",
+                }
+                for period in sorted(dates_by_period)
+            ],
+        )
 
     async def list_for_user(
         self,

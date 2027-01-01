@@ -42,8 +42,14 @@ export const ANALYTICS_QUERY_KEYS = {
   statistics: (filters: StatisticsFilters) => ["statistics", filters] as const,
 };
 
-export function useDashboardSummary(year: number, month: number, viewMode: ViewMode) {
+export function useDashboardSummary(
+  year: number,
+  month: number,
+  viewMode: ViewMode,
+  enabled = true,
+) {
   return useQuery({
+    enabled,
     queryKey: ANALYTICS_QUERY_KEYS.dashboard(year, month, viewMode),
     placeholderData: keepPreviousData,
     queryFn: async () => {
@@ -64,8 +70,9 @@ export function useDashboardSummary(year: number, month: number, viewMode: ViewM
   });
 }
 
-export function useStatistics(filters: StatisticsFilters) {
+export function useStatistics(filters: StatisticsFilters, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ANALYTICS_QUERY_KEYS.statistics(filters),
     placeholderData: keepPreviousData,
     queryFn: async () => {

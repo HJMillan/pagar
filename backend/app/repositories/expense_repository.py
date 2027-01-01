@@ -44,6 +44,19 @@ class ExpenseRepository:
         await self._db.flush()
         return expense
 
+    async def create_many(
+        self,
+        expenses: list[Expense],
+        *,
+        tags: list[ExpenseTag],
+        charges: list[ExpenseCharge],
+    ) -> None:
+        """Insert new expenses in batches. Their ids must be set: tags and charges use them."""
+        self._db.add_all(expenses)
+        await self._db.flush()
+        self._db.add_all([*tags, *charges])
+        await self._db.flush()
+
     async def get_by_id_for_user(self, expense_id: UUID, user_id: UUID) -> Expense | None:
         stmt = select(Expense).where(
             Expense.id == expense_id,

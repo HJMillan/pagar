@@ -1,3 +1,7 @@
+from collections import defaultdict
+from collections.abc import Collection
+from decimal import Decimal
+from typing import NamedTuple
 from uuid import UUID
 
 from sqlalchemy import select
@@ -5,6 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.card import CardStatement, InstallmentPlan
 from app.models.expense import Expense
+
+
+class InstallmentAmounts(NamedTuple):
+    """What a plan summary needs from each installment."""
+
+    status: str
+    amount: Decimal
+    total_ars: Decimal
 
 
 class InstallmentPlanRepository:
@@ -60,6 +72,24 @@ class InstallmentPlanRepository:
         )
         result = await self._db.execute(stmt)
         return list(result.scalars().unique().all())
+
+    async def list_amounts_by_plan(
+        self, plan_ids: Collection[UUID], user_id: UUID
+    ) -> dict[UUID, list[InstallmentAmounts]]:
+        """Load the installments of several plans in a single query."""
+        amounts: dict[UUID, list[InstallmentAmounts]] = defaultdict(list)
+        if not plan_ids:
+            return amounts
+        stmt = select(
+            Expense.installment_plan_id, Expense.status, Expense.amount, Expense.total_ars
+        ).where(
+            Expense.installment_plan_id.in_(plan_ids),
+            Expense.user_id == user_id,
+            Expense.deleted_at.is_(None),
+        )
+        for plan_id, *values in (await self._db.execute(stmt)).all():
+            amounts[plan_id].append(InstallmentAmounts(*values))
+        return amounts
 
     async def list_pending_installments_with_statements(
         self,

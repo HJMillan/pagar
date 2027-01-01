@@ -247,3 +247,121 @@ async def test_queries_do_not_grow_with_unpaid_statements(
 
     assert resp.status_code == 200
     assert 0 < len(queries) <= max_queries, "\n\n".join(queries)
+
+
+def _usd_plan(card_id: str, tag_id: str, installments: int) -> dict[str, Any]:
+    return {
+        "card_id": card_id,
+        "concept": "Curso",
+        "purchase_date": "2026-12-10",
+        "input_mode": "total",
+        "total_amount": "1000.00",
+        "total_installments": installments,
+        "starting_installment": 1,
+        "first_statement_year": 2026,
+        "first_statement_month": 12,
+        "tag_ids": [tag_id],
+        **_usd_fields(),
+    }
+
+
+async def test_plan_list_queries_do_not_grow_with_plans(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    csrf = await _create_and_login(client, db_session, email="plans@pag.ar")
+    card_id = await _create_card(client, csrf)
+    tag = await _post(client, csrf, "/tags", {"name": "Curso", "color_token": "category-1"})
+    created = [
+        await _post(client, csrf, "/installment-plans", _usd_plan(card_id, tag["id"], count))
+        for count in (2, 3, 4)
+    ]
+    await _post(client, csrf, f"/installment-plans/{created[1]['id']}/cancel")
+    db_session.expunge_all()
+
+    with _count_queries(db_session) as queries:
+        plans = (await client.get("/api/v1/installment-plans")).json()
+
+    assert 0 < len(queries) <= 3, "\n\n".join(queries)
+    for plan in plans:
+        detail = (await client.get(f"/api/v1/installment-plans/{plan['id']}")).json()
+        assert plan == {key: detail[key] for key in plan}
+    assert [plan["cancelled_count"] for plan in plans] == [0, 3, 0]
+
+
+async def test_creating_a_plan_does_not_query_per_installment(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    csrf = await _create_and_login(client, db_session, email="long_plan@pag.ar")
+    card_id = await _create_card(client, csrf)
+    tag = await _post(client, csrf, "/tags", {"name": "Curso", "color_token": "category-1"})
+    # The plan must reuse the statement this expense opens, and create the other ones
+    existing = await _post(
+        client, csrf, "/expenses", _card_expense(card_id, date(2027, 1, 10))
+    )
+    db_session.expunge_all()
+
+    with _count_queries(db_session) as queries:
+        plan = await _post(
+            client, csrf, "/installment-plans", _usd_plan(card_id, tag["id"], 24)
+        )
+
+    assert 0 < len(queries) <= 20, "\n\n".join(queries)
+    installments = plan["installments"]
+    assert [item["installment_number"] for item in installments] == list(range(1, 25))
+    assert len({item["statement_id"] for item in installments}) == 24
+    assert installments[1]["statement_id"] == existing["statement_id"]
+    assert all([tag["name"] for tag in item["tags"]] == ["Curso"] for item in installments)
+    assert all(len(item["charges"]) == 3 for item in installments)
+
+
+async def test_importing_a_csv_does_not_query_per_row(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    csrf = await _create_and_login(client, db_session, email="csv_rows@pag.ar")
+    await _create_card(client, csrf)
+    await _post(client, csrf, "/tags", {"name": "Viaje", "color_token": "category-1"})
+    # No rate on the 3rd: those rows use the last one before it
+    for day, sell in ((1, "1000.0000"), (2, "1010.0000"), (4, "1040.0000")):
+        await _post(
+            client,
+            csrf,
+            "/exchange-rates",
+            {
+                "quote_kind": "billete",
+                "buy": "900.0000",
+                "sell": sell,
+                "rate_date": f"2026-12-{day:02d}",
+            },
+        )
+    header = (
+        "expense_date,concept,amount,currency,payment_method,category_name,tag_names,"
+        "card_name,expense_origin,usd_settlement,manual_exchange_rate,notes\n"
+    )
+    rows = "".join(
+        f"2026-12-{1 + index % 4:02d},Compra {index},10.00,USD,credit_card,,Viaje,Visa,"
+        "foreign_digital_service,ars_card,,\n"
+        for index in range(40)
+    )
+    db_session.expunge_all()
+
+    with _count_queries(db_session) as queries:
+        resp = await client.post(
+            "/api/v1/expenses/import/csv",
+            headers={"X-CSRF-Token": csrf},
+            files={"file": ("gastos.csv", (header + rows).encode(), "text/csv")},
+        )
+
+    assert resp.status_code in (200, 201), resp.text
+    assert resp.json()["imported_count"] == 40
+    assert 0 < len(queries) <= 20, "\n\n".join(queries)
+    db_session.expunge_all()
+    items = (await client.get("/api/v1/expenses?page_size=100")).json()["items"]
+    assert {(item["expense_date"], item["exchange_rate"]) for item in items} == {
+        ("2026-12-01", "1000.0000"),
+        ("2026-12-02", "1010.0000"),
+        ("2026-12-03", "1010.0000"),
+        ("2026-12-04", "1040.0000"),
+    }
+    assert all([t["name"] for t in item["tags"]] == ["Viaje"] for item in items)
+    assert all(len(item["charges"]) == 3 for item in items)
+    assert len({item["statement_id"] for item in items}) == 1
