@@ -13,6 +13,8 @@ test("v1.5 budgets, incomes without taxes, and dashboard balance", async ({ page
   // 1. Create general budget for Dec 2026 (low limit so existing expenses trigger Excedido)
   await page.getByRole("link", { name: /presupuestos/i }).first().click();
   await expect(page).toHaveURL(/\/budgets$/);
+  // The URL changes before the new page replaces the old one, whose period field has the same label.
+  await expect(page.getByRole("heading", { name: "Presupuestos", level: 1 })).toBeVisible();
   await page.getByLabel("Seleccionar período").fill("2026-12");
   // auth.spec stores "cash" as the default view; budgets must be checked on accrual here.
   await page.getByRole("tab", { name: "Devengado" }).click();
@@ -28,6 +30,7 @@ test("v1.5 budgets, incomes without taxes, and dashboard balance", async ({ page
   // 2. Navigate to Ingresos and register an ARS salary + USD freelance income
   await page.getByRole("link", { name: /ingresos/i }).first().click();
   await expect(page).toHaveURL(/\/incomes$/);
+  await expect(page.getByRole("heading", { name: "Ingresos", level: 1 })).toBeVisible();
   await page.getByLabel("Seleccionar período").fill("2026-12");
 
   await page.getByRole("button", { name: /nuevo ingreso/i }).click();
@@ -55,6 +58,7 @@ test("v1.5 budgets, incomes without taxes, and dashboard balance", async ({ page
   // 3. Dashboard shows Balance mensual and Alertas de presupuesto
   await page.getByRole("link", { name: /dashboard/i }).first().click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   await page.getByLabel("Seleccionar período").fill("2026-12");
   await page.getByRole("tab", { name: "Devengado" }).click();
   await expect(page.getByText("Balance mensual")).toBeVisible();
