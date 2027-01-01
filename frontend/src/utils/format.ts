@@ -67,8 +67,6 @@ export function getCurrentMonthAr(referenceDate: Date = new Date()): string {
   return getTodayArIso(referenceDate).slice(0, 7);
 }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export const MAX_MONEY_AMOUNT = 999_999_999_999.99;
 export const MAX_EXCHANGE_RATE = 9_999_999_999.9999;
 
@@ -115,8 +113,4 @@ export function isValidPositiveDecimal(
   }
   const num = Number(normalized);
   return Number.isFinite(num) && num > 0 && num <= maxValue;
-}
-
-export function isValidUuid(value: string): boolean {
-  return UUID_REGEX.test(value.trim());
 }

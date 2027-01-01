@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { ExpensesPage } from "@/features/expenses/ExpensesPage";
 import { server } from "@/test/server";
@@ -80,20 +80,52 @@ const REPEAT_CARD = {
   is_deleted: false,
 };
 
-function renderExpenses() {
+function renderExpenses(path = "/expenses") {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <ExpensesPage />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
+/** What the backend answers for an amount in pesos without taxes. */
+function arsPreview(amount: string) {
+  return {
+    amount,
+    currency: "ARS",
+    exchange_rate: null,
+    quote_kind: null,
+    rate_side: null,
+    rate_source: null,
+    rate_date: null,
+    is_fallback_date: false,
+    is_manual_rate: false,
+    base_amount_ars: amount,
+    charges: [],
+    charges_ars: "0.00",
+    total_ars: amount,
+    real_cashflow: { capital_amount: amount, capital_currency: "ARS", taxes_ars: "0.00" },
+  };
+}
+
+async function openMoreOptions(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: /más opciones/i }));
+}
+
 describe("ExpensesPage", () => {
+  beforeEach(() => {
+    server.use(
+      http.post("*/api/v1/expenses/preview", async ({ request }) =>
+        HttpResponse.json(arsPreview(((await request.json()) as { amount: string }).amount)),
+      ),
+    );
+  });
+
   it("lists expenses formatted in es-AR and triggers preview + create with CSRF header", async () => {
     document.cookie = "csrf_token=exp-csrf-token; path=/";
     let capturedCreateCsrf: string | null = null;
@@ -111,28 +143,6 @@ describe("ExpensesPage", () => {
           page_size: 10,
           total: 1,
           total_pages: 1,
-        }),
-      ),
-      http.post("*/api/v1/expenses/preview", () =>
-        HttpResponse.json({
-          amount: "5000.00",
-          currency: "ARS",
-          exchange_rate: null,
-          quote_kind: null,
-          rate_side: null,
-          rate_source: null,
-          rate_date: null,
-          is_fallback_date: false,
-          is_manual_rate: false,
-          base_amount_ars: "5000.00",
-          charges: [],
-          charges_ars: "0.00",
-          total_ars: "5000.00",
-          real_cashflow: {
-            capital_amount: "5000.00",
-            capital_currency: "ARS",
-            taxes_ars: "0.00",
-          },
         }),
       ),
       http.post("*/api/v1/expenses", async ({ request }) => {
@@ -161,7 +171,6 @@ describe("ExpensesPage", () => {
     await user.click(screen.getByRole("button", { name: /nuevo gasto/i }));
     await user.type(screen.getByLabelText("Concepto"), "Panadería");
     await user.type(screen.getByLabelText("Monto (ARS)"), "5000.00");
-    await user.click(screen.getByRole("button", { name: /vista previa/i }));
 
     expect((await screen.findAllByText("$ 5.000,00")).length).toBeGreaterThanOrEqual(1);
 
@@ -314,7 +323,6 @@ describe("ExpensesPage", () => {
 
     await user.type(amount, "1.234,56");
     await waitFor(() => expect(amount).not.toHaveAttribute("aria-describedby"));
-    await user.click(screen.getByRole("button", { name: /vista previa/i }));
     await waitFor(() => expect(previewAmount).toBe("1234.56"));
   });
 
@@ -423,10 +431,10 @@ describe("ExpensesPage", () => {
     renderExpenses();
 
     await user.click(await screen.findByRole("button", { name: /nuevo gasto/i }));
+    await openMoreOptions(user);
     await user.selectOptions(screen.getByLabelText("Moneda"), "USD");
     await user.type(screen.getByLabelText("Concepto"), "Steam");
     await user.type(screen.getByLabelText("Monto (USD)"), "100.00");
-    await user.click(screen.getByRole("button", { name: /vista previa/i }));
 
     expect(await screen.findByText("USD 100,00")).toBeInTheDocument();
     expect(screen.getByText("$ 23.000,00")).toBeInTheDocument();
@@ -476,14 +484,15 @@ describe("ExpensesPage", () => {
         HttpResponse.json({ items: [saved], page: 1, page_size: 10, total: 1, total_pages: 1 }),
       ),
       http.post("*/api/v1/expenses/preview", async ({ request }) => {
-        previewBodies.push((await request.json()) as Record<string, unknown>);
+        const body = (await request.json()) as Record<string, unknown>;
+        previewBodies.push(body);
         return HttpResponse.json({
           amount: "10.00",
           currency: "USD",
           exchange_rate: "2000.0000",
           quote_kind: "billete",
           rate_side: "sell",
-          rate_source: "statement_official",
+          rate_source: body.card_id === saved.card_id ? "statement_official" : "bna_scraper",
           rate_date: "2026-12-25",
           is_fallback_date: false,
           is_manual_rate: false,
@@ -500,13 +509,13 @@ describe("ExpensesPage", () => {
     renderExpenses();
 
     await user.click(await screen.findByRole("button", { name: "Editar Streaming" }));
-    await user.click(await screen.findByRole("button", { name: /vista previa/i }));
     expect(await screen.findByText(/Resumen oficial/)).toBeInTheDocument();
     expect(previewBodies[0]).toMatchObject({ expense_id: saved.id, card_id: saved.card_id });
 
     // Another card means another statement, so that figure no longer applies
     await user.selectOptions(screen.getByLabelText("Tarjeta"), "Master");
-    await waitFor(() => expect(screen.queryByText(/Resumen oficial/)).not.toBeInTheDocument());
+    expect(screen.queryByText(/Resumen oficial/)).not.toBeInTheDocument();
+    await waitFor(() => expect(previewBodies.at(-1)?.card_id).toBe(cards[1]?.id));
   });
 
   function mockRepeat(items: unknown[], tags: unknown[] = [SAMPLE_TAG]) {
@@ -732,6 +741,7 @@ describe("ExpensesPage", () => {
     renderExpenses();
 
     await user.click(await screen.findByRole("button", { name: /nuevo gasto/i }));
+    await openMoreOptions(user);
     await user.selectOptions(screen.getByLabelText("Tipo de movimiento"), "refund");
     await user.type(screen.getByLabelText("Concepto"), "Reintegro banco");
     await user.type(screen.getByLabelText("Monto (ARS)"), "15000");
@@ -742,5 +752,128 @@ describe("ExpensesPage", () => {
     });
     expect(await screen.findByText("Reintegro")).toBeInTheDocument();
     expect(screen.getByText("- $ 15.000,00")).toBeInTheDocument();
+  });
+
+  it("asks only for the basics and keeps the rest in more options", async () => {
+    const createdBodies = mockRepeat([]);
+    const user = userEvent.setup();
+    renderExpenses("/expenses?new=1");
+
+    const amount = await screen.findByLabelText("Monto (ARS)");
+    expect(amount).toHaveFocus();
+    expect(screen.queryByLabelText("Fecha")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Moneda")).not.toBeInTheDocument();
+
+    await user.keyboard("3500");
+    await user.type(screen.getByLabelText("Concepto"), "Café");
+    await user.selectOptions(screen.getByLabelText("Categoría"), SAMPLE_CATEGORY.name);
+    await user.click(screen.getByRole("radio", { name: "Efectivo" }));
+    await user.click(screen.getByRole("button", { name: /guardar gasto/i }));
+
+    await waitFor(() => expect(createdBodies).toHaveLength(1));
+    expect(createdBodies[0]).toMatchObject({
+      amount: "3500",
+      concept: "Café",
+      category_id: SAMPLE_CATEGORY.id,
+      payment_method: "cash",
+      currency: "ARS",
+      entry_type: "expense",
+      expense_date: getTodayArIso(),
+    });
+  });
+
+  it("opens more options when a field in there has an error", async () => {
+    const createdBodies = mockRepeat([]);
+    const user = userEvent.setup();
+    renderExpenses("/expenses?new=1");
+    await user.type(await screen.findByLabelText("Monto (ARS)"), "10");
+    await user.type(screen.getByLabelText("Concepto"), "Café");
+    await openMoreOptions(user);
+    await user.clear(screen.getByLabelText("Fecha"));
+    await openMoreOptions(user);
+    expect(screen.queryByLabelText("Fecha")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /guardar gasto/i }));
+    expect(await screen.findByText("Elegí una fecha válida.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Fecha")).toHaveFocus();
+    expect(createdBodies).toHaveLength(0);
+  });
+
+  it("previews once the person stops typing, not on every key", async () => {
+    mockRepeat([]);
+    const amounts: string[] = [];
+    server.use(
+      http.post("*/api/v1/expenses/preview", async ({ request }) => {
+        const { amount } = (await request.json()) as { amount: string };
+        amounts.push(amount);
+        return HttpResponse.json(arsPreview(amount));
+      }),
+    );
+    const user = userEvent.setup();
+    renderExpenses("/expenses?new=1");
+
+    await user.type(await screen.findByLabelText("Monto (ARS)"), "12345");
+    expect(await screen.findByText("Total", { exact: false, selector: "[data-total]" })).toBeVisible();
+    expect(amounts).toEqual(["12345"]);
+
+    await user.clear(screen.getByLabelText("Monto (ARS)"));
+    expect(document.querySelector("[data-total]")).toBeNull();
+  });
+
+  it("finds the original expense of a refund by its concept", async () => {
+    const createdBodies = mockRepeat([]);
+    const queries: URLSearchParams[] = [];
+    server.use(
+      http.get("*/api/v1/expenses", ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if (params.get("search")) queries.push(params);
+        return HttpResponse.json({
+          items: params.get("search") ? [SAMPLE_EXPENSE] : [],
+          page: 1,
+          page_size: 5,
+          total: params.get("search") ? 1 : 0,
+          total_pages: 1,
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderExpenses("/expenses?new=1");
+
+    await user.type(await screen.findByLabelText("Monto (ARS)"), "100");
+    await user.type(screen.getByLabelText("Concepto"), "Devolución");
+    await openMoreOptions(user);
+    await user.selectOptions(screen.getByLabelText("Tipo de movimiento"), "refund");
+    await user.type(screen.getByLabelText("Gasto original (opcional)"), "super{Enter}");
+    await user.click(await screen.findByRole("button", { name: /^Supermercado Día/ }));
+
+    expect(createdBodies).toHaveLength(0);
+    expect(queries.at(-1)?.get("search")).toBe("super");
+    expect(queries.at(-1)?.get("entry_type")).toBe("expense");
+    expect(screen.getByRole("button", { name: /quitar gasto original/i })).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: /guardar gasto/i }));
+    await waitFor(() => expect(createdBodies).toHaveLength(1));
+    expect(createdBodies[0]).toMatchObject({
+      entry_type: "refund",
+      parent_expense_id: SAMPLE_EXPENSE.id,
+    });
+  });
+
+  it("shows which expense a saved refund belongs to, even if it was deleted", async () => {
+    mockRepeat([
+      { ...SAMPLE_EXPENSE, entry_type: "refund", parent_expense_id: REPEAT_CARD.id },
+    ]);
+    server.use(
+      http.get(`*/api/v1/expenses/${REPEAT_CARD.id}`, () =>
+        HttpResponse.json(
+          { error: { code: "COMMON_NOT_FOUND", message: "x", details: null, request_id: "1" } },
+          { status: 404 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderExpenses();
+    await user.click(await screen.findByRole("button", { name: "Editar Supermercado Día" }));
+    expect(await screen.findByText(/ya no está disponible/)).toBeInTheDocument();
   });
 });

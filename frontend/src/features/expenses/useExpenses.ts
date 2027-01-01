@@ -31,6 +31,9 @@ export interface ExpenseFilters {
 export const EXPENSE_QUERY_KEYS = {
   expenses: ["expenses"] as const,
   expensesList: (filters: ExpenseFilters) => ["expenses", filters] as const,
+  expenseDetail: (id: string) => ["expenses", "detail", id] as const,
+  expenseSearch: (search: string) => ["expenses", "search", search] as const,
+  preview: (payload: ExpensePreviewPayload | null) => ["expense-preview", payload] as const,
   categories: ["categories"] as const,
   tags: ["tags"] as const,
   templates: ["expense-templates"] as const,
@@ -116,9 +119,67 @@ export function useExpenses(filters: ExpenseFilters) {
   });
 }
 
-export function usePreviewExpenseMutation() {
-  return useMutation({
-    mutationFn: async (payload: ExpensePreviewPayload) => {
+export function useExpenseDetail(expenseId: string) {
+  return useQuery({
+    queryKey: EXPENSE_QUERY_KEYS.expenseDetail(expenseId),
+    enabled: Boolean(expenseId),
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/expenses/{expense_id}", {
+        params: { path: { expense_id: expenseId } },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "No se pudo cargar el gasto."));
+      }
+      return data;
+    },
+  });
+}
+
+/** Expenses (not refunds) whose concept contains the text. An empty text searches nothing. */
+export function useExpenseSearch(search: string) {
+  return useQuery({
+    queryKey: EXPENSE_QUERY_KEYS.expenseSearch(search),
+    enabled: Boolean(search),
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/expenses", {
+        params: { query: { search, entry_type: "expense", page: 1, page_size: 5 } },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "No se pudieron buscar los gastos."));
+      }
+      return data;
+    },
+  });
+}
+
+/** Only these may differ for the previous amounts to stay on screen while the new ones load. */
+const PREVIEW_FIELDS_KEEPING_AMOUNTS: ReadonlyArray<keyof ExpensePreviewPayload> = [
+  "amount",
+  "manual_exchange_rate",
+  "expense_date",
+  "enabled_charge_rule_ids",
+];
+
+function isSamePreviewContext(a: ExpensePreviewPayload, b: ExpensePreviewPayload): boolean {
+  return (Object.keys(a) as Array<keyof ExpensePreviewPayload>).every(
+    (key) => PREVIEW_FIELDS_KEEPING_AMOUNTS.includes(key) || a[key] === b[key],
+  );
+}
+
+export function useExpensePreview(payload: ExpensePreviewPayload | null, enabled: boolean) {
+  return useQuery({
+    queryKey: EXPENSE_QUERY_KEYS.preview(payload),
+    enabled: enabled && payload !== null,
+    retry: false,
+    placeholderData: (previousData, previousQuery) => {
+      const previousPayload = previousQuery?.queryKey[1];
+      return payload && previousPayload && isSamePreviewContext(payload, previousPayload)
+        ? previousData
+        : undefined;
+    },
+    queryFn: async () => {
+      if (!payload) throw new Error("No hay un monto para calcular.");
       const { data, error } = await apiClient.POST("/api/v1/expenses/preview", { body: payload });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, "No se pudo calcular la vista previa."));

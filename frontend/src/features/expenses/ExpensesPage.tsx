@@ -13,6 +13,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 
 import { AnimatePresence } from "motion/react";
 
@@ -63,6 +64,7 @@ const WIDE_COLUMNS =
   "@min-[52rem]:grid-cols-[84px_minmax(0,1fr)_130px_132px_100px_120px]";
 
 export function ExpensesPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -76,6 +78,8 @@ export function ExpensesPage() {
 
   const [showFilters, setShowFilters] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  /** Counts requests, so asking again brings back a form that is open but out of sight. */
+  const [newFormRequests, setNewFormRequests] = useState(0);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showCsvImport, setShowCsvImport] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
@@ -91,17 +95,20 @@ export function ExpensesPage() {
   }, [search]);
 
   useEffect(() => {
-    if (showForm && typeof formContainerRef.current?.scrollIntoView === "function") {
+    const container = formContainerRef.current;
+    if (!showForm || !container) return;
+    if (!editingExpense) {
+      container.querySelector<HTMLElement>("#expense-amount")?.focus({ preventScroll: true });
+    }
+    if (typeof container.scrollIntoView === "function") {
       const reduced =
-        typeof window !== "undefined" &&
         typeof window.matchMedia === "function" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      formContainerRef.current.scrollIntoView({
-        behavior: reduced ? "auto" : "smooth",
-        block: "nearest",
-      });
+      // On a phone the form can be taller than the screen: "nearest" would not bring its top back
+      const block = container.getBoundingClientRect().top < 0 ? "start" : "nearest";
+      container.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block });
     }
-  }, [showForm, editingExpense, repeatedExpense]);
+  }, [showForm, editingExpense, repeatedExpense, selectedTemplate, newFormRequests]);
 
   const [year, month] = monthFilter
     ? monthFilter.split("-").map((v) => Number(v))
@@ -195,8 +202,23 @@ export function ExpensesPage() {
     setRepeatedExpense(null);
     setSelectedTemplate(null);
     setShowTemplates(false);
+    setShowCsvImport(false);
     setShowForm(true);
+    setNewFormRequests((count) => count + 1);
   };
+
+  const wantsNewExpense = searchParams.has("new");
+  useEffect(() => {
+    if (!wantsNewExpense) return;
+    openNewForm();
+    setSearchParams(
+      (params) => {
+        params.delete("new");
+        return params;
+      },
+      { replace: true },
+    );
+  }, [wantsNewExpense, setSearchParams]);
 
   const openEditForm = (expense: Expense) => {
     setSelectedTemplate(null);
@@ -297,10 +319,7 @@ export function ExpensesPage() {
           </Button>
           <Button
             className="col-span-3"
-            onClick={() => {
-              setShowCsvImport(false);
-              openNewForm();
-            }}
+            onClick={openNewForm}
           >
             <Plus data-icon="inline-start" />
             Nuevo gasto
@@ -331,7 +350,7 @@ export function ExpensesPage() {
       ) : null}
 
       {showForm ? (
-        <div ref={formContainerRef}>
+        <div ref={formContainerRef} className="scroll-mt-20">
           <ExpenseFormPanel
             categories={categoriesQuery.data ?? []}
             tags={tagsQuery.data ?? []}

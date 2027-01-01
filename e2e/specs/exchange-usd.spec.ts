@@ -27,12 +27,12 @@ test("exchange rates, USD expense preview, and historical immutability after rul
   await expect(page).toHaveURL(/\/expenses$/);
 
   await page.getByRole("button", { name: /nuevo gasto/i }).click();
+  await page.getByRole("button", { name: /más opciones/i }).click();
   await page.getByLabel("Moneda", { exact: true }).selectOption("USD");
   await page.getByLabel("Concepto", { exact: true }).fill("Steam Digital E2E");
   await page.getByLabel("Monto (USD)").fill("100.00");
   await page.getByLabel("Origen del gasto USD").selectOption("foreign_digital_service");
   await page.getByLabel("Liquidación").selectOption("own_usd");
-  await page.getByRole("button", { name: /vista previa/i }).click();
 
   await expect(page.getByText("USD 100,00")).toBeVisible();
   await expect(page.getByText("$ 23.000,00")).toBeVisible();
@@ -66,7 +66,6 @@ test("exchange rates, USD expense preview, and historical immutability after rul
   // 5. Editing only the note keeps the saved rate and taxes, also in the preview
   await page.getByRole("button", { name: "Editar Steam Digital E2E" }).click();
   await page.getByLabel("Notas (opcional)").fill("Solo cambia la nota");
-  await page.getByRole("button", { name: /vista previa/i }).click();
   await expect(page.getByText("Total $ 123.000,00")).toBeVisible();
   await page.getByRole("button", { name: /guardar cambios/i }).click();
   await expect(page.getByText("Gasto actualizado correctamente.")).toBeVisible();

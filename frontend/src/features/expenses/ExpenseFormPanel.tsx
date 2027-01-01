@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, Calculator, CalendarClock, Save, X } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { AlertCircle, ChevronDown, Save, X } from "lucide-react";
+import { flushSync } from "react-dom";
+import { type FieldErrors, useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { NumberOdometer } from "@/components/motion/NumberOdometer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -25,30 +24,25 @@ import {
   EXPENSE_ORIGIN_LABELS,
   getColorDotClass,
   PAYMENT_METHOD_LABELS,
-  RATE_SOURCE_LABELS,
   USD_SETTLEMENT_LABELS,
 } from "@/config/tokens";
 import { useUserSettings } from "@/features/auth/useAuth";
 import { useCards } from "@/features/cards/useCards";
+import { ExpensePreview } from "@/features/expenses/ExpensePreview";
+import { ParentExpenseField } from "@/features/expenses/ParentExpenseField";
 import {
   type Category,
   type Expense,
+  type ExpensePreviewPayload,
   type ExpenseTemplate,
   type Tag,
   useCreateExpenseMutation,
-  usePreviewExpenseMutation,
   useUpdateExpenseMutation,
 } from "@/features/expenses/useExpenses";
 import { cn } from "@/lib/utils";
 import {
-  formatArs,
-  formatDateAr,
-  formatPercentAr,
-  formatRateAr,
-  formatUsd,
   getTodayArIso,
   isValidPositiveDecimal,
-  isValidUuid,
   MAX_EXCHANGE_RATE,
   normalizeDecimalInput,
   toDecimalInput,
@@ -64,13 +58,7 @@ const expenseFormSchema = z
       .refine((val) => isValidPositiveDecimal(val, 2), "Ingresá un importe positivo con hasta 2 decimales."),
     currency: z.enum(["ARS", "USD"]),
     entry_type: z.enum(["expense", "refund"]),
-    parent_expense_id: z
-      .string()
-      .trim()
-      .refine(
-        (val) => !val || isValidUuid(val),
-        "Ingresá un UUID válido para el gasto original.",
-      ),
+    parent_expense_id: z.string(),
     payment_method: z.enum(["cash", "debit", "transfer_wallet", "credit_card"]),
     card_id: z.string(),
     expense_origin: z.enum([
@@ -103,6 +91,69 @@ const expenseFormSchema = z
   });
 
 type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
+
+const PAYMENT_METHODS = ["debit", "cash", "transfer_wallet", "credit_card"] as const;
+
+/** Fields under "Más opciones" that can have an error. */
+const MORE_OPTIONS_FIELDS = ["manual_exchange_rate", "expense_date", "notes"] as const;
+
+/** Whether "Más opciones" has something the person should see from the start. */
+function hasMoreOptions(values: ExpenseFormValues): boolean {
+  return (
+    values.currency === "USD" ||
+    values.entry_type === "refund" ||
+    values.tag_ids.length > 0 ||
+    values.notes !== "" ||
+    values.expense_date !== getTodayArIso()
+  );
+}
+
+function toPreviewPayload(
+  values: ExpenseFormValues,
+  enabledRuleIds: string[] | null,
+  expenseId: string | null,
+): ExpensePreviewPayload | null {
+  const isUsd = values.currency === "USD";
+  const manualRate = isUsd ? normalizeDecimalInput(values.manual_exchange_rate) : "";
+  if (
+    !isValidPositiveDecimal(values.amount, 2) ||
+    (manualRate !== "" && !isValidPositiveDecimal(values.manual_exchange_rate, 4, MAX_EXCHANGE_RATE)) ||
+    values.expense_date.length !== 10
+  ) {
+    return null;
+  }
+  return {
+    amount: normalizeDecimalInput(values.amount),
+    currency: values.currency,
+    payment_method: values.payment_method,
+    expense_origin: isUsd ? values.expense_origin : null,
+    usd_settlement: isUsd ? values.usd_settlement : null,
+    expense_date: values.expense_date,
+    manual_exchange_rate: manualRate || null,
+    enabled_charge_rule_ids: enabledRuleIds,
+    card_id: values.payment_method === "credit_card" ? values.card_id || null : null,
+    expense_id: expenseId,
+  };
+}
+
+function emptyFormValues(currency: "ARS" | "USD"): ExpenseFormValues {
+  return {
+    concept: "",
+    amount: "",
+    currency,
+    entry_type: "expense",
+    parent_expense_id: "",
+    payment_method: "debit",
+    card_id: "",
+    expense_origin: "foreign_digital_service",
+    usd_settlement: "own_usd",
+    manual_exchange_rate: "",
+    category_id: "",
+    expense_date: getTodayArIso(),
+    tag_ids: [],
+    notes: "",
+  };
+}
 
 function toFormValues(expense: Expense): ExpenseFormValues {
   return {
@@ -139,7 +190,7 @@ function getFormDescription(
   }
   return selectedTemplate
     ? `Precargado desde la plantilla «${selectedTemplate.name}».`
-    : "La conversión y los impuestos se calculan solos. Podés revisarlos en la vista previa.";
+    : "La conversión y los impuestos se calculan solos. Los ves abajo mientras completás los datos.";
 }
 
 interface ExpenseFormPanelProps {
@@ -162,104 +213,71 @@ export function ExpenseFormPanel({
 }: ExpenseFormPanelProps) {
   const createMutation = useCreateExpenseMutation();
   const updateMutation = useUpdateExpenseMutation();
-  const previewMutation = usePreviewExpenseMutation();
   const cardsQuery = useCards();
   const settingsQuery = useUserSettings();
   const defaultCurrency = settingsQuery.data?.default_currency ?? "ARS";
   const [enabledRuleIds, setEnabledRuleIds] = useState<string[] | null>(null);
+  const [showMore, setShowMore] = useState(false);
 
   const {
     register,
     handleSubmit,
     reset,
-    getValues,
     watch,
     setValue,
-    trigger,
+    setFocus,
     formState: { errors },
   } = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseFormSchema),
-    defaultValues: {
-      concept: "",
-      amount: "",
-      currency: defaultCurrency,
-      entry_type: "expense",
-      parent_expense_id: "",
-      payment_method: "debit",
-      card_id: "",
-      expense_origin: "foreign_digital_service",
-      usd_settlement: "own_usd",
-      manual_exchange_rate: "",
-      category_id: "",
-      expense_date: getTodayArIso(),
-      tag_ids: [],
-      notes: "",
-    },
+    defaultValues: emptyFormValues(defaultCurrency),
   });
 
   useEffect(() => {
-    previewMutation.reset();
+    const fill = (values: ExpenseFormValues, ruleIds: string[] | null) => {
+      reset(values);
+      setEnabledRuleIds(ruleIds);
+      setShowMore(hasMoreOptions(values));
+    };
     if (editingExpense) {
-      reset(toFormValues(editingExpense));
-      setEnabledRuleIds(editingExpense.currency === "USD" ? getChargeRuleIds(editingExpense) : null);
-      return;
-    }
-    if (repeatedExpense) {
-      reset({ ...toFormValues(repeatedExpense), expense_date: getTodayArIso() });
+      fill(
+        toFormValues(editingExpense),
+        editingExpense.currency === "USD" ? getChargeRuleIds(editingExpense) : null,
+      );
+    } else if (repeatedExpense) {
       // Without charges the user had turned them off; if all their rules are gone, use the defaults.
       const ruleIds = getChargeRuleIds(repeatedExpense);
-      setEnabledRuleIds(ruleIds.length > 0 || repeatedExpense.charges.length === 0 ? ruleIds : null);
-      return;
+      fill(
+        { ...toFormValues(repeatedExpense), expense_date: getTodayArIso() },
+        ruleIds.length > 0 || repeatedExpense.charges.length === 0 ? ruleIds : null,
+      );
+    } else if (selectedTemplate) {
+      fill(
+        {
+          ...emptyFormValues(selectedTemplate.currency),
+          concept: selectedTemplate.concept,
+          amount: toDecimalInput(selectedTemplate.amount ?? ""),
+          payment_method: selectedTemplate.payment_method,
+          card_id: selectedTemplate.card_id ?? "",
+          expense_origin: selectedTemplate.expense_origin ?? "foreign_digital_service",
+          usd_settlement: selectedTemplate.usd_settlement ?? "own_usd",
+          category_id: selectedTemplate.category_id ?? "",
+          tag_ids: selectedTemplate.tag_ids ?? [],
+          notes: selectedTemplate.notes ?? "",
+        },
+        null,
+      );
+    } else {
+      fill(emptyFormValues(defaultCurrency), null);
     }
-    if (selectedTemplate) {
-      reset({
-        concept: selectedTemplate.concept,
-        amount: toDecimalInput(selectedTemplate.amount ?? ""),
-        currency: selectedTemplate.currency,
-        entry_type: "expense",
-        parent_expense_id: "",
-        payment_method: selectedTemplate.payment_method,
-        card_id: selectedTemplate.card_id ?? "",
-        expense_origin: selectedTemplate.expense_origin ?? "foreign_digital_service",
-        usd_settlement: selectedTemplate.usd_settlement ?? "own_usd",
-        manual_exchange_rate: "",
-        category_id: selectedTemplate.category_id ?? "",
-        expense_date: getTodayArIso(),
-        tag_ids: selectedTemplate.tag_ids ?? [],
-        notes: selectedTemplate.notes ?? "",
-      });
-      setEnabledRuleIds(null);
-      return;
-    }
-    reset({
-      concept: "",
-      amount: "",
-      currency: defaultCurrency,
-      entry_type: "expense",
-      parent_expense_id: "",
-      payment_method: "debit",
-      card_id: "",
-      expense_origin: "foreign_digital_service",
-      usd_settlement: "own_usd",
-      manual_exchange_rate: "",
-      category_id: "",
-      expense_date: getTodayArIso(),
-      tag_ids: [],
-      notes: "",
-    });
-    setEnabledRuleIds(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingExpense, repeatedExpense, selectedTemplate, defaultCurrency, reset]);
 
-  const selectedTagIds = watch("tag_ids");
-  const currentAmount = watch("amount");
-  const currentCurrency = watch("currency");
-  const currentEntryType = watch("entry_type");
-  const currentPaymentMethod = watch("payment_method");
-  const currentOrigin = watch("expense_origin");
-  const currentSettlement = watch("usd_settlement");
-  const currentManualRate = watch("manual_exchange_rate");
-  const currentDate = watch("expense_date");
+  const values = watch();
+  const {
+    tag_ids: selectedTagIds,
+    currency: currentCurrency,
+    entry_type: currentEntryType,
+    payment_method: currentPaymentMethod,
+  } = values;
 
   const toggleTag = (tagId: string) => {
     const next = selectedTagIds.includes(tagId)
@@ -268,52 +286,12 @@ export function ExpenseFormPanel({
     setValue("tag_ids", next, { shouldDirty: true });
   };
 
-  const runPreview = async (overrideEnabledIds?: string[] | null) => {
-    const fieldsToCheck: Array<"amount" | "manual_exchange_rate"> =
-      currentCurrency === "USD" ? ["amount", "manual_exchange_rate"] : ["amount"];
-    if (!(await trigger(fieldsToCheck, { shouldFocus: true }))) {
-      return;
-    }
-    const normalized = normalizeDecimalInput(currentAmount);
-    const normalizedManualRate = normalizeDecimalInput(currentManualRate);
-    const effectiveEnabledIds =
-      overrideEnabledIds !== undefined ? overrideEnabledIds : enabledRuleIds;
-    try {
-      const data = await previewMutation.mutateAsync({
-        amount: normalized,
-        currency: currentCurrency,
-        payment_method: currentPaymentMethod,
-        expense_origin: currentCurrency === "USD" ? currentOrigin : null,
-        usd_settlement: currentCurrency === "USD" ? currentSettlement : null,
-        expense_date: currentDate,
-        manual_exchange_rate:
-          currentCurrency === "USD" && normalizedManualRate ? normalizedManualRate : null,
-        enabled_charge_rule_ids: effectiveEnabledIds,
-        card_id: currentPaymentMethod === "credit_card" ? getValues("card_id") || null : null,
-        expense_id: editingExpense?.id ?? null,
-      });
-      if (overrideEnabledIds === undefined) {
-        const activeIds = data.charges
-          .filter((c) => c.enabled && c.charge_rule_id)
-          .map((c) => c.charge_rule_id as string);
-        setEnabledRuleIds(activeIds);
-      }
-    } catch {
-      // Displayed via previewMutation.error
-    }
-  };
-
-  const toggleChargeRule = async (ruleId: string, currentlyEnabled: boolean) => {
-    const currentList =
-      enabledRuleIds ??
-      (previewMutation.data?.charges
-        .filter((c) => c.enabled && c.charge_rule_id)
-        .map((c) => c.charge_rule_id as string) ?? []);
-    const nextIds = currentlyEnabled
-      ? currentList.filter((id) => id !== ruleId)
-      : [...new Set([...currentList, ruleId])];
-    setEnabledRuleIds(nextIds);
-    await runPreview(nextIds);
+  const openMoreOptionsOnError = (formErrors: FieldErrors<ExpenseFormValues>) => {
+    const firstError = Object.keys(formErrors)[0];
+    const hiddenField = MORE_OPTIONS_FIELDS.find((field) => field === firstError);
+    if (!hiddenField || showMore) return;
+    flushSync(() => setShowMore(true));
+    setFocus(hiddenField);
   };
 
   const onSubmit = async (values: ExpenseFormValues) => {
@@ -354,9 +332,7 @@ export function ExpenseFormPanel({
   };
 
   const activeError =
-    createMutation.error?.message ??
-    updateMutation.error?.message ??
-    previewMutation.error?.message;
+    createMutation.error?.message ?? updateMutation.error?.message;
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
   return (
@@ -380,7 +356,7 @@ export function ExpenseFormPanel({
           <X />
         </Button>
       </CardHeader>
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form onSubmit={handleSubmit(onSubmit, openMoreOptionsOnError)} noValidate>
         <CardContent className="flex flex-col gap-4">
           {activeError ? (
             <Alert variant="destructive">
@@ -392,7 +368,21 @@ export function ExpenseFormPanel({
           ) : null}
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-2 sm:col-span-2">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="expense-amount">
+                {currentCurrency === "USD" ? "Monto (USD)" : "Monto (ARS)"}
+              </Label>
+              <Input
+                id="expense-amount"
+                inputMode="decimal"
+                placeholder={currentCurrency === "USD" ? "100,00" : "12.500,50"}
+                {...fieldErrorProps("expense-amount", errors.amount)}
+                {...register("amount")}
+              />
+              <FieldError fieldId="expense-amount" message={errors.amount?.message} />
+            </div>
+
+            <div className="flex flex-col gap-2">
               <Label htmlFor="expense-concept">Concepto</Label>
               <Input
                 id="expense-concept"
@@ -404,179 +394,6 @@ export function ExpenseFormPanel({
               />
               <FieldError fieldId="expense-concept" message={errors.concept?.message} />
             </div>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="expense-entry-type">Tipo de movimiento</Label>
-              <Select
-                id="expense-entry-type"
-                {...register("entry_type")}
-              >
-                <option value="expense">Gasto</option>
-                <option value="refund">Reintegro / devolución</option>
-              </Select>
-            </div>
-
-            {currentEntryType === "refund" ? (
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="expense-parent-id">Gasto original ID (opcional)</Label>
-                <Input
-                  id="expense-parent-id"
-                  placeholder="UUID del gasto original"
-                  {...fieldErrorProps("expense-parent-id", errors.parent_expense_id)}
-                  {...register("parent_expense_id")}
-                />
-                <FieldError fieldId="expense-parent-id" message={errors.parent_expense_id?.message} />
-              </div>
-            ) : null}
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="expense-currency">Moneda</Label>
-              <Select
-                id="expense-currency"
-                {...register("currency", {
-                  onChange: () => {
-                    setEnabledRuleIds(null);
-                    previewMutation.reset();
-                  },
-                })}
-              >
-                <option value="ARS">Pesos (ARS)</option>
-                <option value="USD">Dólares (USD)</option>
-              </Select>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="expense-amount">
-                {currentCurrency === "USD" ? "Monto (USD)" : "Monto (ARS)"}
-              </Label>
-              <Input
-                id="expense-amount"
-                inputMode="decimal"
-                placeholder={currentCurrency === "USD" ? "100,00" : "12.500,50"}
-                {...fieldErrorProps("expense-amount", errors.amount)}
-                {...register("amount", {
-                  onChange: () => {
-                    previewMutation.reset();
-                  },
-                })}
-              />
-              <FieldError fieldId="expense-amount" message={errors.amount?.message} />
-            </div>
-
-            {currentCurrency === "USD" ? (
-              <>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="expense-origin">Origen del gasto USD</Label>
-                  <Select
-                    id="expense-origin"
-                    {...register("expense_origin", {
-                      onChange: () => {
-                        setEnabledRuleIds(null);
-                        previewMutation.reset();
-                      },
-                    })}
-                  >
-                    {Object.entries(EXPENSE_ORIGIN_LABELS).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="expense-usd-settlement">Liquidación</Label>
-                  <Select
-                    id="expense-usd-settlement"
-                    {...register("usd_settlement", {
-                      onChange: () => {
-                        setEnabledRuleIds(null);
-                        previewMutation.reset();
-                      },
-                    })}
-                  >
-                    {Object.entries(USD_SETTLEMENT_LABELS).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-
-                <div className="flex flex-col gap-2 sm:col-span-2">
-                  <Label htmlFor="expense-manual-rate">
-                    Cotización manual sin impuestos (opcional)
-                  </Label>
-                  <Input
-                    id="expense-manual-rate"
-                    inputMode="decimal"
-                    placeholder="Dejar vacío para usar pizarra BNA"
-                    {...fieldErrorProps("expense-manual-rate", errors.manual_exchange_rate)}
-                    {...register("manual_exchange_rate", {
-                      onChange: () => {
-                        previewMutation.reset();
-                      },
-                    })}
-                  />
-                  <FieldError fieldId="expense-manual-rate" message={errors.manual_exchange_rate?.message} />
-                </div>
-              </>
-            ) : null}
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="expense-date">Fecha</Label>
-              <Input
-                id="expense-date"
-                type="date"
-                {...fieldErrorProps("expense-date", errors.expense_date)}
-                {...register("expense_date", {
-                  onChange: () => {
-                    previewMutation.reset();
-                  },
-                })}
-              />
-              <FieldError fieldId="expense-date" message={errors.expense_date?.message} />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="expense-payment-method">Medio de pago</Label>
-              <Select
-                id="expense-payment-method"
-                {...register("payment_method", {
-                  onChange: () => {
-                    previewMutation.reset();
-                  },
-                })}
-              >
-                <option value="debit">{PAYMENT_METHOD_LABELS.debit}</option>
-                <option value="cash">{PAYMENT_METHOD_LABELS.cash}</option>
-                <option value="transfer_wallet">{PAYMENT_METHOD_LABELS.transfer_wallet}</option>
-                <option value="credit_card">{PAYMENT_METHOD_LABELS.credit_card}</option>
-              </Select>
-            </div>
-
-            {currentPaymentMethod === "credit_card" ? (
-              <div className="flex flex-col gap-2 sm:col-span-2">
-                <Label htmlFor="expense-card">Tarjeta</Label>
-                <Select
-                  id="expense-card"
-                  {...fieldErrorProps("expense-card", errors.card_id)}
-                  {...register("card_id", {
-                    onChange: () => {
-                      previewMutation.reset();
-                    },
-                  })}
-                >
-                  <option value="">Seleccioná una tarjeta</option>
-                  {(cardsQuery.data ?? []).map((card) => (
-                    <option key={card.id} value={card.id}>
-                      {card.name}
-                    </option>
-                  ))}
-                </Select>
-                <FieldError fieldId="expense-card" message={errors.card_id?.message} />
-              </div>
-            ) : null}
 
             <div className="flex flex-col gap-2 sm:col-span-2">
               <Label htmlFor="expense-category">Categoría</Label>
@@ -592,146 +409,216 @@ export function ExpenseFormPanel({
                 ))}
               </Select>
             </div>
-          </div>
 
-          {tags.length > 0 ? (
-            <div className="flex flex-col gap-2">
-              <Label>Etiquetas</Label>
-              <div className="flex flex-wrap gap-2">
-                {tags.map((tag) => {
-                  const active = selectedTagIds.includes(tag.id);
-                  return (
-                    <button
-                      key={tag.id}
-                      type="button"
-                      aria-pressed={selectedTagIds.includes(tag.id)}
-                      onClick={() => toggleTag(tag.id)}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                        active
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-secondary/40 text-foreground hover:bg-accent",
-                      )}
-                    >
-                      <span className={cn("size-2 shrink-0 rounded-full", getColorDotClass(tag.color_token))} />
-                      {tag.name}
-                    </button>
-                  );
-                })}
+            <fieldset className="flex flex-col gap-2 sm:col-span-2">
+              <legend className="mb-2 text-sm font-medium leading-none">Medio de pago</legend>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {PAYMENT_METHODS.map((method) => (
+                  <label
+                    key={method}
+                    className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-input px-2 py-1 text-center text-sm transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background"
+                  >
+                    <input
+                      type="radio"
+                      value={method}
+                      className="absolute inset-0 size-full cursor-pointer opacity-0"
+                      {...register("payment_method")}
+                    />
+                    {PAYMENT_METHOD_LABELS[method]}
+                  </label>
+                ))}
               </div>
-            </div>
-          ) : null}
+            </fieldset>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="expense-notes">Notas (opcional)</Label>
-            <Input
-              id="expense-notes"
-              placeholder="Detalle adicional"
-              {...fieldErrorProps("expense-notes", errors.notes)}
-              {...register("notes")}
-            />
-            <FieldError fieldId="expense-notes" message={errors.notes?.message} />
-          </div>
-
-          {previewMutation.data ? (
-            <div className="flex flex-col gap-3 rounded-lg border border-border bg-secondary/40 p-4 text-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-medium">Así queda tu gasto</span>
-                  <span className="text-xs text-muted-foreground">
-                    {previewMutation.data.exchange_rate && previewMutation.data.rate_date
-                      ? `Cotización base: ${formatRateAr(previewMutation.data.exchange_rate)} (${RATE_SOURCE_LABELS[previewMutation.data.rate_source ?? ""] ?? previewMutation.data.rate_source} · ${formatDateAr(previewMutation.data.rate_date)})`
-                      : `Base: ${formatArs(previewMutation.data.base_amount_ars)} · Impuestos: ${formatArs(previewMutation.data.charges_ars)}`}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {previewMutation.data.is_fallback_date ? (
-                    <Badge variant="outline">
-                      <CalendarClock className="mr-1 size-3.5" />
-                      Última hábil
-                    </Badge>
-                  ) : null}
-                  <Badge variant="success">
-                    Total <NumberOdometer value={formatArs(previewMutation.data.total_ars)} />
-                  </Badge>
-                </div>
-              </div>
-
-              {previewMutation.data.charges.length > 0 ? (
-                <div className="flex flex-col gap-2 border-t border-border/60 pt-3">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Impuestos aplicables (activables por gasto)
-                  </span>
-                  {previewMutation.data.charges.map((charge) => (
-                    <label
-                      key={charge.charge_rule_id ?? charge.name}
-                      className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-border/60 bg-background/60 px-3 py-2 text-xs"
-                    >
-                      <span className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={charge.enabled}
-                          disabled={!charge.charge_rule_id || previewMutation.isPending}
-                          onChange={() => {
-                            if (charge.charge_rule_id) {
-                              void toggleChargeRule(charge.charge_rule_id, charge.enabled);
-                            }
-                          }}
-                        />
-                        <span>
-                          {charge.name} ({formatPercentAr(charge.percentage)})
-                        </span>
-                      </span>
-                      <span className="font-mono font-medium whitespace-nowrap tabular-nums">
-                        {formatArs(charge.amount_ars)}
-                      </span>
-                    </label>
+            {currentPaymentMethod === "credit_card" ? (
+              <div className="flex flex-col gap-2 sm:col-span-2">
+                <Label htmlFor="expense-card">Tarjeta</Label>
+                <Select
+                  id="expense-card"
+                  {...fieldErrorProps("expense-card", errors.card_id)}
+                  {...register("card_id")}
+                >
+                  <option value="">Seleccioná una tarjeta</option>
+                  {(cardsQuery.data ?? []).map((card) => (
+                    <option key={card.id} value={card.id}>
+                      {card.name}
+                    </option>
                   ))}
-                </div>
-              ) : null}
+                </Select>
+                <FieldError fieldId="expense-card" message={errors.card_id?.message} />
+              </div>
+            ) : null}
+          </div>
 
-              {previewMutation.data.currency === "USD" ? (
-                <div className="grid gap-2 border-t border-border/60 pt-3 sm:grid-cols-3">
-                  <div className="flex flex-col gap-0.5 rounded-md bg-background/60 p-2.5">
-                    <span className="text-xs text-muted-foreground">Capital real</span>
-                    <NumberOdometer
-                      value={
-                        previewMutation.data.real_cashflow.capital_currency === "USD"
-                          ? formatUsd(previewMutation.data.real_cashflow.capital_amount)
-                          : formatArs(previewMutation.data.real_cashflow.capital_amount)
-                      }
-                      className="font-semibold"
-                    />
+          <div className="flex flex-col gap-4">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-auto min-h-11 justify-start gap-2 self-start whitespace-normal px-2 text-left"
+              aria-expanded={showMore}
+              aria-controls="expense-more-options"
+              onClick={() => setShowMore((prev) => !prev)}
+            >
+              <ChevronDown
+                className={cn(
+                  "shrink-0 transition-transform duration-150 motion-reduce:transition-none",
+                  showMore && "rotate-180",
+                )}
+              />
+              <span>
+                Más opciones
+                <span className="block text-xs font-normal text-muted-foreground">
+                  Moneda, fecha, reintegro, etiquetas y notas
+                </span>
+              </span>
+            </Button>
+            {showMore ? (
+              <div id="expense-more-options" className="flex flex-col gap-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="expense-currency">Moneda</Label>
+                    <Select
+                      id="expense-currency"
+                      {...register("currency", {
+                        onChange: () => setEnabledRuleIds(null),
+                      })}
+                    >
+                      <option value="ARS">Pesos (ARS)</option>
+                      <option value="USD">Dólares (USD)</option>
+                    </Select>
                   </div>
-                  <div className="flex flex-col gap-0.5 rounded-md bg-background/60 p-2.5">
-                    <span className="text-xs text-muted-foreground">Impuestos (ARS)</span>
-                    <NumberOdometer
-                      value={formatArs(previewMutation.data.real_cashflow.taxes_ars)}
-                      className="font-semibold"
+
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="expense-date">Fecha</Label>
+                    <Input
+                      id="expense-date"
+                      type="date"
+                      {...fieldErrorProps("expense-date", errors.expense_date)}
+                      {...register("expense_date")}
                     />
+                    <FieldError fieldId="expense-date" message={errors.expense_date?.message} />
                   </div>
-                  <div className="flex flex-col gap-0.5 rounded-md bg-background/60 p-2.5">
-                    <span className="text-xs text-muted-foreground">Total equiv. (ARS)</span>
-                    <NumberOdometer
-                      value={formatArs(previewMutation.data.total_ars)}
-                      className="font-semibold"
+
+                  {currentCurrency === "USD" ? (
+                    <>
+                      <div className="flex flex-col gap-2">
+                        <Label htmlFor="expense-origin">Origen del gasto USD</Label>
+                        <Select
+                          id="expense-origin"
+                          {...register("expense_origin", {
+                            onChange: () => setEnabledRuleIds(null),
+                          })}
+                        >
+                          {Object.entries(EXPENSE_ORIGIN_LABELS).map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+
+                      <div className="flex flex-col gap-2">
+                        <Label htmlFor="expense-usd-settlement">Liquidación</Label>
+                        <Select
+                          id="expense-usd-settlement"
+                          {...register("usd_settlement", {
+                            onChange: () => setEnabledRuleIds(null),
+                          })}
+                        >
+                          {Object.entries(USD_SETTLEMENT_LABELS).map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+
+                      <div className="flex flex-col gap-2 sm:col-span-2">
+                        <Label htmlFor="expense-manual-rate">
+                          Cotización manual sin impuestos (opcional)
+                        </Label>
+                        <Input
+                          id="expense-manual-rate"
+                          inputMode="decimal"
+                          placeholder="Dejar vacío para usar pizarra BNA"
+                          {...fieldErrorProps("expense-manual-rate", errors.manual_exchange_rate)}
+                          {...register("manual_exchange_rate")}
+                        />
+                        <FieldError fieldId="expense-manual-rate" message={errors.manual_exchange_rate?.message} />
+                      </div>
+                    </>
+                  ) : null}
+
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="expense-entry-type">Tipo de movimiento</Label>
+                    <Select
+                      id="expense-entry-type"
+                      {...register("entry_type")}
+                    >
+                      <option value="expense">Gasto</option>
+                      <option value="refund">Reintegro / devolución</option>
+                    </Select>
+                  </div>
+
+                  {currentEntryType === "refund" ? (
+                    <ParentExpenseField
+                      value={values.parent_expense_id}
+                      onChange={(id) => setValue("parent_expense_id", id, { shouldDirty: true })}
+                      excludedId={editingExpense?.id}
                     />
-                  </div>
+                  ) : null}
                 </div>
-              ) : null}
-            </div>
-          ) : null}
+
+                {tags.length > 0 ? (
+                  <div className="flex flex-col gap-2">
+                    <Label>Etiquetas</Label>
+                    <div className="flex flex-wrap gap-2">
+                      {tags.map((tag) => {
+                        const active = selectedTagIds.includes(tag.id);
+                        return (
+                          <button
+                            key={tag.id}
+                            type="button"
+                            aria-pressed={selectedTagIds.includes(tag.id)}
+                            onClick={() => toggleTag(tag.id)}
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                              active
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border bg-secondary/40 text-foreground hover:bg-accent",
+                            )}
+                          >
+                            <span className={cn("size-2 shrink-0 rounded-full", getColorDotClass(tag.color_token))} />
+                            {tag.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="expense-notes">Notas (opcional)</Label>
+                  <Input
+                    id="expense-notes"
+                    placeholder="Detalle adicional"
+                    {...fieldErrorProps("expense-notes", errors.notes)}
+                    {...register("notes")}
+                  />
+                  <FieldError fieldId="expense-notes" message={errors.notes?.message} />
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <ExpensePreview
+            payload={toPreviewPayload(values, enabledRuleIds, editingExpense?.id ?? null)}
+            enabledRuleIds={enabledRuleIds}
+            onEnabledRuleIdsChange={setEnabledRuleIds}
+          />
         </CardContent>
-        <CardFooter className="flex flex-wrap items-center justify-between gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void runPreview()}
-            disabled={previewMutation.isPending}
-          >
-            <Calculator data-icon="inline-start" />
-            {previewMutation.isPending ? "Calculando..." : "Vista previa"}
-          </Button>
+        <CardFooter className="justify-end">
           <div className="flex items-center gap-2">
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancelar

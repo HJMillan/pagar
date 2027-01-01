@@ -128,5 +128,10 @@ test("SEO/GEO metadata, brand assets, FAQ disclosure, and responsive AppShell na
   await expect(page).toHaveURL(/\/settings$/);
   await expect(drawer).not.toBeVisible();
   await expect(page).toHaveTitle("Ajustes · pag.ar");
+
+  // 5. From any screen of the phone, one tap opens an empty expense ready to type the amount
+  await page.getByRole("link", { name: "Nuevo gasto" }).click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await expect(page.getByLabel("Monto (ARS)")).toBeFocused();
   expect(cspViolations).toEqual([]);
 });

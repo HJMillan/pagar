@@ -31,6 +31,7 @@ test("v1.5 refunds, mixed USD statement confirm, and PWA manifest/sw", async ({
   await expect(page).toHaveURL(/\/expenses$/);
 
   await page.getByRole("button", { name: /nuevo gasto/i }).click();
+  await page.getByRole("button", { name: /más opciones/i }).click();
   await page.getByLabel("Tipo de movimiento", { exact: true }).selectOption("refund");
   await page.getByLabel("Concepto", { exact: true }).fill("Reintegro E2E");
   await page.getByLabel("Monto (ARS)").fill("15000");
@@ -54,9 +55,10 @@ test("v1.5 refunds, mixed USD statement confirm, and PWA manifest/sw", async ({
   ] as const) {
     await page.getByRole("button", { name: /nuevo gasto/i }).click();
     await page.getByLabel("Concepto", { exact: true }).fill(concept);
+    await page.getByRole("button", { name: /más opciones/i }).click();
     await page.getByLabel("Moneda", { exact: true }).selectOption("USD");
     await page.getByLabel("Monto (USD)").fill(amount);
-    await page.getByLabel("Medio de pago", { exact: true }).selectOption("credit_card");
+    await page.getByRole("radio", { name: "Tarjeta de crédito" }).check();
     await page.getByLabel("Tarjeta", { exact: true }).selectOption({ label: "Visa Mixta E2E" });
     await page.getByLabel("Cotización manual sin impuestos (opcional)").fill("1000");
     await page.getByRole("button", { name: /guardar gasto/i }).click();

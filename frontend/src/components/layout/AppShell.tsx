@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
@@ -12,6 +12,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
   ReceiptText,
   Settings,
   Sun,
@@ -25,7 +26,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
-import { ROUTES } from "@/config/routes";
+import { NEW_EXPENSE_PATH, ROUTES } from "@/config/routes";
 import {
   AUTH_QUERY_KEYS,
   useCurrentUser,
@@ -489,29 +490,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Mobile bottom navigation bar */}
         <nav
           aria-label="Acceso rápido"
-          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-surface-glass/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border bg-surface-glass/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
         >
-          {MOBILE_BOTTOM_ITEMS.map((item) => {
+          {MOBILE_BOTTOM_ITEMS.map((item, index) => {
             const Icon = item.icon;
             const showAlert = item.to === ROUTES.dueDates && dueAlertCount > 0;
             return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                aria-label={item.label}
-                className={({ isActive }) =>
-                  cn(
-                    "relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors",
-                    isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                  )
-                }
-              >
-                <span className="relative inline-flex">
-                  <Icon className="size-5" />
-                  {showAlert ? renderAlertBadge(true) : null}
-                </span>
-                <span className="truncate">{item.shortLabel ?? item.label}</span>
-              </NavLink>
+              <Fragment key={item.to}>
+                {index === MOBILE_BOTTOM_ITEMS.length / 2 ? (
+                  <Link
+                    to={NEW_EXPENSE_PATH}
+                    replace={location.pathname === ROUTES.expenses}
+                    aria-label="Nuevo gasto"
+                    className="flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium text-foreground"
+                  >
+                    <span className="inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Plus className="size-4" />
+                    </span>
+                    <span>Nuevo</span>
+                  </Link>
+                ) : null}
+                <NavLink
+                  to={item.to}
+                  aria-label={item.label}
+                  className={({ isActive }) =>
+                    cn(
+                      "relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors",
+                      isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                    )
+                  }
+                >
+                  <span className="relative inline-flex">
+                    <Icon className="size-5" />
+                    {showAlert ? renderAlertBadge(true) : null}
+                  </span>
+                  <span className="truncate">{item.shortLabel ?? item.label}</span>
+                </NavLink>
+              </Fragment>
             );
           })}
           <button

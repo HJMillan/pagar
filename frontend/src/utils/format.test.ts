@@ -8,7 +8,6 @@ import {
   getCurrentMonthAr,
   getTodayArIso,
   isValidPositiveDecimal,
-  isValidUuid,
   normalizeDecimalInput,
   toDecimalInput,
 } from "@/utils/format";
@@ -94,11 +93,5 @@ describe("format utils (es-AR)", () => {
     for (const value of ["12500.50", "1050.0000", "1.2340", "80"]) {
       expect(normalizeDecimalInput(toDecimalInput(value))).toBe(value);
     }
-  });
-
-  it("validates UUID strings", () => {
-    expect(isValidUuid("00000000-0000-0000-0000-000000000001")).toBe(true);
-    expect(isValidUuid("not-a-uuid")).toBe(false);
-    expect(isValidUuid("")).toBe(false);
   });
 });

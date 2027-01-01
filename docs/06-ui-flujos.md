@@ -50,9 +50,12 @@
 * **Panel de filtros:** rango de fechas o mes/año, categoría, etiqueta, moneda, medio de pago, origen USD, liquidación USD, tarjeta, estado y modo Devengado/Caja.
 * **En el celular:** la búsqueda queda siempre visible y el resto de los filtros se abre con el botón «Filtros», que indica cuántos hay activos.
 * **Tabla / lista responsive:** concepto, fecha, categoría (icono + badge con `color_token`), medio de pago, monto original, impuestos ARS (si aplica), total equiv. ARS, estado y menú de acciones (editar, repetir, eliminar). Las cuotas de un plan solo se pueden repetir.
+* **Acceso rápido en el celular:** la barra inferior tiene «Nuevo» en todas las pantallas. Abre `/expenses?new=1`, que muestra el formulario vacío con el foco en el monto.
 * **Formulario de gasto (modal o panel lateral):**
+  * A la vista quedan **monto, concepto, categoría y medio de pago** (más la tarjeta, si se paga con una). Moneda, fecha, datos de USD, tipo de movimiento, etiquetas y notas están en **«Más opciones»**, que se abre sola cuando alguno de esos datos ya tiene valor o tiene un error.
   * Si se selecciona **`USD`**, despliega: `expense_origin`, `usd_settlement`, cotización BNA sugerida (con fecha y aviso si es de día hábil anterior), opción de sobrescribir cotización manualmente y **lista de impuestos sugeridos activables/desactivables**.
-  * Muestra en vivo la **vista previa calculada por el backend** (`POST /api/v1/expenses/preview`), desglosando capital USD, cada impuesto en ARS y total equivalente en ARS.
+  * Muestra en vivo la **vista previa calculada por el backend** (`POST /api/v1/expenses/preview`), desglosando capital USD, cada impuesto en ARS y total equivalente en ARS. No hay que pulsar nada: se pide medio segundo después de dejar de escribir, para no pasar el límite de pedidos.
+  * En un reintegro, el **gasto original** se elige con un buscador por concepto (desde 2 letras, 5 resultados con fecha y monto). Si ese gasto se eliminó, se avisa y se puede quitar el vínculo.
 * **Gestión de plantillas:** drawer o modal para elegir, crear, editar o borrar plantillas de carga rápida.
 * **Modal de importación CSV:** enlace para descargar la plantilla oficial, selector de archivo y tabla de errores detallados por fila/columna si falla la validación todo-o-nada.
 

@@ -93,6 +93,14 @@ describe("AppShell", () => {
     );
   });
 
+  it("offers to add an expense from any screen", () => {
+    renderAppShell();
+    expect(screen.getByRole("link", { name: "Nuevo gasto" })).toHaveAttribute(
+      "href",
+      "/expenses?new=1",
+    );
+  });
+
   it("shows due date alert badge when alerts are returned", async () => {
     renderAppShell();
 

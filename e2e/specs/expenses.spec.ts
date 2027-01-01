@@ -19,7 +19,6 @@ test("expenses flow: create with preview, edit, repeat, template, delete, reload
   await page.getByRole("button", { name: /nuevo gasto/i }).click();
   await page.getByLabel("Concepto", { exact: true }).fill("Supermercado Día");
   await page.getByLabel("Monto (ARS)").fill("12500.50");
-  await page.getByRole("button", { name: /vista previa/i }).click();
   await expect(page.getByText("Total $ 12.500,50")).toBeVisible();
   await page.getByRole("button", { name: /guardar gasto/i }).click();
 
