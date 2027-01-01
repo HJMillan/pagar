@@ -180,24 +180,6 @@ export function useDeleteExpenseMutation() {
   });
 }
 
-export function useRepeatExpenseMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const { data, error } = await apiClient.POST("/api/v1/expenses/{expense_id}/repeat", {
-        params: { path: { expense_id: id } },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "No se pudo repetir el gasto."));
-      }
-      return data;
-    },
-    onSuccess: () => {
-      invalidateExpenseDependents(queryClient);
-    },
-  });
-}
-
 export function useCreateTemplateMutation() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -1,6 +1,8 @@
+from datetime import date
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.card import CardStatement
@@ -36,10 +38,33 @@ class CardStatementRepository:
         result = await self._db.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def create(self, statement: CardStatement) -> CardStatement:
-        self._db.add(statement)
-        await self._db.flush()
-        return statement
+    async def create_if_absent(
+        self,
+        *,
+        card_id: UUID,
+        user_id: UUID,
+        statement_year: int,
+        statement_month: int,
+        closing_date: date,
+        due_date: date,
+    ) -> CardStatement | None:
+        """Create an open statement. Return None if a simultaneous request created it first."""
+        stmt = (
+            insert(CardStatement)
+            .values(
+                card_id=card_id,
+                user_id=user_id,
+                statement_year=statement_year,
+                statement_month=statement_month,
+                closing_date=closing_date,
+                due_date=due_date,
+                status="open",
+            )
+            .on_conflict_do_nothing(constraint="uq_card_statements_card_period")
+            .returning(CardStatement)
+        )
+        result = await self._db.execute(stmt)
+        return result.scalar_one_or_none()
 
     async def list_for_user(
         self,

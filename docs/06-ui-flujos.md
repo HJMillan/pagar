@@ -49,7 +49,7 @@
 * **Barra de acciones:** «Nuevo gasto», «Desde plantilla», «Importar CSV» y buscador por concepto.
 * **Panel de filtros:** rango de fechas o mes/año, categoría, etiqueta, moneda, medio de pago, origen USD, liquidación USD, tarjeta, estado y modo Devengado/Caja.
 * **En el celular:** la búsqueda queda siempre visible y el resto de los filtros se abre con el botón «Filtros», que indica cuántos hay activos.
-* **Tabla / lista responsive:** concepto, fecha, categoría (icono + badge con `color_token`), medio de pago, monto original, impuestos ARS (si aplica), total equiv. ARS, estado y menú de acciones (editar, repetir, eliminar).
+* **Tabla / lista responsive:** concepto, fecha, categoría (icono + badge con `color_token`), medio de pago, monto original, impuestos ARS (si aplica), total equiv. ARS, estado y menú de acciones (editar, repetir, eliminar). Las cuotas de un plan solo se pueden repetir.
 * **Formulario de gasto (modal o panel lateral):**
   * Si se selecciona **`USD`**, despliega: `expense_origin`, `usd_settlement`, cotización BNA sugerida (con fecha y aviso si es de día hábil anterior), opción de sobrescribir cotización manualmente y **lista de impuestos sugeridos activables/desactivables**.
   * Muestra en vivo la **vista previa calculada por el backend** (`POST /api/v1/expenses/preview`), desglosando capital USD, cada impuesto en ARS y total equivalente en ARS.
@@ -124,7 +124,7 @@ flowchart TD
 ### 3.3 Carga rápida (Plantillas) y Repetir gasto
 
 * **Plantilla:** Usuario pulsa «Desde plantilla» → selecciona una de `expense_templates` → el formulario se precarga → si es USD dispara `POST /expenses/preview` con la cotización vigente → usuario revisa y guarda.
-* **Repetir:** Usuario pulsa «Repetir» en un gasto existente → `POST /expenses/{id}/repeat` → el backend crea una copia con fecha de hoy (`America/Argentina/Buenos_Aires`) y cotización BNA actual → la UI ofrece editar si quiere ajustar el monto.
+* **Repetir:** Usuario pulsa «Repetir» en un gasto existente → el formulario se precarga con sus datos y fecha de hoy (`America/Argentina/Buenos_Aires`) → ajusta lo que necesite y guarda (`POST /expenses`, cotización BNA actual). Si la tarjeta fue eliminada, la pantalla pide elegir otra. `POST /expenses/{id}/repeat` aplica las mismas reglas sin pasar por el formulario.
 
 ### 3.4 Importación CSV (todo-o-nada)
 

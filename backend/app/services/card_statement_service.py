@@ -130,35 +130,43 @@ class CardStatementService:
         existing = await self._statements.get_by_card_and_period(
             card.id, user_id, statement_year, statement_month
         )
-        if existing is not None:
-            if require_mutable and existing.status == "paid":
+        if existing is None:
+            created = await self._statements.create_if_absent(
+                card_id=card.id,
+                user_id=user_id,
+                statement_year=statement_year,
+                statement_month=statement_month,
+                closing_date=compute_closing_date(
+                    statement_year, statement_month, card.closing_day
+                ),
+                due_date=compute_due_date(
+                    statement_year, statement_month, card.closing_day, card.due_day
+                ),
+            )
+            if created is not None:
+                created.card = card
+                return created
+            existing = await self._statements.get_by_card_and_period(
+                card.id, user_id, statement_year, statement_month
+            )
+            if existing is None:
                 raise AppError(
-                    code=ErrorCode.EXPENSE_STATEMENT_PAID,
-                    message=(
-                        "El resumen de este período ya está pagado. "
-                        "Reabrilo antes de agregar o modificar gastos."
-                    ),
-                    status_code=status.HTTP_409_CONFLICT,
-                    details={"statement_id": str(existing.id)},
+                    code=ErrorCode.COMMON_INTERNAL_ERROR,
+                    message="No se pudo abrir el resumen de la tarjeta.",
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
-            return existing
 
-        closing_dt = compute_closing_date(statement_year, statement_month, card.closing_day)
-        due_dt = compute_due_date(
-            statement_year, statement_month, card.closing_day, card.due_day
-        )
-        statement = CardStatement(
-            user_id=user_id,
-            card_id=card.id,
-            statement_year=statement_year,
-            statement_month=statement_month,
-            closing_date=closing_dt,
-            due_date=due_dt,
-            status="open",
-        )
-        await self._statements.create(statement)
-        statement.card = card
-        return statement
+        if require_mutable and existing.status == "paid":
+            raise AppError(
+                code=ErrorCode.EXPENSE_STATEMENT_PAID,
+                message=(
+                    "El resumen de este período ya está pagado. "
+                    "Reabrilo antes de agregar o modificar gastos."
+                ),
+                status_code=status.HTTP_409_CONFLICT,
+                details={"statement_id": str(existing.id)},
+            )
+        return existing
 
     async def _get_owned_statement(self, statement_id: UUID, user_id: UUID) -> CardStatement:
         statement = await self._statements.get_by_id_for_user(statement_id, user_id)

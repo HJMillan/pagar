@@ -72,7 +72,7 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | **AUTH** | `AUTH_REGISTRATION_DISABLED` | `403` | `ALLOW_PUBLIC_REGISTRATION=false`. |
 | **AUTH** | `AUTH_INVALID_CRON_SECRET` | `401` | Header `X-Cron-Secret` ausente o incorrecto. |
 | **EXPENSE** | `EXPENSE_INVALID_USD_FIELDS` | `422` | Faltan `expense_origin` o `usd_settlement` en gasto `USD` (o vienen en `ARS`). |
-| **EXPENSE** | `EXPENSE_CARD_REQUIRED` | `422` | `payment_method = credit_card` sin `card_id`. |
+| **EXPENSE** | `EXPENSE_CARD_REQUIRED` | `422` | `payment_method = credit_card` sin `card_id`, o repetir un gasto cuya tarjeta fue eliminada. |
 | **EXPENSE** | `EXPENSE_STATEMENT_PAID` | `409` | Gasto bloqueado porque su resumen está en estado `paid`. |
 | **EXPENSE** | `EXPENSE_PLAN_MANAGED` | `409` | Acción no permitida directamente sobre una cuota gestionada por un plan. |
 | **STATEMENT** | `STATEMENT_INVALID_TRANSITION` | `409` | Transición de estado inválida (ej. reabrir un resumen ya abierto). |
@@ -126,8 +126,8 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | `POST` | `/expenses` | `user` | Crea un gasto simple (`ARS` o `USD`). Asigna `card_statement` si es tarjeta. |
 | `GET` | `/expenses/{id}` | `user` | Detalle completo incluyendo `charges` y `tags`. |
 | `PUT` | `/expenses/{id}` | `user` | Edita un gasto (bloqueado si su resumen está `paid`). Conserva el snapshot salvo que cambien los datos indicados en `RN-03`. |
-| `DELETE` | `/expenses/{id}` | `user` | Soft-delete (`deleted_at`). Bloqueado si su resumen está `paid`. |
-| `POST` | `/expenses/{id}/repeat` | `user` | Clona un gasto con fecha de hoy (`America/Argentina/Buenos_Aires`) y cotización BNA vigente. |
+| `DELETE` | `/expenses/{id}` | `user` | Soft-delete (`deleted_at`). Bloqueado si su resumen está `paid` o si es la cuota de un plan. |
+| `POST` | `/expenses/{id}/repeat` | `user` | Clona un gasto o reintegro con fecha de hoy (`America/Argentina/Buenos_Aires`), cotización BNA vigente y los mismos cargos (`RN-10`). |
 | `GET` | `/expenses/import/template` | `user` | Descarga la plantilla CSV oficial de **pag.ar**. |
 | `POST` | `/expenses/import/csv` | `user` | Importa gastos simples desde CSV (`multipart/form-data`) con validación **todo-o-nada**. |
 

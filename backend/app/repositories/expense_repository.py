@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import and_, case, delete, extract, func, select
+from sqlalchemy import and_, case, delete, exists, extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import raiseload
 
@@ -39,6 +39,16 @@ class ExpenseRepository:
         )
         result = await self._db.execute(stmt)
         return result.scalar_one_or_none()
+
+    async def has_refunds(self, expense_id: UUID, user_id: UUID) -> bool:
+        stmt = select(
+            exists().where(
+                Expense.parent_expense_id == expense_id,
+                Expense.user_id == user_id,
+                Expense.deleted_at.is_(None),
+            )
+        )
+        return bool(await self._db.scalar(stmt))
 
     async def list_paginated_for_user(
         self,

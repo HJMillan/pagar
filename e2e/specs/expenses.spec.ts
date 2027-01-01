@@ -34,8 +34,11 @@ test("expenses flow: create with preview, edit, repeat, template, delete, reload
   await expect(page.getByText("Supermercado Carrefour")).toBeVisible();
   await expect(page.getByText("$ 18.000,00")).toBeVisible();
 
-  // Repeat expense (creates a second row)
+  // Repeat expense: opens a prefilled form, and saving it creates a second row
   await page.getByRole("button", { name: "Repetir Supermercado Carrefour" }).first().click();
+  await expect(page.getByLabel("Concepto", { exact: true })).toHaveValue("Supermercado Carrefour");
+  await expect(page.getByText("1 gasto encontrado")).toBeVisible();
+  await page.getByRole("button", { name: /guardar gasto/i }).click();
   await expect(page.getByText("2 gastos encontrados")).toBeVisible();
 
   // Create template and use it to prefill a new expense

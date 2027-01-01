@@ -53,7 +53,6 @@ import {
   useDeleteExpenseMutation,
   useExpenses,
   useExpenseTemplates,
-  useRepeatExpenseMutation,
   useTags,
 } from "@/features/expenses/useExpenses";
 import { cn } from "@/lib/utils";
@@ -80,6 +79,7 @@ export function ExpensesPage() {
   const [showTemplates, setShowTemplates] = useState(false);
   const [showCsvImport, setShowCsvImport] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [repeatedExpense, setRepeatedExpense] = useState<Expense | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<ExpenseTemplate | null>(null);
   const formContainerRef = useRef<HTMLDivElement>(null);
 
@@ -101,7 +101,7 @@ export function ExpensesPage() {
         block: "nearest",
       });
     }
-  }, [showForm, editingExpense]);
+  }, [showForm, editingExpense, repeatedExpense]);
 
   const [year, month] = monthFilter
     ? monthFilter.split("-").map((v) => Number(v))
@@ -162,7 +162,6 @@ export function ExpensesPage() {
 
   const deleteMutation = useDeleteExpenseMutation();
   const { confirm, confirmDialog } = useConfirm();
-  const repeatMutation = useRepeatExpenseMutation();
   const exportCsvMutation = useExportExpensesCsvMutation();
 
   const handleExportCsv = () => {
@@ -191,6 +190,7 @@ export function ExpensesPage() {
 
   const openNewForm = () => {
     setEditingExpense(null);
+    setRepeatedExpense(null);
     setSelectedTemplate(null);
     setShowTemplates(false);
     setShowForm(true);
@@ -198,6 +198,7 @@ export function ExpensesPage() {
 
   const openEditForm = (expense: Expense) => {
     setSelectedTemplate(null);
+    setRepeatedExpense(null);
     setEditingExpense(expense);
     setShowTemplates(false);
     setShowForm(true);
@@ -205,6 +206,7 @@ export function ExpensesPage() {
 
   const handleUseTemplate = (template: ExpenseTemplate) => {
     setEditingExpense(null);
+    setRepeatedExpense(null);
     setSelectedTemplate(template);
     setShowTemplates(false);
     setShowForm(true);
@@ -224,13 +226,23 @@ export function ExpensesPage() {
   };
 
   const handleRepeat = (expense: Expense) => {
-    repeatMutation.mutate(expense.id, {
-      onSuccess: () => toast.success(`«${expense.concept}» repetido con fecha de hoy.`),
-      onError: (err) => toast.error(err.message),
+    setEditingExpense(null);
+    setSelectedTemplate(null);
+    setRepeatedExpense({
+      ...expense,
+      card_id: cardsQuery.data?.some((card) => card.id === expense.card_id)
+        ? expense.card_id
+        : null,
+      category: expense.category?.is_deleted ? null : expense.category,
+      tags: expense.tags.filter((tag) => tagsQuery.data?.some((active) => active.id === tag.id)),
     });
+    setShowTemplates(false);
+    setShowForm(true);
   };
 
-  const actionError = deleteMutation.error?.message ?? repeatMutation.error?.message;
+  // Needed to know whether the card and tags of the repeated expense still exist.
+  const isRepeatDataPending = cardsQuery.isPending || tagsQuery.isPending;
+  const actionError = deleteMutation.error?.message;
   const items = expensesQuery.data?.items ?? [];
   const total = expensesQuery.data?.total ?? 0;
   const totalPages = expensesQuery.data?.total_pages ?? 0;
@@ -322,10 +334,12 @@ export function ExpensesPage() {
             categories={categoriesQuery.data ?? []}
             tags={tagsQuery.data ?? []}
             editingExpense={editingExpense}
+            repeatedExpense={repeatedExpense}
             selectedTemplate={selectedTemplate}
             onClose={() => {
               setShowForm(false);
               setEditingExpense(null);
+              setRepeatedExpense(null);
               setSelectedTemplate(null);
             }}
           />
@@ -530,20 +544,24 @@ export function ExpensesPage() {
                           label: "Repetir",
                           icon: <Copy className="size-4" />,
                           onClick: () => handleRepeat(expense),
-                          disabled: repeatMutation.isPending,
+                          disabled: isRepeatDataPending,
                         },
-                        {
-                          label: "Editar",
-                          icon: <Pencil className="size-4" />,
-                          onClick: () => openEditForm(expense),
-                        },
-                        {
-                          label: "Borrar",
-                          icon: <Trash2 className="size-4" />,
-                          variant: "destructive",
-                          onClick: () => void handleDelete(expense),
-                          disabled: deleteMutation.isPending,
-                        },
+                        ...(expense.installment_plan_id
+                          ? []
+                          : [
+                              {
+                                label: "Editar",
+                                icon: <Pencil className="size-4" />,
+                                onClick: () => openEditForm(expense),
+                              },
+                              {
+                                label: "Borrar",
+                                icon: <Trash2 className="size-4" />,
+                                variant: "destructive" as const,
+                                onClick: () => void handleDelete(expense),
+                                disabled: deleteMutation.isPending,
+                              },
+                            ]),
                       ]}
                     >
                       <div
@@ -645,31 +663,36 @@ export function ExpensesPage() {
                             variant="ghost"
                             size="icon"
                             aria-label={`Repetir ${expense.concept}`}
-                            title="Repetir gasto con fecha de hoy"
-                            disabled={repeatMutation.isPending}
+                            title="Repetir con fecha de hoy"
+                            disabled={isRepeatDataPending}
                             onClick={() => handleRepeat(expense)}
                           >
                             <Copy />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Editar ${expense.concept}`}
-                            title="Editar"
-                            onClick={() => openEditForm(expense)}
-                          >
-                            <Pencil />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Eliminar ${expense.concept}`}
-                            title="Eliminar"
-                            disabled={deleteMutation.isPending}
-                            onClick={() => void handleDelete(expense)}
-                          >
-                            <Trash2 />
-                          </Button>
+                          {/* Installments are managed from their plan, in Tarjetas. */}
+                          {expense.installment_plan_id ? null : (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Editar ${expense.concept}`}
+                                title="Editar"
+                                onClick={() => openEditForm(expense)}
+                              >
+                                <Pencil />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Eliminar ${expense.concept}`}
+                                title="Eliminar"
+                                disabled={deleteMutation.isPending}
+                                onClick={() => void handleDelete(expense)}
+                              >
+                                <Trash2 />
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </div>
                     </SwipeActionRow>

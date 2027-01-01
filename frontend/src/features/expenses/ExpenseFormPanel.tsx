@@ -104,10 +104,50 @@ const expenseFormSchema = z
 
 type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
 
+function toFormValues(expense: Expense): ExpenseFormValues {
+  return {
+    concept: expense.concept,
+    amount: toDecimalInput(expense.amount),
+    currency: expense.currency,
+    entry_type: expense.entry_type ?? "expense",
+    parent_expense_id: expense.parent_expense_id ?? "",
+    payment_method: expense.payment_method,
+    card_id: expense.card_id ?? "",
+    expense_origin: expense.expense_origin ?? "foreign_digital_service",
+    usd_settlement: expense.usd_settlement ?? "own_usd",
+    manual_exchange_rate:
+      expense.is_manual_rate && expense.exchange_rate ? toDecimalInput(expense.exchange_rate) : "",
+    category_id: expense.category?.id ?? "",
+    expense_date: expense.expense_date,
+    tag_ids: expense.tags.map((t) => t.id),
+    notes: expense.notes ?? "",
+  };
+}
+
+function getChargeRuleIds(expense: Expense): string[] {
+  return expense.charges.map((c) => c.charge_rule_id).filter((id): id is string => Boolean(id));
+}
+
+function getFormDescription(
+  repeatedExpense: Expense | null,
+  selectedTemplate: ExpenseTemplate | null,
+): string {
+  if (repeatedExpense) {
+    return repeatedExpense.payment_method === "credit_card" && !repeatedExpense.card_id
+      ? "Copia con fecha de hoy. La tarjeta original fue eliminada: elegí otra."
+      : "Copia con fecha de hoy. Ajustá lo que necesites antes de guardar.";
+  }
+  return selectedTemplate
+    ? `Precargado desde la plantilla «${selectedTemplate.name}».`
+    : "La conversión y los impuestos se calculan solos. Podés revisarlos en la vista previa.";
+}
+
 interface ExpenseFormPanelProps {
   categories: Category[];
   tags: Tag[];
   editingExpense: Expense | null;
+  /** Copy of an expense without what can no longer be used: a deleted card, category or tag. */
+  repeatedExpense: Expense | null;
   selectedTemplate: ExpenseTemplate | null;
   onClose: () => void;
 }
@@ -116,6 +156,7 @@ export function ExpenseFormPanel({
   categories,
   tags,
   editingExpense,
+  repeatedExpense,
   selectedTemplate,
   onClose,
 }: ExpenseFormPanelProps) {
@@ -159,29 +200,15 @@ export function ExpenseFormPanel({
   useEffect(() => {
     previewMutation.reset();
     if (editingExpense) {
-      reset({
-        concept: editingExpense.concept,
-        amount: toDecimalInput(editingExpense.amount),
-        currency: editingExpense.currency,
-        entry_type: editingExpense.entry_type ?? "expense",
-        parent_expense_id: editingExpense.parent_expense_id ?? "",
-        payment_method: editingExpense.payment_method,
-        card_id: editingExpense.card_id ?? "",
-        expense_origin: editingExpense.expense_origin ?? "foreign_digital_service",
-        usd_settlement: editingExpense.usd_settlement ?? "own_usd",
-        manual_exchange_rate:
-          editingExpense.is_manual_rate && editingExpense.exchange_rate
-            ? toDecimalInput(editingExpense.exchange_rate)
-            : "",
-        category_id: editingExpense.category?.id ?? "",
-        expense_date: editingExpense.expense_date,
-        tag_ids: editingExpense.tags.map((t) => t.id),
-        notes: editingExpense.notes ?? "",
-      });
-      const existingIds = editingExpense.charges
-        .map((c) => c.charge_rule_id)
-        .filter((id): id is string => Boolean(id));
-      setEnabledRuleIds(editingExpense.currency === "USD" ? existingIds : null);
+      reset(toFormValues(editingExpense));
+      setEnabledRuleIds(editingExpense.currency === "USD" ? getChargeRuleIds(editingExpense) : null);
+      return;
+    }
+    if (repeatedExpense) {
+      reset({ ...toFormValues(repeatedExpense), expense_date: getTodayArIso() });
+      // Without charges the user had turned them off; if all their rules are gone, use the defaults.
+      const ruleIds = getChargeRuleIds(repeatedExpense);
+      setEnabledRuleIds(ruleIds.length > 0 || repeatedExpense.charges.length === 0 ? ruleIds : null);
       return;
     }
     if (selectedTemplate) {
@@ -222,7 +249,7 @@ export function ExpenseFormPanel({
     });
     setEnabledRuleIds(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingExpense, selectedTemplate, defaultCurrency, reset]);
+  }, [editingExpense, repeatedExpense, selectedTemplate, defaultCurrency, reset]);
 
   const selectedTagIds = watch("tag_ids");
   const currentAmount = watch("amount");
@@ -269,7 +296,7 @@ export function ExpenseFormPanel({
         const activeIds = data.charges
           .filter((c) => c.enabled && c.charge_rule_id)
           .map((c) => c.charge_rule_id as string);
-        setEnabledRuleIds(currentCurrency === "USD" ? activeIds : null);
+        setEnabledRuleIds(activeIds);
       }
     } catch {
       // Displayed via previewMutation.error
@@ -339,14 +366,14 @@ export function ExpenseFormPanel({
           <CardTitle>
             {editingExpense
               ? "Editar gasto"
-              : currentCurrency === "USD"
-                ? "Nuevo gasto en USD"
-                : "Nuevo gasto en ARS"}
+              : repeatedExpense
+                ? "Repetir gasto"
+                : currentCurrency === "USD"
+                  ? "Nuevo gasto en USD"
+                  : "Nuevo gasto en ARS"}
           </CardTitle>
           <CardDescription>
-            {selectedTemplate
-              ? `Precargado desde la plantilla «${selectedTemplate.name}».`
-              : "La conversión y los impuestos se calculan solos. Podés revisarlos en la vista previa."}
+            {getFormDescription(repeatedExpense, selectedTemplate)}
           </CardDescription>
         </div>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar formulario">

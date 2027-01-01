@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { ExpensesPage } from "@/features/expenses/ExpensesPage";
 import { server } from "@/test/server";
+import { getTodayArIso } from "@/utils/format";
 
 const SAMPLE_CATEGORY = {
   id: "11111111-1111-1111-1111-111111111111",
@@ -68,6 +69,15 @@ const SAMPLE_EXPENSE = {
   notes: null,
   created_at: "2026-12-10T12:00:00Z",
   updated_at: "2026-12-10T12:00:00Z",
+};
+
+const REPEAT_CARD = {
+  id: "77777777-7777-4777-8777-777777777777",
+  name: "Visa",
+  closing_day: 25,
+  due_day: 5,
+  color_token: "category-1",
+  is_deleted: false,
 };
 
 function renderExpenses() {
@@ -460,6 +470,116 @@ describe("ExpensesPage", () => {
     // Another card means another statement, so that figure no longer applies
     await user.selectOptions(screen.getByLabelText("Tarjeta"), "Master");
     await waitFor(() => expect(screen.queryByText(/Resumen oficial/)).not.toBeInTheDocument());
+  });
+
+  function mockRepeat(items: unknown[], tags: unknown[] = [SAMPLE_TAG]) {
+    const createdBodies: Array<Record<string, unknown>> = [];
+    document.cookie = "csrf_token=repeat-csrf-token; path=/";
+    server.use(
+      http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
+      http.get("*/api/v1/tags", () => HttpResponse.json(tags)),
+      http.get("*/api/v1/cards", () => HttpResponse.json([REPEAT_CARD])),
+      http.get("*/api/v1/expense-templates", () => HttpResponse.json([])),
+      http.get("*/api/v1/expenses", () =>
+        HttpResponse.json({
+          items,
+          page: 1,
+          page_size: 10,
+          total: items.length,
+          total_pages: 1,
+        }),
+      ),
+      http.post("*/api/v1/expenses", async ({ request }) => {
+        createdBodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json(SAMPLE_EXPENSE, { status: 201 });
+      }),
+    );
+    return createdBodies;
+  }
+
+  it("repeats by opening a prefilled form, so it can be adjusted before saving", async () => {
+    const ruleId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const createdBodies = mockRepeat([
+      {
+        ...SAMPLE_EXPENSE,
+        entry_type: "refund",
+        charges: [
+          {
+            id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+            charge_rule_id: ruleId,
+            name: "Sellos",
+            percentage: "1.20",
+            calculation_base: "BASE_AMOUNT",
+            amount_ars: "150.01",
+          },
+        ],
+      },
+    ]);
+    const user = userEvent.setup();
+    renderExpenses();
+
+    await user.click(await screen.findByRole("button", { name: "Repetir Supermercado Día" }));
+    expect(await screen.findByText("Repetir gasto")).toBeInTheDocument();
+    expect(screen.getByLabelText("Fecha")).toHaveValue(getTodayArIso());
+    expect(createdBodies).toHaveLength(0);
+
+    const amount = screen.getByLabelText("Monto (ARS)");
+    await user.clear(amount);
+    await user.type(amount, "13000");
+    await user.click(screen.getByRole("button", { name: /guardar gasto/i }));
+    await waitFor(() => expect(createdBodies).toHaveLength(1));
+    expect(createdBodies[0]).toMatchObject({
+      concept: "Supermercado Día",
+      amount: "13000",
+      entry_type: "refund",
+      tag_ids: [SAMPLE_TAG.id],
+      enabled_charge_rule_ids: [ruleId],
+      expense_date: getTodayArIso(),
+    });
+  });
+
+  it("asks for another card when the original was deleted and adds no taxes", async () => {
+    const createdBodies = mockRepeat(
+      [
+        {
+          ...SAMPLE_EXPENSE,
+          payment_method: "credit_card",
+          card_id: "99999999-9999-4999-8999-999999999999",
+          category: { ...SAMPLE_EXPENSE.category, is_deleted: true },
+        },
+      ],
+      [],
+    );
+    const user = userEvent.setup();
+    renderExpenses();
+
+    await user.click(await screen.findByRole("button", { name: "Repetir Supermercado Día" }));
+    expect(await screen.findByText(/La tarjeta original fue eliminada/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /guardar gasto/i }));
+    expect(await screen.findByText("Seleccioná una tarjeta.")).toBeInTheDocument();
+    expect(createdBodies).toHaveLength(0);
+
+    await user.selectOptions(screen.getByLabelText("Tarjeta"), REPEAT_CARD.name);
+    await user.click(screen.getByRole("button", { name: /guardar gasto/i }));
+    await waitFor(() => expect(createdBodies).toHaveLength(1));
+    expect(createdBodies[0]).toMatchObject({
+      card_id: REPEAT_CARD.id,
+      category_id: null,
+      tag_ids: [],
+      enabled_charge_rule_ids: [],
+    });
+  });
+
+  it("does not offer to edit or delete a single installment", async () => {
+    mockRepeat([
+      { ...SAMPLE_EXPENSE, installment_plan_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee" },
+    ]);
+    renderExpenses();
+
+    expect(
+      await screen.findByRole("button", { name: "Repetir Supermercado Día" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(Editar|Eliminar) / })).not.toBeInTheDocument();
   });
 
   it("shows row-by-row error table when CSV import fails validation", async () => {

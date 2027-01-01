@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import date
 from decimal import Decimal
 from math import ceil
@@ -242,6 +242,7 @@ class ExpenseService:
         tag_ids: list[UUID],
         *,
         allow_deleted_category_id: UUID | None = None,
+        current_tag_ids: Collection[UUID] = (),
     ) -> list[UUID]:
         if category_id is not None:
             include_deleted = allow_deleted_category_id == category_id
@@ -256,9 +257,11 @@ class ExpenseService:
                 )
 
         unique_tag_ids = list(dict.fromkeys(tag_ids))
-        if unique_tag_ids:
-            found_tags = await self._tags.get_many_by_ids_for_user(unique_tag_ids, user_id)
-            if len(found_tags) != len(unique_tag_ids):
+        # The ones the expense already has are valid even if they were deleted since.
+        new_tag_ids = [tag_id for tag_id in unique_tag_ids if tag_id not in current_tag_ids]
+        if new_tag_ids:
+            found_tags = await self._tags.get_many_by_ids_for_user(new_tag_ids, user_id)
+            if len(found_tags) != len(new_tag_ids):
                 raise AppError(
                     code=ErrorCode.COMMON_NOT_FOUND,
                     message="Una o más etiquetas no existen o no te pertenecen.",
@@ -482,7 +485,7 @@ class ExpenseService:
         user_id: UUID,
         entry_type: str,
         parent_expense_id: UUID | None,
-        current_expense_id: UUID | None = None,
+        current: Expense | None = None,
     ) -> None:
         if entry_type == "expense" and parent_expense_id is not None:
             raise AppError(
@@ -490,9 +493,23 @@ class ExpenseService:
                 message="Solo los reintegros pueden vincularse a un gasto original.",
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             )
+        if (
+            current is not None
+            and entry_type == "refund"
+            and current.entry_type != "refund"
+            and await self._expenses.has_refunds(current.id, user_id)
+        ):
+            raise AppError(
+                code=ErrorCode.EXPENSE_INVALID_REFUND,
+                message="Este gasto tiene reintegros vinculados y no puede pasar a ser uno.",
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
         if parent_expense_id is None:
             return
-        if current_expense_id is not None and parent_expense_id == current_expense_id:
+        if current is not None and parent_expense_id == current.parent_expense_id:
+            # Already linked: it stays valid even if the original expense was deleted since.
+            return
+        if current is not None and parent_expense_id == current.id:
             raise AppError(
                 code=ErrorCode.EXPENSE_INVALID_REFUND,
                 message="Un reintegro no puede referenciarse a sí mismo.",
@@ -710,13 +727,14 @@ class ExpenseService:
             user_id=user_id,
             entry_type=payload.entry_type,
             parent_expense_id=payload.parent_expense_id,
-            current_expense_id=expense.id,
+            current=expense,
         )
         tag_ids = await self._validate_category_and_tags(
             user_id,
             payload.category_id,
             payload.tag_ids,
             allow_deleted_category_id=expense.category_id,
+            current_tag_ids={tag.id for tag in expense.tags},
         )
         pricing = ExpensePreviewRequest(
             amount=payload.amount,
@@ -817,6 +835,12 @@ class ExpenseService:
                 message="No se puede eliminar un gasto perteneciente a un resumen pagado.",
                 status_code=status.HTTP_409_CONFLICT,
             )
+        if expense.installment_plan_id is not None:
+            raise AppError(
+                code=ErrorCode.EXPENSE_PLAN_MANAGED,
+                message="Las cuotas no se eliminan de a una. Anulá el plan desde Tarjetas.",
+                status_code=status.HTTP_409_CONFLICT,
+            )
         await self._expenses.soft_delete(expense, utc_now())
         await self._db.commit()
 
@@ -838,6 +862,22 @@ class ExpenseService:
         enabled_rule_ids = [
             charge.charge_rule_id for charge in source.charges if charge.charge_rule_id is not None
         ]
+        # No charges means the user turned them off. If all their rules are gone, use the defaults.
+        enabled_charge_rule_ids = (
+            enabled_rule_ids if enabled_rule_ids or not source.charges else None
+        )
+        if source.card_id is not None:
+            card = await self._cards.get_by_id_for_user(source.card_id, user_id)
+            if card is None:
+                raise AppError(
+                    code=ErrorCode.EXPENSE_CARD_REQUIRED,
+                    message="La tarjeta de este gasto fue eliminada. Elegí otra para repetirlo.",
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                )
+        parent_expense_id = source.parent_expense_id
+        if parent_expense_id is not None:
+            parent = await self._expenses.get_by_id_for_user(parent_expense_id, user_id)
+            parent_expense_id = parent.id if parent is not None else None
         # Per RN-10: repeating a USD expense without manual rate fetches the latest BNA rate.
         keep_manual_rate = source.currency == "USD" and source.is_manual_rate
 
@@ -847,6 +887,8 @@ class ExpenseService:
                 concept=source.concept,
                 amount=source.amount,
                 currency=source.currency,  # type: ignore[arg-type]
+                entry_type=source.entry_type,  # type: ignore[arg-type]
+                parent_expense_id=parent_expense_id,
                 payment_method=source.payment_method,  # type: ignore[arg-type]
                 category_id=active_category_id,
                 card_id=source.card_id,
@@ -857,7 +899,7 @@ class ExpenseService:
                 quote_kind=source.quote_kind,  # type: ignore[arg-type]
                 rate_side=source.rate_side,  # type: ignore[arg-type]
                 manual_exchange_rate=source.exchange_rate if keep_manual_rate else None,
-                enabled_charge_rule_ids=enabled_rule_ids if enabled_rule_ids else None,
+                enabled_charge_rule_ids=enabled_charge_rule_ids,
                 notes=source.notes,
             ),
         )

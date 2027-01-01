@@ -15,7 +15,7 @@
 
 * **RF-18.1 Monto siempre positivo:** todo movimiento guarda `amount > 0` y `total_ars > 0` en base de datos. Prohibidos montos negativos.
 * **RF-18.2 Clasificación:** `entry_type` ∈ `expense` (default) | `refund`.
-* **RF-18.3 Gasto padre opcional:** un `refund` puede vincularse mediante `parent_expense_id` (`FK expenses.id ON DELETE SET NULL`) a un gasto original del mismo usuario. Un `expense` no puede tener `parent_expense_id`, y un `refund` no puede apuntar a otro `refund`.
+* **RF-18.3 Gasto padre opcional:** un `refund` puede vincularse mediante `parent_expense_id` (`FK expenses.id ON DELETE SET NULL`) a un gasto original del mismo usuario. Un `expense` no puede tener `parent_expense_id`, y un `refund` no puede apuntar a otro `refund`. Por eso un gasto con reintegros vinculados no puede pasar a `refund`. Si el gasto original se elimina, el reintegro se sigue pudiendo editar.
 * **RF-18.4 Fecha real de acreditación:** `expense_date` representa la fecha efectiva de acreditación del reintegro.
 * **RF-18.5 Impacto contable neto:** en Dashboard, Estadísticas, Presupuestos, Balance mensual, Resúmenes de tarjeta y Reportes (CSV/Excel/PDF), todo `refund` resta del gasto neto respetando `view_mode` (`accrual` | `cash`).
 

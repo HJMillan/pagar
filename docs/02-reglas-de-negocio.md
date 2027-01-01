@@ -216,7 +216,7 @@ open ──(confirmar cotización USD o cerrar)──▶ closed ──(marcar pa
    * Rango permitido: `1 <= starting_installment <= total_installments` (default `1`).
    * Si `starting_installment = 5` y `total_installments = 12`, el backend **solo crea las cuotas 5 a 12**, asignando la cuota `5` al resumen `first_statement` indicado y las restantes consecutivamente mes a mes, conservando la numeración real (`5/12`, `6/12`, …, `12/12`).
 4. **Cuotas en USD:** nacen en estado `pending_confirmation` (o `scheduled` si su resumen es futuro) usando la cotización base BNA vigente como estimación, y se confirman al cerrar/confirmar cada resumen.
-5. **Anulación del plan:** marca `status = cancelled` **únicamente** en las cuotas no pagadas (`status != paid`). Las cuotas ya pagadas permanecen intactas para preservar la historia real.
+5. **Anulación del plan:** marca `status = cancelled` **únicamente** en las cuotas no pagadas (`status != paid`). Las cuotas ya pagadas permanecen intactas para preservar la historia real. Una cuota suelta no se edita ni se elimina (`EXPENSE_PLAN_MANAGED`).
 6. **Invariante de suma:** para un plan nuevo (`starting_installment = 1`), la suma exacta de `amount` de sus cuotas generadas debe ser igual a `total_amount`.
 
 ---
@@ -282,6 +282,9 @@ open ──(confirmar cotización USD o cerrar)──▶ closed ──(marcar pa
 2. **Repetir gasto:** clona un gasto existente perteneciente al usuario creando un nuevo registro con:
    * `expense_date` = fecha actual en `America/Argentina/Buenos_Aires`;
    * si es `USD` y no se envía cotización manual, utiliza la última cotización BNA hábil disponible y recalcula impuestos con `charge_rules` vigentes.
+   * aplica solo los cargos que tenía el original: si no tenía ninguno, no agrega;
+   * conserva el tipo (`entry_type`) y, si sigue existiendo, el gasto original de un reintegro;
+   * si su tarjeta fue eliminada, hay que elegir otra (`EXPENSE_CARD_REQUIRED`).
 3. **Importación CSV (Etapa 6):**
    * Solo acepta el formato de la **plantilla CSV propia** descargable desde `GET /api/v1/expenses/import/template`.
    * Solo admite **gastos simples** en `ARS` o `USD` (no planes de cuotas).

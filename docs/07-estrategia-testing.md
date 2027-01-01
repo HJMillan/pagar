@@ -49,6 +49,8 @@ Cada caso debe probarse como test unitario parametrizado con `Decimal("100.00")`
 * Pagar y reabrir un resumen con USD sin cotización oficial los devuelve a `pending_confirmation`.
 * Editar un gasto USD conserva cotización, porcentajes y `status`, salvo los cambios indicados en `RN-03`; pasar de USD con tarjeta a ARS (o al revés) actualiza `status`.
 * Confirmar un resumen conserva el cargo de una regla fiscal eliminada o desactivada.
+* Eliminar una cuota suelta devuelve `409` (`EXPENSE_PLAN_MANAGED`).
+* Dos consumos simultáneos en un período sin resumen comparten un único `card_statement`.
 * Anular plan cambia a `cancelled` únicamente las cuotas no pagadas, conservando intactas las cuotas `paid`.
 
 ### 2.3 Aislamiento multiusuario y seguridad (`RN-09`)
