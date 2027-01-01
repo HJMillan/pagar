@@ -23,7 +23,7 @@
 ### RF-16 — Exportación CSV de gastos filtrados
 
 * Descarga en UTF-8 con BOM (`utf-8-sig`) compatible con Excel/LibreOffice/Google Sheets.
-* Aplica exactamente los mismos filtros y `view_mode` que `GET /api/v1/statistics`.
+* Aplica exactamente los mismos filtros y `view_mode` que `GET /api/v1/statistics` y, además, etiqueta (`tag_id`) y tipo de movimiento (`entry_type`), para que el archivo respete todos los filtros de `/expenses`.
 * Desglosa siempre `moneda`, `monto_original`, `cotizacion_base`, `base_ars`, `impuestos_ars` y `total_ars`.
 * Sanitiza celdas de texto libre para prevenir *CSV formula injection* (`=`, `+`, `-`, `@`, `\t`, `\r`).
 

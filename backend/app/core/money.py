@@ -2,11 +2,18 @@ from datetime import date, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from fastapi import status
+
 from app.core.clock import utc_now
+from app.core.errors import AppError, ErrorCode
 
 MONEY_QUANT = Decimal("0.01")
 RATE_QUANT = Decimal("0.0001")
 PERCENTAGE_QUANT = Decimal("0.01")
+
+# Limits of NUMERIC(14, 2) and NUMERIC(14, 4).
+MAX_MONEY_AMOUNT = Decimal("999999999999.99")
+MAX_EXCHANGE_RATE = Decimal("9999999999.9999")
 
 ALLOWED_COLOR_TOKENS: frozenset[str] = frozenset(
     {
@@ -36,6 +43,17 @@ def round_money(value: Decimal) -> Decimal:
 
 def round_rate(value: Decimal) -> Decimal:
     return value.quantize(RATE_QUANT, rounding=ROUND_HALF_UP)
+
+
+def ensure_storable_total(total: Decimal) -> Decimal:
+    """Reject a computed total above the column limit before it reaches the database."""
+    if total > MAX_MONEY_AMOUNT:
+        raise AppError(
+            code=ErrorCode.COMMON_VALIDATION_ERROR,
+            message="El total supera el máximo permitido. Revisá el monto y la cotización.",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+    return total
 
 
 def round_percentage(value: Decimal) -> Decimal:

@@ -434,7 +434,7 @@ class AnalyticsService:
             ref_last = calendar.monthrange(ref_year, ref_month)[1]
             yoy_cur_start = date(ref_year, ref_month, 1)
             yoy_cur_end = date(ref_year, ref_month, ref_last)
-            prev_y = ref_year - 1
+            prev_y, _ = add_months(ref_year, ref_month, -12)
             prev_last = calendar.monthrange(prev_y, ref_month)[1]
             yoy_prev_start = date(prev_y, ref_month, 1)
             yoy_prev_end = date(prev_y, ref_month, prev_last)

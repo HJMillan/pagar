@@ -48,10 +48,12 @@ class ReportService:
         date_from: date | None = None,
         date_to: date | None = None,
         category_id: UUID | None = None,
+        tag_id: UUID | None = None,
         currency: str | None = None,
         payment_method: str | None = None,
         expense_origin: str | None = None,
         card_id: UUID | None = None,
+        entry_type: str | None = None,
         search: str | None = None,
     ) -> tuple[bytes, str]:
         effective_mode = await self._resolve_view_mode(user_id, view_mode)
@@ -61,10 +63,12 @@ class ReportService:
             date_from=date_from,
             date_to=date_to,
             category_id=category_id,
+            tag_id=tag_id,
             currency=currency,
             payment_method=payment_method,
             expense_origin=expense_origin,
             card_id=card_id,
+            entry_type=entry_type,
             search=search,
         )
         cards = await self._cards.list_by_user(user_id, include_deleted=True)

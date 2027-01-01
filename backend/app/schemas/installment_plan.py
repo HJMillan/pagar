@@ -11,6 +11,8 @@ from app.schemas.expense import (
     MAX_LIST_ITEMS,
     MAX_MONEY_AMOUNT,
     MAX_NOTES_LENGTH,
+    MIN_EXCHANGE_RATE,
+    MIN_MONEY_AMOUNT,
     Concept,
     Currency,
     ExpenseCategorySummary,
@@ -32,10 +34,10 @@ class InstallmentPlanCreateRequest(BaseModel):
     currency: Currency = "ARS"
     input_mode: InstallmentInputMode = "total"
     total_amount: Decimal | None = Field(
-        default=None, gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False
+        default=None, ge=MIN_MONEY_AMOUNT, le=MAX_MONEY_AMOUNT, allow_inf_nan=False
     )
     installment_amount: Decimal | None = Field(
-        default=None, gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False
+        default=None, ge=MIN_MONEY_AMOUNT, le=MAX_MONEY_AMOUNT, allow_inf_nan=False
     )
     total_installments: int = Field(ge=2, le=120)
     starting_installment: int = Field(default=1, ge=1, le=120)
@@ -44,7 +46,7 @@ class InstallmentPlanCreateRequest(BaseModel):
     expense_origin: ExpenseOrigin | None = None
     usd_settlement: UsdSettlement | None = None
     manual_exchange_rate: Decimal | None = Field(
-        default=None, gt=Decimal("0"), le=MAX_EXCHANGE_RATE, allow_inf_nan=False
+        default=None, ge=MIN_EXCHANGE_RATE, le=MAX_EXCHANGE_RATE, allow_inf_nan=False
     )
     enabled_charge_rule_ids: list[UUID] | None = Field(default=None, max_length=MAX_LIST_ITEMS)
     notes: str | None = Field(default=None, max_length=MAX_NOTES_LENGTH)

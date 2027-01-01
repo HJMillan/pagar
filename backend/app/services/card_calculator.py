@@ -1,12 +1,12 @@
 import calendar
 from dataclasses import dataclass
-from datetime import date
+from datetime import MAXYEAR, MINYEAR, date
 from decimal import Decimal
 
 from fastapi import status
 
 from app.core.errors import AppError, ErrorCode
-from app.core.money import round_money
+from app.core.money import ensure_storable_total, round_money
 
 MAX_INSTALLMENTS = 120
 
@@ -29,9 +29,20 @@ class InstallmentScheduleResult:
     items: list[ScheduledInstallment]
 
 
+def date_out_of_range_error() -> AppError:
+    return AppError(
+        code=ErrorCode.COMMON_VALIDATION_ERROR,
+        message="La fecha está fuera del rango permitido.",
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+    )
+
+
 def add_months(year: int, month: int, offset: int) -> tuple[int, int]:
     total_months = year * 12 + (month - 1) + offset
-    return total_months // 12, (total_months % 12) + 1
+    year, month_index = divmod(total_months, 12)
+    if not MINYEAR <= year <= MAXYEAR:
+        raise date_out_of_range_error()
+    return year, month_index + 1
 
 
 def compute_closing_date(year: int, month: int, closing_day: int) -> date:
@@ -129,7 +140,9 @@ def compute_installment_schedule(
             )
         base_installment = round_money(installment_amount)
         last_installment = base_installment
-        resolved_total = round_money(base_installment * Decimal(total_installments))
+        resolved_total = ensure_storable_total(
+            round_money(base_installment * Decimal(total_installments))
+        )
     else:
         raise AppError(
             code=ErrorCode.INSTALLMENT_INVALID_RANGE,

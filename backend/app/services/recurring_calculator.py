@@ -2,10 +2,11 @@ import calendar
 from datetime import date, timedelta
 from typing import Literal
 
-from app.services.card_calculator import add_months
+from app.services.card_calculator import add_months, date_out_of_range_error
 
 DueStatus = Literal["completed", "overdue", "due_today", "due_soon", "upcoming"]
 
+_WEEK_DAYS: dict[str, int] = {"weekly": 7, "biweekly": 14}
 _MONTH_OFFSETS: dict[str, int] = {
     "monthly": 1,
     "quarterly": 3,
@@ -20,10 +21,11 @@ def compute_next_due_date(
     day_of_month: int | None = None,
 ) -> date:
     """Compute next due date preserving anchor day_of_month for calendar-month frequencies."""
-    if frequency == "weekly":
-        return current_due + timedelta(days=7)
-    if frequency == "biweekly":
-        return current_due + timedelta(days=14)
+    if frequency in _WEEK_DAYS:
+        try:
+            return current_due + timedelta(days=_WEEK_DAYS[frequency])
+        except OverflowError as exc:
+            raise date_out_of_range_error() from exc
     offset = _MONTH_OFFSETS.get(frequency)
     if offset is None:
         raise ValueError(f"Unsupported recurring frequency: {frequency}")

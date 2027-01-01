@@ -9,7 +9,7 @@ from app.core.database import get_db
 from app.core.deps import enforce_rate_limit, get_current_user
 from app.models.user import User
 from app.schemas.analytics import ViewMode
-from app.schemas.expense import Currency, ExpenseOrigin, PaymentMethod
+from app.schemas.expense import Currency, EntryType, ExpenseOrigin, PaymentMethod
 from app.services.report_service import ReportService
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -40,10 +40,12 @@ async def export_expenses_csv(
     date_from: Annotated[date | None, Query()] = None,
     date_to: Annotated[date | None, Query()] = None,
     category_id: Annotated[UUID | None, Query()] = None,
+    tag_id: Annotated[UUID | None, Query()] = None,
     currency: Annotated[Currency | None, Query()] = None,
     payment_method: Annotated[PaymentMethod | None, Query()] = None,
     expense_origin: Annotated[ExpenseOrigin | None, Query()] = None,
     card_id: Annotated[UUID | None, Query()] = None,
+    entry_type: Annotated[EntryType | None, Query()] = None,
     search: Annotated[str | None, Query(max_length=160)] = None,
     view_mode: Annotated[ViewMode | None, Query()] = None,
     current_user: User = Depends(get_current_user),  # noqa: B008
@@ -56,10 +58,12 @@ async def export_expenses_csv(
         date_from=date_from,
         date_to=date_to,
         category_id=category_id,
+        tag_id=tag_id,
         currency=currency,
         payment_method=payment_method,
         expense_origin=expense_origin,
         card_id=card_id,
+        entry_type=entry_type,
         search=search,
     )
     return Response(

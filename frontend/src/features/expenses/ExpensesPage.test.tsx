@@ -209,6 +209,43 @@ describe("ExpensesPage", () => {
     expect(screen.getByRole("button", { name: "Filtros (1)" })).toBeInTheDocument();
   });
 
+  it("exports with the same tag and type filters as the list", async () => {
+    let listQuery = new URLSearchParams();
+    let exportQuery = new URLSearchParams();
+    server.use(
+      http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
+      http.get("*/api/v1/tags", () => HttpResponse.json([SAMPLE_TAG])),
+      http.get("*/api/v1/cards", () => HttpResponse.json([])),
+      http.get("*/api/v1/expense-templates", () => HttpResponse.json([])),
+      http.get("*/api/v1/expenses", ({ request }) => {
+        listQuery = new URL(request.url).searchParams;
+        return HttpResponse.json({
+          items: [SAMPLE_EXPENSE],
+          page: 1,
+          page_size: 10,
+          total: 1,
+          total_pages: 1,
+        });
+      }),
+      http.get("*/api/v1/reports/expenses.csv", ({ request }) => {
+        exportQuery = new URL(request.url).searchParams;
+        return new HttpResponse("fecha_gasto\n", { headers: { "Content-Type": "text/csv" } });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderExpenses();
+    await screen.findByRole("option", { name: SAMPLE_TAG.name });
+    await user.selectOptions(screen.getByLabelText("Filtrar por etiqueta"), SAMPLE_TAG.id);
+    await user.selectOptions(screen.getByLabelText("Filtrar por tipo de movimiento"), "refund");
+    await waitFor(() => expect(listQuery.get("entry_type")).toBe("refund"));
+    await user.click(screen.getByRole("button", { name: /Exportar CSV/ }));
+
+    await waitFor(() => expect(exportQuery.get("entry_type")).toBe("refund"));
+    expect(exportQuery.get("tag_id")).toBe(SAMPLE_TAG.id);
+    expect(listQuery.get("tag_id")).toBe(SAMPLE_TAG.id);
+  });
+
   it("asks for confirmation before deleting an expense", async () => {
     let deleteCalls = 0;
     server.use(

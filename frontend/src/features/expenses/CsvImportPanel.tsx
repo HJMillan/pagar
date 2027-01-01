@@ -85,7 +85,8 @@ export function CsvImportPanel({ onClose }: CsvImportPanelProps) {
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border bg-secondary/30 px-4 py-3 text-sm">
             <span className="text-muted-foreground">
-              Usá la plantilla oficial con los encabezados exactos de pag.ar.
+              Usá la plantilla oficial con los encabezados exactos de pag.ar. Escribí los montos sin
+              separador de miles: 12500.50.
             </span>
             <a
               href={templateUrl}

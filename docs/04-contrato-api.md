@@ -60,7 +60,7 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 
 | Dominio | Código | HTTP | Significado |
 | --- | --- | :---: | --- |
-| **COMMON** | `COMMON_VALIDATION_ERROR` | `422` | Error de validación de esquema/tipos (Pydantic). |
+| **COMMON** | `COMMON_VALIDATION_ERROR` | `422` | Error de validación de esquema/tipos (Pydantic), o un valor que no se puede guardar: total mayor al máximo, fecha fuera de rango o texto con caracteres nulos. |
 | **COMMON** | `COMMON_NOT_FOUND` | `404` | Recurso inexistente o perteneciente a otro usuario. |
 | **COMMON** | `COMMON_CONFLICT` | `409` | Violación de unicidad (ej. nombre duplicado). |
 | **COMMON** | `COMMON_INTERNAL_ERROR` | `500` | Error inesperado (registrado en Sentry). |
@@ -82,7 +82,7 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | **RATE** | `RATE_NOT_AVAILABLE` | `404` | No existe cotización en `exchange_rates` para resolver la conversión. |
 | **RATE** | `RATE_SYNC_FAILED` | `502` | Fallaron scraper BNA y fallback API pública (se conserva última hábil). |
 | **CHARGE_RULE** | `CHARGE_RULE_INVALID_DATES` | `422` | `valid_to < valid_from`. |
-| **CSV** | `CSV_INVALID_FORMAT` | `422` | Encabezados inválidos, codificación incorrecta o archivo excede límites. |
+| **CSV** | `CSV_INVALID_FORMAT` | `422` | Encabezados inválidos, codificación incorrecta, archivo ilegible o que excede límites. |
 | **CSV** | `CSV_VALIDATION_FAILED` | `422` | Una o más filas fallaron (validación todo-o-nada); `details.errors` lista cada línea. |
 
 ---

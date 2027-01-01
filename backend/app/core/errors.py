@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
@@ -165,6 +166,20 @@ def register_exception_handlers(app: FastAPI) -> None:
                 message="Los datos enviados no son válidos.",
                 details={"errors": sanitized_errors},
                 request_id=get_request_id(request),
+            ),
+        )
+
+    @app.exception_handler(DataError)
+    async def data_error_handler(request: Request, exc: DataError) -> JSONResponse:
+        """PostgreSQL rejected a value, such as text with a NUL character."""
+        request_id = get_request_id(request)
+        capture_exception(exc, tags={"request_id": request_id, "path": request.url.path})
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content=build_error_payload(
+                code=ErrorCode.COMMON_VALIDATION_ERROR,
+                message="Uno de los datos tiene un valor que no se puede guardar.",
+                request_id=request_id,
             ),
         )
 

@@ -289,4 +289,6 @@ open ──(confirmar cotización USD o cerrar)──▶ closed ──(marcar pa
    * Solo acepta el formato de la **plantilla CSV propia** descargable desde `GET /api/v1/expenses/import/template`.
    * Solo admite **gastos simples** en `ARS` o `USD` (no planes de cuotas).
    * **Atomicidad todo-o-nada:** se validan todas las filas antes de insertar; si una sola fila tiene error, la transacción completa se aborta y se retorna la lista de errores por línea y campo.
+   * **Números:** acepta `1234`, `1234.56`, `1234,56`, `1.234,56` y `1.234.567`. Un número como `1.234` o `1,234` se rechaza por ambiguo (podría ser 1234 o 1,23), igual que en los formularios. Si el valor lleva coma, la celda va entre comillas.
+   * Una fila con más celdas que columnas se informa como error: suele ser un texto o un número con coma sin comillas.
    * El límite máximo de filas y tamaño de archivo se configura mediante variables de entorno (`CSV_MAX_ROWS`, `CSV_MAX_FILE_BYTES`).

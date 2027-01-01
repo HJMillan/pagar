@@ -7,10 +7,12 @@ export interface ExportCsvFilters {
   dateFrom?: string;
   dateTo?: string;
   categoryId?: string;
+  tagId?: string;
   currency?: "ARS" | "USD" | "";
   paymentMethod?: "cash" | "debit" | "transfer_wallet" | "credit_card" | "";
   expenseOrigin?: "local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt" | "";
   cardId?: string;
+  entryType?: "expense" | "refund" | "";
   search?: string;
   viewMode: ViewMode;
 }
@@ -66,10 +68,12 @@ export function useExportExpensesCsvMutation() {
             date_from: filters.dateFrom || undefined,
             date_to: filters.dateTo || undefined,
             category_id: filters.categoryId || undefined,
+            tag_id: filters.tagId || undefined,
             currency: filters.currency || undefined,
             payment_method: filters.paymentMethod || undefined,
             expense_origin: filters.expenseOrigin || undefined,
             card_id: filters.cardId || undefined,
+            entry_type: filters.entryType || undefined,
             search: filters.search || undefined,
             view_mode: filters.viewMode,
           },

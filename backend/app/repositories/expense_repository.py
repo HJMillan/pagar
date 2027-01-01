@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import and_, case, delete, exists, extract, func, select
+from sqlalchemy import ColumnElement, and_, case, delete, exists, extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import raiseload
 
@@ -20,6 +20,19 @@ class StatementTotals(NamedTuple):
     total_usd_capital: Decimal
     pending_usd_count: int
     active_count: int
+
+
+def _has_tag(tag_id: UUID, user_id: UUID) -> ColumnElement[bool]:
+    return (
+        select(ExpenseTag.expense_id)
+        .join(Tag, Tag.id == ExpenseTag.tag_id)
+        .where(
+            ExpenseTag.expense_id == Expense.id,
+            ExpenseTag.tag_id == tag_id,
+            Tag.user_id == user_id,
+        )
+        .exists()
+    )
 
 
 class ExpenseRepository:
@@ -116,17 +129,7 @@ class ExpenseRepository:
             term = f"%{escaped}%"
             filters.append(Expense.concept.ilike(term, escape="\\"))
         if tag_id is not None:
-            tag_exists = (
-                select(ExpenseTag.expense_id)
-                .join(Tag, Tag.id == ExpenseTag.tag_id)
-                .where(
-                    ExpenseTag.expense_id == Expense.id,
-                    ExpenseTag.tag_id == tag_id,
-                    Tag.user_id == user_id,
-                )
-                .exists()
-            )
-            filters.append(tag_exists)
+            filters.append(_has_tag(tag_id, user_id))
 
         count_stmt = select(func.count(Expense.id))
         if view_mode == "cash":
@@ -159,10 +162,12 @@ class ExpenseRepository:
         date_from: date | None = None,
         date_to: date | None = None,
         category_id: UUID | None = None,
+        tag_id: UUID | None = None,
         currency: str | None = None,
         payment_method: str | None = None,
         expense_origin: str | None = None,
         card_id: UUID | None = None,
+        entry_type: str | None = None,
         search: str | None = None,
         with_details: bool = True,
     ) -> list[tuple[Expense, date]]:
@@ -196,6 +201,10 @@ class ExpenseRepository:
             filters.append(Expense.expense_origin == expense_origin)
         if card_id is not None:
             filters.append(Expense.card_id == card_id)
+        if entry_type is not None:
+            filters.append(Expense.entry_type == entry_type)
+        if tag_id is not None:
+            filters.append(_has_tag(tag_id, user_id))
         if search and search.strip():
             escaped = (
                 search.strip()

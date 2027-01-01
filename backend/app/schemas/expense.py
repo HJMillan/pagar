@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints
 
+from app.core.money import MAX_EXCHANGE_RATE, MAX_MONEY_AMOUNT, MONEY_QUANT, RATE_QUANT
+
 Currency = Literal["ARS", "USD"]
 EntryType = Literal["expense", "refund"]
 PaymentMethod = Literal["cash", "debit", "transfer_wallet", "credit_card"]
@@ -24,8 +26,9 @@ ExpenseStatus = Literal[
 ]
 CalculationBase = Literal["BASE_AMOUNT", "AMOUNT_WITH_TAX"]
 
-MAX_MONEY_AMOUNT = Decimal("999999999999.99")
-MAX_EXCHANGE_RATE = Decimal("9999999999.9999")
+# Smaller values would be rounded to zero.
+MIN_MONEY_AMOUNT = MONEY_QUANT
+MIN_EXCHANGE_RATE = RATE_QUANT
 MAX_NOTES_LENGTH = 1000
 MAX_LIST_ITEMS = 100
 
@@ -70,7 +73,7 @@ class ExpenseChargeResponse(BaseModel):
 
 
 class ExpensePreviewRequest(BaseModel):
-    amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
+    amount: Decimal = Field(ge=MIN_MONEY_AMOUNT, le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency
     payment_method: PaymentMethod
     expense_origin: ExpenseOrigin | None = None
@@ -79,7 +82,7 @@ class ExpensePreviewRequest(BaseModel):
     quote_kind: Literal["billete", "divisa"] | None = None
     rate_side: Literal["buy", "sell"] | None = None
     manual_exchange_rate: Decimal | None = Field(
-        default=None, gt=Decimal("0"), le=MAX_EXCHANGE_RATE, allow_inf_nan=False
+        default=None, ge=MIN_EXCHANGE_RATE, le=MAX_EXCHANGE_RATE, allow_inf_nan=False
     )
     enabled_charge_rule_ids: list[UUID] | None = Field(default=None, max_length=MAX_LIST_ITEMS)
     card_id: UUID | None = None
@@ -113,7 +116,7 @@ class ExpensePreviewResponse(BaseModel):
 
 class ExpenseCreateRequest(BaseModel):
     concept: Concept
-    amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
+    amount: Decimal = Field(ge=MIN_MONEY_AMOUNT, le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency = "ARS"
     entry_type: EntryType = "expense"
     parent_expense_id: UUID | None = None
@@ -127,7 +130,7 @@ class ExpenseCreateRequest(BaseModel):
     quote_kind: Literal["billete", "divisa"] | None = None
     rate_side: Literal["buy", "sell"] | None = None
     manual_exchange_rate: Decimal | None = Field(
-        default=None, gt=Decimal("0"), le=MAX_EXCHANGE_RATE, allow_inf_nan=False
+        default=None, ge=MIN_EXCHANGE_RATE, le=MAX_EXCHANGE_RATE, allow_inf_nan=False
     )
     enabled_charge_rule_ids: list[UUID] | None = Field(default=None, max_length=MAX_LIST_ITEMS)
     notes: str | None = Field(default=None, max_length=MAX_NOTES_LENGTH)
@@ -135,7 +138,7 @@ class ExpenseCreateRequest(BaseModel):
 
 class ExpenseUpdateRequest(BaseModel):
     concept: Concept
-    amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
+    amount: Decimal = Field(ge=MIN_MONEY_AMOUNT, le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency = "ARS"
     entry_type: EntryType = "expense"
     parent_expense_id: UUID | None = None
@@ -149,7 +152,7 @@ class ExpenseUpdateRequest(BaseModel):
     quote_kind: Literal["billete", "divisa"] | None = None
     rate_side: Literal["buy", "sell"] | None = None
     manual_exchange_rate: Decimal | None = Field(
-        default=None, gt=Decimal("0"), le=MAX_EXCHANGE_RATE, allow_inf_nan=False
+        default=None, ge=MIN_EXCHANGE_RATE, le=MAX_EXCHANGE_RATE, allow_inf_nan=False
     )
     enabled_charge_rule_ids: list[UUID] | None = Field(default=None, max_length=MAX_LIST_ITEMS)
     notes: str | None = Field(default=None, max_length=MAX_NOTES_LENGTH)

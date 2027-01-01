@@ -2,7 +2,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
 
-from app.core.money import round_money, round_percentage
+from fastapi import status
+
+from app.core.errors import AppError, ErrorCode
+from app.core.money import ensure_storable_total, round_money, round_percentage
 
 BudgetStatusKind = Literal["ok", "warning", "exceeded"]
 
@@ -56,7 +59,14 @@ def calculate_income_ars(
         return round_money(amount)
     if exchange_rate is None or exchange_rate <= Decimal("0"):
         raise ValueError("USD income requires a positive base exchange_rate.")
-    return round_money(amount * exchange_rate)
+    amount_ars = ensure_storable_total(round_money(amount * exchange_rate))
+    if amount_ars <= Decimal("0"):
+        raise AppError(
+            code=ErrorCode.COMMON_VALIDATION_ERROR,
+            message="El total en pesos es menor a un centavo. Revisá el monto y la cotización.",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+    return amount_ars
 
 
 def calculate_monthly_balance(

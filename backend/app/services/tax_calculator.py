@@ -6,7 +6,7 @@ from sys import maxsize
 from typing import Protocol
 from uuid import UUID
 
-from app.core.money import round_money, round_percentage, round_rate
+from app.core.money import ensure_storable_total, round_money, round_percentage, round_rate
 
 
 class ChargeRuleLike(Protocol):
@@ -220,7 +220,7 @@ def calculate_expense_taxes(
         )
 
     charges_ars = round_money(running_charges)
-    total_ars = round_money(base_amount_ars + charges_ars)
+    total_ars = ensure_storable_total(round_money(base_amount_ars + charges_ars))
 
     capital_currency = "USD" if currency == "USD" and usd_settlement == "own_usd" else "ARS"
     capital_amount = rounded_amount if capital_currency == "USD" else base_amount_ars

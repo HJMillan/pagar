@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field
 from app.schemas.expense import (
     MAX_EXCHANGE_RATE,
     MAX_MONEY_AMOUNT,
+    MIN_EXCHANGE_RATE,
+    MIN_MONEY_AMOUNT,
     Concept,
     Currency,
     ExpenseCategorySummary,
@@ -31,7 +33,7 @@ ReminderStatus = Literal["pending", "completed", "dismissed"]
 class RecurringExpenseCreateRequest(BaseModel):
     concept: Concept
     kind: RecurringKind = "recurring"
-    amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
+    amount: Decimal = Field(ge=MIN_MONEY_AMOUNT, le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency = "ARS"
     payment_method: PaymentMethod
     category_id: UUID | None = None
@@ -52,7 +54,7 @@ class RecurringExpenseCreateRequest(BaseModel):
 class RecurringExpenseUpdateRequest(BaseModel):
     concept: Concept
     kind: RecurringKind = "recurring"
-    amount: Decimal = Field(gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
+    amount: Decimal = Field(ge=MIN_MONEY_AMOUNT, le=MAX_MONEY_AMOUNT, allow_inf_nan=False)
     currency: Currency = "ARS"
     payment_method: PaymentMethod
     category_id: UUID | None = None
@@ -101,11 +103,11 @@ class RecurringExpenseResponse(BaseModel):
 
 class RecurringGenerateRequest(BaseModel):
     amount: Decimal | None = Field(
-        default=None, gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False
+        default=None, ge=MIN_MONEY_AMOUNT, le=MAX_MONEY_AMOUNT, allow_inf_nan=False
     )
     expense_date: date | None = None
     manual_exchange_rate: Decimal | None = Field(
-        default=None, gt=Decimal("0"), le=MAX_EXCHANGE_RATE, allow_inf_nan=False
+        default=None, ge=MIN_EXCHANGE_RATE, le=MAX_EXCHANGE_RATE, allow_inf_nan=False
     )
     notes: str | None = Field(default=None, max_length=1000)
 
@@ -134,7 +136,7 @@ class ReminderCreateRequest(BaseModel):
     title: str = Field(min_length=1, max_length=160)
     due_date: date
     amount: Decimal | None = Field(
-        default=None, gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False
+        default=None, ge=MIN_MONEY_AMOUNT, le=MAX_MONEY_AMOUNT, allow_inf_nan=False
     )
     currency: Currency = "ARS"
     category_id: UUID | None = None
@@ -146,7 +148,7 @@ class ReminderUpdateRequest(BaseModel):
     title: str = Field(min_length=1, max_length=160)
     due_date: date
     amount: Decimal | None = Field(
-        default=None, gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False
+        default=None, ge=MIN_MONEY_AMOUNT, le=MAX_MONEY_AMOUNT, allow_inf_nan=False
     )
     currency: Currency = "ARS"
     category_id: UUID | None = None

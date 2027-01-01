@@ -8,6 +8,7 @@ from app.schemas.expense import (
     MAX_LIST_ITEMS,
     MAX_MONEY_AMOUNT,
     MAX_NOTES_LENGTH,
+    MIN_MONEY_AMOUNT,
     Concept,
     Currency,
     ExpenseOrigin,
@@ -20,7 +21,7 @@ class ExpenseTemplateCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     concept: Concept
     amount: Decimal | None = Field(
-        default=None, gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False
+        default=None, ge=MIN_MONEY_AMOUNT, le=MAX_MONEY_AMOUNT, allow_inf_nan=False
     )
     currency: Currency = "ARS"
     category_id: UUID | None = None
@@ -36,7 +37,7 @@ class ExpenseTemplateUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     concept: Concept | None = None
     amount: Decimal | None = Field(
-        default=None, gt=Decimal("0"), le=MAX_MONEY_AMOUNT, allow_inf_nan=False
+        default=None, ge=MIN_MONEY_AMOUNT, le=MAX_MONEY_AMOUNT, allow_inf_nan=False
     )
     currency: Currency | None = None
     category_id: UUID | None = None

@@ -3,8 +3,13 @@ from decimal import Decimal
 import pytest
 
 from app.core.errors import AppError, ErrorCode
+from app.schemas.csv_import import CsvRowError
 from app.services.analytics_service import compute_comparison
-from app.services.csv_import_service import build_template_csv, parse_and_validate_csv_rows
+from app.services.csv_import_service import (
+    ParsedCsvRow,
+    build_template_csv,
+    parse_and_validate_csv_rows,
+)
 
 
 def test_template_csv_parses_cleanly() -> None:
@@ -108,3 +113,72 @@ def test_compute_comparison_decimal_precision() -> None:
     comp_zero = compute_comparison(Decimal("500.00"), Decimal("0.00"))
     assert comp_zero.delta_ars == "500.00"
     assert comp_zero.delta_percentage is None
+
+
+CSV_HEADER = (
+    "expense_date,concept,amount,currency,payment_method,category_name,"
+    "tag_names,card_name,expense_origin,usd_settlement,manual_exchange_rate,notes\n"
+)
+
+
+def _parse(rows: str) -> tuple[list[ParsedCsvRow], list[CsvRowError]]:
+    return parse_and_validate_csv_rows(
+        (CSV_HEADER + rows).encode("utf-8"), max_file_bytes=1024 * 1024, max_rows=100
+    )
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("12500.50", "12500.50"),
+        ("1234,5", "1234.50"),
+        ("1.234,56", "1234.56"),
+        ("1.234.567", "1234567.00"),
+        ("1.234.567,89", "1234567.89"),
+        ("1234", "1234.00"),
+        ("0.125", "0.13"),
+    ],
+)
+def test_csv_reads_argentine_and_plain_amounts(raw: str, expected: str) -> None:
+    rows, errors = _parse(f'2026-12-10,Cafe,"{raw}",ARS,debit,,,,,,,\n')
+    assert errors == []
+    assert rows[0].amount == Decimal(expected)
+
+
+@pytest.mark.parametrize("raw", ["1.234", "1,234", "999.999"])
+def test_csv_rejects_amounts_that_could_be_a_thousand_times_smaller(raw: str) -> None:
+    rows, errors = _parse(f'2026-12-10,Cafe,"{raw}",ARS,debit,,,,,,,\n')
+    assert rows == []
+    assert [(err.row, err.column) for err in errors] == [(2, "amount")]
+    assert raw in errors[0].reason
+    assert raw.replace(".", "").replace(",", "") in errors[0].reason
+
+
+@pytest.mark.parametrize("raw", ["1,234.56", "1e3", "1_000", "0.001", "1.23.456", "$ 10"])
+def test_csv_rejects_amounts_it_cannot_read(raw: str) -> None:
+    rows, errors = _parse(f'2026-12-10,Cafe,"{raw}",ARS,debit,,,,,,,\n')
+    assert rows == []
+    assert [err.column for err in errors] == ["amount"]
+
+
+def test_csv_rate_follows_the_same_number_rules() -> None:
+    usd = "2026-12-10,Steam,10,USD,debit,,,,exempt,own_usd"
+    rows, errors = _parse(f'{usd},"1.500,25",\n{usd},1.500,\n{usd},1500.1234,\n')
+    assert [row.manual_exchange_rate for row in rows] == [
+        Decimal("1500.2500"),
+        Decimal("1500.1234"),
+    ]
+    assert [(err.row, err.column) for err in errors] == [(3, "manual_exchange_rate")]
+
+
+def test_csv_reports_cells_beyond_the_last_column() -> None:
+    rows, errors = _parse("2026-12-10,Cafe,10,ARS,debit,,,,,,,con leche, grande\n")
+    assert rows == []
+    assert [(err.row, err.column) for err in errors] == [(2, "notes")]
+
+
+@pytest.mark.parametrize("notes", ["a\x00b", "x" * 140_000])
+def test_csv_unreadable_file_is_a_format_error(notes: str) -> None:
+    with pytest.raises(AppError) as exc_info:
+        _parse(f"2026-12-10,Cafe,10,ARS,debit,,,,,,,{notes}\n")
+    assert exc_info.value.code == ErrorCode.CSV_INVALID_FORMAT

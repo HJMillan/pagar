@@ -1,9 +1,11 @@
+import calendar
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
 from app.core.money import round_money, round_percentage
+from app.services.card_calculator import add_months
 
 UNUSUAL_INCREASE_THRESHOLD_PCT = Decimal("25.00")
 
@@ -39,10 +41,8 @@ class UnusualIncreaseResult:
 
 def subtract_one_year(value: date) -> date:
     """Subtract one calendar year, clamping Feb 29 to Feb 28 in non-leap years."""
-    try:
-        return value.replace(year=value.year - 1)
-    except ValueError:
-        return value.replace(year=value.year - 1, day=28)
+    year, month = add_months(value.year, value.month, -12)
+    return value.replace(year=year, day=min(value.day, calendar.monthrange(year, month)[1]))
 
 
 def compute_active_days(

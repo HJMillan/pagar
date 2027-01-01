@@ -1,10 +1,12 @@
 from datetime import timedelta
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.money import today_ar
+from app.services import tax_calculator
 from app.services.auth_service import AuthService
 
 
@@ -217,10 +219,20 @@ async def test_auto_create_ignores_manual_rules_and_idempotency(
     assert cron_resp.json()["created_count"] == 0
 
 
+@pytest.mark.parametrize(
+    ("total_is_checked", "expected_code"),
+    [(True, "COMMON_VALIDATION_ERROR"), (False, "COMMON_INTERNAL_ERROR")],
+)
 async def test_one_failing_rule_does_not_stop_the_others(
     client: AsyncClient,
     db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    total_is_checked: bool,
+    expected_code: str,
 ) -> None:
+    if not total_is_checked:
+        # Let the overflow reach PostgreSQL, as any unexpected database failure would.
+        monkeypatch.setattr(tax_calculator, "ensure_storable_total", lambda total: total)
     csrf = await _create_and_login(client, db_session, email="rec_isolated@pag.ar", role="admin")
     today = today_ar()
     rate_resp = await client.post(
@@ -276,7 +288,7 @@ async def test_one_failing_rule_does_not_stop_the_others(
     assert cron_data["created_count"] == 1
     assert cron_data["failed_count"] == 1
     assert cron_data["errors"][0]["recurring_id"] == overflow_resp.json()["id"]
-    assert cron_data["errors"][0]["error_code"] == "COMMON_INTERNAL_ERROR"
+    assert cron_data["errors"][0]["error_code"] == expected_code
 
     items = (await client.get("/api/v1/expenses")).json()["items"]
     assert [item["concept"] for item in items] == ["Alquiler"]

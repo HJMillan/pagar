@@ -5958,10 +5958,12 @@ export interface operations {
                 date_from?: string | null;
                 date_to?: string | null;
                 category_id?: string | null;
+                tag_id?: string | null;
                 currency?: ("ARS" | "USD") | null;
                 payment_method?: ("cash" | "debit" | "transfer_wallet" | "credit_card") | null;
                 expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
                 card_id?: string | null;
+                entry_type?: ("expense" | "refund") | null;
                 search?: string | null;
                 view_mode?: ("accrual" | "cash") | null;
             };
