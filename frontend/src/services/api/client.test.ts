@@ -1,7 +1,7 @@
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiClient } from "@/services/api/client";
+import { apiClient, refreshSession } from "@/services/api/client";
 import { server } from "@/test/server";
 
 describe("apiClient automatic 401 refresh", () => {
@@ -101,5 +101,26 @@ describe("apiClient automatic 401 refresh", () => {
     expect(result.response.status).toBe(401);
     expect(settingsCalls).toBe(1);
     expect(refreshCalls).toBe(1);
+  });
+
+  it("does not renew again when another tab already did", async () => {
+    let refreshCalls = 0;
+    server.use(
+      http.post("*/api/v1/auth/refresh", () => {
+        refreshCalls += 1;
+        return HttpResponse.json({ id: "u1" });
+      }),
+    );
+    // Another tab holds the lock and rotates the cookies while this one waits.
+    const request = vi.fn(async (_name: string, callback: () => Promise<unknown>) => {
+      document.cookie = "csrf_token=csrf-other-tab; path=/";
+      return callback();
+    });
+    vi.stubGlobal("navigator", { ...navigator, locks: { request } });
+
+    await expect(refreshSession()).resolves.toEqual({ outcome: "renewed" });
+    expect(request).toHaveBeenCalledOnce();
+    expect(refreshCalls).toBe(0);
+    vi.unstubAllGlobals();
   });
 });

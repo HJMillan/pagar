@@ -20,7 +20,7 @@
 | `/statistics` | Autenticado | Análisis histórico, comparaciones mensuales y filtros combinables. |
 | `/settings` | Autenticado | Perfil, preferencias BNA/moneda/provincia/tema, categorías, etiquetas y reglas fiscales (`charge_rules`). |
 
-*(Toda ruta autenticada redirige a `/login` si la sesión expira y el refresh falla.)*
+*(Toda ruta autenticada redirige a `/login` si la sesión expira y el servidor rechaza el refresh. Si el servidor no responde, la pantalla ofrece «Reintentar» sin cerrar la sesión.)*
 
 ---
 

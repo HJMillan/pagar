@@ -267,6 +267,8 @@ open ──(confirmar cotización USD o cerrar)──▶ closed ──(marcar pa
 2. **Tokens JWT:**
    * **Access token:** duración **15 minutos**, en cookie `HttpOnly`, `SameSite=Lax`, `Secure` en producción.
    * **Refresh token:** duración **30 días**, en cookie `HttpOnly`, `SameSite=Lax`, `Secure` en producción; su **hash** se almacena en la tabla `refresh_tokens` con rotación y revocación real en `/auth/refresh` y `/auth/logout`.
+   * **Reutilización:** cada refresh token sirve una sola vez. Si se presenta uno ya renovado, se lo trata como robado y se revoca la sesión de ese dispositivo (toda su cadena de renovaciones). Las sesiones de otros dispositivos no se tocan.
+   * **Una sola renovación a la vez:** en la web, los pedidos y las pestañas de un mismo navegador comparten la renovación (`refreshSession` en el cliente API).
 3. **Protección CSRF:** esquema Double Submit Cookie (`csrf_token` legible por JS enviado en header `X-CSRF-Token`) para todos los métodos que modifican estado (`POST`, `PUT`, `PATCH`, `DELETE`), más validación de `Origin` / `Referer` contra `FRONTEND_ORIGIN`.
 4. **Rate-limit de login persistido en PostgreSQL (`login_attempts`):**
    * Tras **5 intentos fallidos consecutivos** (evaluado por combinación de `email` e `ip_address`), el login queda bloqueado por **15 minutos**.

@@ -1,15 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 
 import {
   AUTH_QUERY_KEYS,
+  useCurrentUser,
   useLoginMutation,
   useLogoutMutation,
   useRegisterMutation,
 } from "@/features/auth/useAuth";
+import { apiClient } from "@/services/api/client";
 import { server } from "@/test/server";
 
 const USER_B = {
@@ -119,5 +121,58 @@ describe("useAuth cache isolation", () => {
     expect(queryClient.getQueryData(["budgets"])).toBeUndefined();
     expect(queryClient.getQueryData(["incomes"])).toBeUndefined();
     expect(queryClient.getQueryData(["due-alerts"])).toBeUndefined();
+  });
+});
+
+describe("useCurrentUser session renewal", () => {
+  function renderCurrentUser() {
+    const queryClient = new QueryClient();
+    return renderHook(() => useCurrentUser(), { wrapper: makeWrapper(queryClient) });
+  }
+
+  it("shares one renewal with the other requests of the page", async () => {
+    let renewed = false;
+    let refreshCalls = 0;
+    const unauthorized = () => HttpResponse.json({}, { status: 401 });
+    server.use(
+      http.get("*/api/v1/auth/me", () => (renewed ? HttpResponse.json(USER_B) : unauthorized())),
+      http.get("*/api/v1/categories", () => (renewed ? HttpResponse.json([]) : unauthorized())),
+      http.post("*/api/v1/auth/refresh", async () => {
+        refreshCalls += 1;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        renewed = true;
+        return HttpResponse.json(USER_B);
+      }),
+    );
+
+    const { result } = renderCurrentUser();
+    const categories = await apiClient.GET("/api/v1/categories");
+
+    await waitFor(() => expect(result.current.data).toEqual(USER_B));
+    expect(categories.response.status).toBe(200);
+    expect(refreshCalls).toBe(1);
+  });
+
+  it("signs out only when the server rejects the session", async () => {
+    server.use(
+      http.get("*/api/v1/auth/me", () => HttpResponse.json({}, { status: 401 })),
+      http.post("*/api/v1/auth/refresh", () => HttpResponse.json({}, { status: 401 })),
+    );
+    const { result } = renderCurrentUser();
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toBeNull();
+  });
+
+  it.each([
+    ["the session check", 503, 200],
+    ["the renewal", 401, 503],
+  ])("keeps the session unknown when %s fails temporarily", async (_name, me, refresh) => {
+    server.use(
+      http.get("*/api/v1/auth/me", () => HttpResponse.json({}, { status: me })),
+      http.post("*/api/v1/auth/refresh", () => HttpResponse.json({}, { status: refresh })),
+    );
+    const { result } = renderCurrentUser();
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
   });
 });

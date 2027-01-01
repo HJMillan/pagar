@@ -254,8 +254,8 @@ class AuthService:
             )
 
         if stored.revoked_at is not None:
-            # Possible token reuse attack: revoke all active sessions for this user.
-            await self._auth.revoke_all_active_tokens(stored.user_id, now)
+            # Possible token theft: close that session, not the user's other devices.
+            await self._auth.revoke_renewed_tokens(stored, now)
             await self._db.commit()
             raise AppError(
                 code=ErrorCode.AUTH_UNAUTHORIZED,

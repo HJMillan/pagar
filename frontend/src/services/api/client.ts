@@ -1,7 +1,7 @@
 import createClient, { type Middleware } from "openapi-fetch";
 
 import { env } from "@/config/env";
-import type { paths } from "@/services/api/schema";
+import type { components, paths } from "@/services/api/schema";
 
 const apiBaseUrl = env.apiUrl.replace(/\/api\/v1\/?$/, "");
 const defaultOrigin = typeof window !== "undefined" ? window.location.origin : "";
@@ -26,8 +26,6 @@ function readCookie(name: string): string | null {
   }
 }
 
-let inflightRefresh: Promise<boolean> | null = null;
-
 function isAuthEndpoint(url: string): boolean {
   try {
     const parsed = new URL(url, resolvedBaseUrl || "http://localhost");
@@ -37,25 +35,58 @@ function isAuthEndpoint(url: string): boolean {
   }
 }
 
-async function performTokenRefresh(): Promise<boolean> {
-  if (!inflightRefresh) {
-    const refreshUrl = `${resolvedBaseUrl}/api/v1/auth/refresh`;
-    const headers = new Headers();
-    const csrfToken = readCookie("csrf_token");
-    if (csrfToken) {
-      headers.set("X-CSRF-Token", csrfToken);
+export interface SessionRefresh {
+  /** "expired" means the server rejected the session; "unavailable", that it could not answer. */
+  outcome: "renewed" | "expired" | "unavailable";
+  user?: components["schemas"]["UserResponse"];
+}
+
+let inflightRefresh: Promise<SessionRefresh> | null = null;
+
+async function requestRefresh(csrfBeforeWaiting: string | null): Promise<SessionRefresh> {
+  const csrfToken = readCookie("csrf_token");
+  // Every renewal rotates this cookie: another tab did it while this one waited.
+  if (csrfToken !== csrfBeforeWaiting) {
+    return { outcome: "renewed" };
+  }
+  const headers = new Headers();
+  if (csrfToken) {
+    headers.set("X-CSRF-Token", csrfToken);
+  }
+  try {
+    const response = await globalThis.fetch(`${resolvedBaseUrl}/api/v1/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers,
+      // Closing the page must not lose the new cookies: the old token no longer works.
+      keepalive: true,
+    });
+    if (response.ok) {
+      return { outcome: "renewed", user: await response.json() };
     }
-    inflightRefresh = globalThis
-      .fetch(refreshUrl, {
-        method: "POST",
-        credentials: "include",
-        headers,
-      })
-      .then((res) => res.ok)
-      .catch(() => false)
-      .finally(() => {
-        inflightRefresh = null;
-      });
+    const rejected = response.status === 401 || response.status === 403;
+    return { outcome: rejected ? "expired" : "unavailable" };
+  } catch {
+    return { outcome: "unavailable" };
+  }
+}
+
+async function refreshOneTabAtATime(): Promise<SessionRefresh> {
+  const csrfToken = readCookie("csrf_token");
+  // Browsers only offer locks over HTTPS or localhost.
+  if (!("locks" in navigator)) return requestRefresh(csrfToken);
+  return await navigator.locks.request("pagar-session-refresh", () => requestRefresh(csrfToken));
+}
+
+/**
+ * The only way to renew the session. Each refresh token works once and the server treats a
+ * second use as theft, so requests and tabs must share a single renewal.
+ */
+export function refreshSession(): Promise<SessionRefresh> {
+  if (!inflightRefresh) {
+    inflightRefresh = refreshOneTabAtATime().finally(() => {
+      inflightRefresh = null;
+    });
   }
   return inflightRefresh;
 }
@@ -71,8 +102,8 @@ async function fetchWithAuthRefresh(request: Request): Promise<Response> {
     return response;
   }
 
-  const refreshed = await performTokenRefresh();
-  if (!refreshed) {
+  const { outcome } = await refreshSession();
+  if (outcome !== "renewed") {
     return response;
   }
 

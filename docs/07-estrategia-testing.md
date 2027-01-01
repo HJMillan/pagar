@@ -64,6 +64,8 @@ Cada caso debe probarse como test unitario parametrizado con `Decimal("100.00")`
 * Peticiones mutadoras sin `X-CSRF-Token` o con `Origin` no permitido devuelven `403` (`AUTH_CSRF_INVALID`).
 * 5 intentos fallidos de login bloquean el 6.º intento por 15 minutos (`429`, `AUTH_RATE_LIMITED`), persistido en `login_attempts`.
 * `refresh_tokens`: tras `/auth/refresh`, el token anterior queda revocado y no puede reutilizarse; tras `/auth/logout`, ambos tokens dejan de ser válidos.
+* Reutilizar un `refresh_token` ya renovado cierra la sesión de ese dispositivo, no las de los demás.
+* Varias pestañas con el access token vencido renuevan la sesión una sola vez, y guardar tras una pausa larga funciona sin volver a ingresar.
 * Con `ALLOW_PUBLIC_REGISTRATION=false`, `POST /api/v1/auth/register` devuelve `403` (`AUTH_REGISTRATION_DISABLED`).
 
 ---

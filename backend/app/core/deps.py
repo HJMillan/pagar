@@ -91,10 +91,12 @@ async def verify_cookie_csrf(request: Request) -> None:
         or extract_subject_from_token(access_cookie, settings, allow_expired=True)
     )
     if session_sub is None:
+        # The access cookie is gone after 15 minutes and the refresh one only reaches /auth:
+        # there is no session to protect yet, and 401 tells the client to renew it.
         raise AppError(
-            code=ErrorCode.AUTH_CSRF_INVALID,
-            message="Token CSRF ausente o inválido.",
-            status_code=status.HTTP_403_FORBIDDEN,
+            code=ErrorCode.AUTH_UNAUTHORIZED,
+            message="No autenticado.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
         )
     cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
     header_token = request.headers.get(CSRF_HEADER_NAME)

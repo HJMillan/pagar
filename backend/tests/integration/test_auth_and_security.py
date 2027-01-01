@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -575,3 +575,66 @@ async def test_cleanup_expired_auth_records_deletes_only_stale_rows(
     assert [t.id for t in remaining_tokens] == [fresh_tok.id]
     assert [a.id for a in remaining_attempts] == [fresh_attempt.id]
     assert [b.id for b in remaining_buckets] == [fresh_bucket.id]
+
+
+async def test_reused_refresh_token_closes_only_its_own_device(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    service = AuthService(db_session, get_settings())
+    credentials = {"email": "devices@pag.ar", "password": "AdminPassword123!"}
+    await service.create_admin_user(name="Admin", **credentials)
+
+    async def login() -> tuple[str, str]:
+        client.cookies.clear()
+        resp = await client.post("/api/v1/auth/login", json=credentials)
+        assert resp.status_code == 200
+        return resp.cookies[REFRESH_COOKIE_NAME], resp.cookies[CSRF_COOKIE_NAME]
+
+    async def refresh(token: str, csrf: str) -> Response:
+        client.cookies.clear()
+        client.cookies.set(REFRESH_COOKIE_NAME, token, path="/api/v1/auth")
+        client.cookies.set(CSRF_COOKIE_NAME, csrf, path="/")
+        return await client.post("/api/v1/auth/refresh", headers={CSRF_HEADER_NAME: csrf})
+
+    phone, phone_csrf = await login()
+    laptop, laptop_csrf = await login()
+
+    # The stolen or repeated token is two renewals old: the whole chain must close.
+    renewed = laptop
+    for _ in range(2):
+        resp = await refresh(renewed, laptop_csrf)
+        assert resp.status_code == 200
+        renewed = resp.cookies[REFRESH_COOKIE_NAME]
+    assert (await refresh(laptop, laptop_csrf)).status_code == 401
+    assert (await refresh(renewed, laptop_csrf)).status_code == 401
+
+    assert (await refresh(phone, phone_csrf)).status_code == 200
+
+
+async def test_mutation_without_session_cookies_asks_to_renew(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    """After 15 minutes the browser sends only the CSRF cookie: 401 makes the web app renew."""
+    service = AuthService(db_session, get_settings())
+    credentials = {"email": "paused@pag.ar", "password": "AdminPassword123!"}
+    await service.create_admin_user(name="Admin", **credentials)
+    login = await client.post("/api/v1/auth/login", json=credentials)
+    csrf = login.cookies[CSRF_COOKIE_NAME]
+    client.cookies.delete("access_token")
+
+    paused = await client.patch(
+        "/api/v1/settings", json={"theme": "light"}, headers={CSRF_HEADER_NAME: csrf}
+    )
+    assert paused.status_code == 401
+    assert paused.json()["error"]["code"] == "AUTH_UNAUTHORIZED"
+
+    renewed = await client.post("/api/v1/auth/refresh", headers={CSRF_HEADER_NAME: csrf})
+    assert renewed.status_code == 200
+    saved = await client.patch(
+        "/api/v1/settings",
+        json={"theme": "light"},
+        headers={CSRF_HEADER_NAME: renewed.cookies[CSRF_COOKIE_NAME]},
+    )
+    assert saved.status_code == 200

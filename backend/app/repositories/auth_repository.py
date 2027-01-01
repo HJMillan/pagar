@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from sqlalchemy import case, delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -26,11 +26,27 @@ class AuthRepository:
         result = await self._db.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def revoke_all_active_tokens(self, user_id: UUID, revoked_at: datetime) -> None:
+    async def revoke_renewed_tokens(self, token: RefreshToken, revoked_at: datetime) -> None:
+        """Revoke the active token that came from renewing this one, however many times."""
+        chain = (
+            select(RefreshToken.id, RefreshToken.replaced_by_id)
+            .where(RefreshToken.id == token.id)
+            .cte("chain", recursive=True)
+        )
+        chain = chain.union(
+            select(RefreshToken.id, RefreshToken.replaced_by_id).join(
+                chain, RefreshToken.id == chain.c.replaced_by_id
+            )
+        )
         stmt = (
             update(RefreshToken)
-            .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+            .where(
+                RefreshToken.id.in_(select(chain.c.id)),
+                RefreshToken.user_id == token.user_id,
+                RefreshToken.revoked_at.is_(None),
+            )
             .values(revoked_at=revoked_at)
+            .execution_options(synchronize_session=False)
         )
         await self._db.execute(stmt)
 

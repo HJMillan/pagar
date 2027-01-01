@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { apiClient, extractApiErrorMessage } from "@/services/api/client";
+import { apiClient, extractApiErrorMessage, refreshSession } from "@/services/api/client";
 import type { components } from "@/services/api/schema";
 
 export type User = components["schemas"]["UserResponse"];
@@ -20,15 +20,18 @@ async function fetchCurrentUser(): Promise<User | null> {
     return initial.data;
   }
 
-  // Try one transparent cookie refresh when the short-lived access token expired.
+  // Only a rejected session signs the user out: a server failure says nothing about it.
   if (initial.response.status === 401) {
-    const refreshed = await apiClient.POST("/api/v1/auth/refresh");
-    if (refreshed.data) {
-      return refreshed.data;
+    const { outcome, user } = await refreshSession();
+    if (outcome === "expired") return null;
+    if (user) return user;
+    if (outcome === "renewed") {
+      const retried = await apiClient.GET("/api/v1/auth/me");
+      if (retried.data) return retried.data;
+      if (retried.response.status === 401) return null;
     }
   }
-
-  return null;
+  throw new Error("No se pudo verificar tu sesión.");
 }
 
 export function useAuthConfig() {

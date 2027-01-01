@@ -32,7 +32,7 @@
 ```
 
 5. **Autenticación y CSRF:**
-   * **Web (v1.0):** cookies `HttpOnly` (`access_token` de 15 min, `refresh_token` de 30 días, `SameSite=Lax`, `Secure` en producción) + cookie `csrf_token` enviada por el cliente en el header `X-CSRF-Token` en todo `POST`, `PUT`, `PATCH` y `DELETE`.
+   * **Web (v1.0):** cookies `HttpOnly` (`access_token` de 15 min, `refresh_token` de 30 días, `SameSite=Lax`, `Secure` en producción) + cookie `csrf_token` enviada por el cliente en el header `X-CSRF-Token` en todo `POST`, `PUT`, `PATCH` y `DELETE`. Sin una sesión vigente, esos métodos devuelven `401` (hay que renovar); con sesión y CSRF inválido, `403`.
    * **Preparación móvil (futuro):** la capa de dependencia de autenticación admite leer `Authorization: Bearer <token>` sin alterar ningún contrato de dominio.
    * **Endpoint interno de cron:** protegido exclusivamente con el header `X-Cron-Secret`.
 6. **Sin formatos de presentación web:** el backend nunca devuelve HTML ni textos pre-formateados con símbolos de moneda; solo valores puros y códigos.
@@ -103,7 +103,7 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | `GET` | `/auth/config` | Pública | Devuelve `{ "public_registration_enabled": false }` (derivado de `ALLOW_PUBLIC_REGISTRATION`) para que `/` y `/login` muestren u oculten «Crear cuenta». |
 | `POST` | `/auth/register` | Pública (si `ALLOW_PUBLIC_REGISTRATION=true`) | Crea cuenta `user`, `user_settings`, categorías base y `charge_rules`. |
 | `POST` | `/auth/login` | Pública | Valida credenciales (Argon2 + rate-limit), emite cookies `HttpOnly` + `csrf_token`. |
-| `POST` | `/auth/refresh` | Cookie `refresh_token` | Rota el refresh token y emite nuevo access token. |
+| `POST` | `/auth/refresh` | Cookie `refresh_token` | Rota el refresh token y emite nuevo access token. Presentar un token ya renovado devuelve `401` y cierra solo la sesión de ese dispositivo. |
 | `POST` | `/auth/logout` | Autenticado | Revoca el refresh token activo en `refresh_tokens` y limpia cookies. |
 | `GET` | `/auth/me` | Autenticado | Devuelve datos básicos del usuario actual y su rol. |
 
