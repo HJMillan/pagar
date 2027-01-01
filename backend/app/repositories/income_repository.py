@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.periods import period_bounds
 from app.models.income import Income
 
 
@@ -37,8 +38,7 @@ class IncomeRepository:
             .where(
                 Income.user_id == user_id,
                 Income.deleted_at.is_(None),
-                extract("year", Income.income_date) == year,
-                extract("month", Income.income_date) == month,
+                Income.income_date.between(*period_bounds(year, month)),
             )
             .order_by(Income.income_date.desc(), Income.created_at.desc())
         )
@@ -65,8 +65,8 @@ class IncomeRepository:
         if date_to is not None:
             filters.append(Income.income_date <= date_to)
         if year is not None:
-            filters.append(extract("year", Income.income_date) == year)
-        if month is not None:
+            filters.append(Income.income_date.between(*period_bounds(year, month)))
+        elif month is not None:
             filters.append(extract("month", Income.income_date) == month)
         if currency is not None:
             filters.append(Income.currency == currency)

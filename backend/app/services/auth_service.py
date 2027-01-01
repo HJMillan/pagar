@@ -24,6 +24,7 @@ from app.core.security import (
     verify_password,
 )
 from app.core.seed_data import build_initial_categories, build_initial_charge_rules
+from app.core.threads import run_blocking
 from app.models.auth import RefreshToken
 from app.models.user import User, UserSettings
 from app.repositories.auth_repository import ACCOUNT_WIDE_IP, AuthRepository
@@ -86,7 +87,7 @@ class AuthService:
         user = User(
             name=name.strip(),
             email=normalized_email,
-            password_hash=hash_password(password),
+            password_hash=await run_blocking(hash_password, password),
             role=role,
             is_active=True,
         )
@@ -210,10 +211,10 @@ class AuthService:
             await self._claim_account_attempt(normalized_email, now)
 
         if user is None or not user.is_active:
-            verify_password(password, DUMMY_PASSWORD_HASH)
+            await run_blocking(verify_password, password, DUMMY_PASSWORD_HASH)
             password_ok = False
         else:
-            password_ok = verify_password(password, user.password_hash)
+            password_ok = await run_blocking(verify_password, password, user.password_hash)
 
         if user is None or not user.is_active or not password_ok:
             await self._auth.record_failed_login_attempt(

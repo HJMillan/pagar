@@ -5,8 +5,29 @@ from uuid import uuid4
 from app.core.money import signed_expense_value
 from app.models.category import Category
 from app.models.expense import Expense
+from app.repositories.expense_repository import ExpenseGroup
 from app.services.analytics_service import compute_category_breakdown, compute_totals
 from app.services.card_statement_service import _aggregate_statement_expenses
+
+
+def _as_group(expense: Expense) -> ExpenseGroup:
+    def signed(amount: Decimal) -> Decimal:
+        return signed_expense_value(amount, expense.entry_type)
+
+    return ExpenseGroup(
+        month=expense.expense_date.replace(day=1),
+        category_id=expense.category_id,
+        category_name=expense.category.name,
+        color_token=expense.category.color_token,
+        currency=expense.currency,
+        expense_origin=expense.expense_origin,
+        total_ars=signed(expense.total_ars),
+        amount=signed(expense.amount),
+        charges_ars=signed(expense.charges_ars),
+        expense_count=1,
+        first_date=expense.expense_date,
+        last_date=expense.expense_date,
+    )
 
 
 def test_signed_expense_value() -> None:
@@ -88,14 +109,14 @@ def test_totals_breakdown_and_statement_aggregate_with_refund() -> None:
     )
     ru1.category = cat
 
-    totals = compute_totals([e1, r1, u1, ru1])
+    totals = compute_totals([_as_group(exp) for exp in (e1, r1, u1, ru1)])
     assert totals.ars_only_expenses_ars == "75000.00"
     assert totals.usd_capital_usd == "40.00"
     assert totals.usd_taxes_ars == "21200.00"
     assert totals.usd_equivalent_ars == "61200.00"
     assert totals.total_equivalent_ars == "136200.00"
 
-    cats = compute_category_breakdown([e1, r1])
+    cats = compute_category_breakdown([_as_group(e1), _as_group(r1)])
     assert cats[0].total_ars == "75000.00"
     assert cats[0].percentage == "100.00"
 

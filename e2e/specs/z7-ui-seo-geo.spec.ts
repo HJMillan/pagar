@@ -14,6 +14,7 @@ test("SEO/GEO metadata, brand assets, FAQ disclosure, and responsive AppShell na
   expect(cspHeader).toContain("default-src 'self'");
   expect(cspHeader).toContain("script-src 'self'");
   expect(cspHeader).not.toContain("script-src 'self' 'unsafe-inline'");
+  expect(cspHeader).not.toContain("fonts.g");
 
   for (const assetPath of ["/theme-init.js", "/favicon.ico", "/favicon.svg", "/og-image.png"]) {
     const resp = await request.get(assetPath);
@@ -26,6 +27,32 @@ test("SEO/GEO metadata, brand assets, FAQ disclosure, and responsive AppShell na
       cspViolations.push(msg.text());
     }
   });
+
+  // Fonts are served by the app: opening it must not contact any other site
+  const externalRequests: string[] = [];
+  page.on("request", (req) => {
+    const url = new URL(req.url());
+    if (url.protocol.startsWith("http") && url.host !== new URL(homeResp.url()).host) {
+      externalRequests.push(req.url());
+    }
+  });
+  await page.goto("/");
+  for (const family of ["Inter", "Bricolage Grotesque", "Spline Sans Mono"]) {
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            (name) =>
+              [...document.fonts].some(
+                (font) => font.family.replaceAll('"', "") === name && font.status === "loaded",
+              ),
+            family,
+          ),
+        { message: family },
+      )
+      .toBe(true);
+  }
+  expect(externalRequests).toEqual([]);
 
   const robotsResp = await request.get("/robots.txt");
   expect(robotsResp.status()).toBe(200);

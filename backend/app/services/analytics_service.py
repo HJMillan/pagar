@@ -1,5 +1,5 @@
-import calendar
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
 from uuid import UUID
@@ -12,12 +12,11 @@ from app.core.money import (
     format_decimal_str,
     round_money,
     round_percentage,
-    signed_expense_value,
     today_ar,
 )
-from app.models.expense import Expense
+from app.core.periods import period_bounds
 from app.repositories.budget_repository import BudgetRepository
-from app.repositories.expense_repository import ExpenseRepository
+from app.repositories.expense_repository import AnalyticsFilters, ExpenseGroup, ExpenseRepository
 from app.repositories.income_repository import IncomeRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.analytics import (
@@ -53,21 +52,17 @@ from app.services.statistics_calculator import (
 RECENT_EXPENSES_LIMIT = 8
 
 
-def compute_totals(expenses: list[Expense]) -> DashboardTotals:
-    total_equiv = Decimal("0.00")
-    ars_only = Decimal("0.00")
-    usd_capital = Decimal("0.00")
-    usd_taxes = Decimal("0.00")
-    usd_equiv = Decimal("0.00")
+def _total_ars(groups: Iterable[ExpenseGroup]) -> Decimal:
+    return sum((group.total_ars for group in groups), Decimal("0.00"))
 
-    for exp in expenses:
-        total_equiv += signed_expense_value(exp.total_ars, exp.entry_type)
-        if exp.currency == "ARS":
-            ars_only += signed_expense_value(exp.total_ars, exp.entry_type)
-        else:
-            usd_capital += signed_expense_value(exp.amount, exp.entry_type)
-            usd_taxes += signed_expense_value(exp.charges_ars, exp.entry_type)
-            usd_equiv += signed_expense_value(exp.total_ars, exp.entry_type)
+
+def compute_totals(groups: list[ExpenseGroup]) -> DashboardTotals:
+    total_equiv = _total_ars(groups)
+    ars_only = _total_ars(group for group in groups if group.currency == "ARS")
+    usd_groups = [group for group in groups if group.currency != "ARS"]
+    usd_capital = sum((group.amount for group in usd_groups), Decimal("0.00"))
+    usd_taxes = sum((group.charges_ars for group in usd_groups), Decimal("0.00"))
+    usd_equiv = _total_ars(usd_groups)
 
     return DashboardTotals(
         total_equivalent_ars=format_decimal_str(round_money(total_equiv), MONEY_QUANT),
@@ -75,7 +70,7 @@ def compute_totals(expenses: list[Expense]) -> DashboardTotals:
         usd_capital_usd=format_decimal_str(round_money(usd_capital), MONEY_QUANT),
         usd_taxes_ars=format_decimal_str(round_money(usd_taxes), MONEY_QUANT),
         usd_equivalent_ars=format_decimal_str(round_money(usd_equiv), MONEY_QUANT),
-        expense_count=len(expenses),
+        expense_count=sum(group.expense_count for group in groups),
     )
 
 
@@ -95,28 +90,24 @@ def compute_comparison(current_total: Decimal, previous_total: Decimal) -> Previ
     )
 
 
-def compute_category_breakdown(expenses: list[Expense]) -> list[CategoryBreakdownItem]:
-    grand_total = sum(
-        (signed_expense_value(exp.total_ars, exp.entry_type) for exp in expenses),
-        Decimal("0.00"),
-    )
+def _category_label(group: ExpenseGroup) -> tuple[str, str]:
+    if group.category_name is None or group.color_token is None:
+        return "Sin categoría", "category-10"
+    return group.category_name, group.color_token
+
+
+def compute_category_breakdown(groups: list[ExpenseGroup]) -> list[CategoryBreakdownItem]:
+    grand_total = _total_ars(groups)
     buckets: dict[UUID | None, dict[str, object]] = {}
 
-    for exp in expenses:
-        key = exp.category_id
+    for group in groups:
+        name, color_token = _category_label(group)
         bucket = buckets.setdefault(
-            key,
-            {
-                "name": exp.category.name if exp.category is not None else "Sin categoría",
-                "color_token": (
-                    exp.category.color_token if exp.category is not None else "category-10"
-                ),
-                "total": Decimal("0.00"),
-                "count": 0,
-            },
+            group.category_id,
+            {"name": name, "color_token": color_token, "total": Decimal("0.00"), "count": 0},
         )
-        bucket["total"] = bucket["total"] + signed_expense_value(exp.total_ars, exp.entry_type)  # type: ignore[operator]
-        bucket["count"] = int(bucket["count"]) + 1  # type: ignore[arg-type]
+        bucket["total"] = bucket["total"] + group.total_ars  # type: ignore[operator]
+        bucket["count"] = int(bucket["count"]) + group.expense_count  # type: ignore[arg-type]
 
     items: list[CategoryBreakdownItem] = []
     for cat_id, data in buckets.items():
@@ -140,13 +131,13 @@ def compute_category_breakdown(expenses: list[Expense]) -> list[CategoryBreakdow
     return sorted(items, key=lambda item: Decimal(item.total_ars), reverse=True)
 
 
-def compute_origin_breakdown(expenses: list[Expense]) -> list[OriginBreakdownItem]:
+def compute_origin_breakdown(groups: list[ExpenseGroup]) -> list[OriginBreakdownItem]:
     buckets: dict[str, dict[str, object]] = {}
-    for exp in expenses:
-        if exp.currency != "USD" or exp.expense_origin is None:
+    for group in groups:
+        if group.currency != "USD" or group.expense_origin is None:
             continue
         bucket = buckets.setdefault(
-            exp.expense_origin,
+            group.expense_origin,
             {
                 "usd": Decimal("0.00"),
                 "taxes": Decimal("0.00"),
@@ -154,10 +145,10 @@ def compute_origin_breakdown(expenses: list[Expense]) -> list[OriginBreakdownIte
                 "count": 0,
             },
         )
-        bucket["usd"] = bucket["usd"] + signed_expense_value(exp.amount, exp.entry_type)  # type: ignore[operator]
-        bucket["taxes"] = bucket["taxes"] + signed_expense_value(exp.charges_ars, exp.entry_type)  # type: ignore[operator]
-        bucket["total"] = bucket["total"] + signed_expense_value(exp.total_ars, exp.entry_type)  # type: ignore[operator]
-        bucket["count"] = int(bucket["count"]) + 1  # type: ignore[arg-type]
+        bucket["usd"] = bucket["usd"] + group.amount  # type: ignore[operator]
+        bucket["taxes"] = bucket["taxes"] + group.charges_ars  # type: ignore[operator]
+        bucket["total"] = bucket["total"] + group.total_ars  # type: ignore[operator]
+        bucket["count"] = int(bucket["count"]) + group.expense_count  # type: ignore[arg-type]
 
     items = [
         OriginBreakdownItem(
@@ -173,7 +164,7 @@ def compute_origin_breakdown(expenses: list[Expense]) -> list[OriginBreakdownIte
 
 
 def _compute_monthly_buckets(
-    rows: list[tuple[Expense, date]],
+    groups: list[ExpenseGroup],
     periods: list[tuple[int, int]] | None = None,
 ) -> list[MonthlyEvolutionPoint]:
     buckets: dict[tuple[int, int], dict[str, object]] = defaultdict(
@@ -188,16 +179,12 @@ def _compute_monthly_buckets(
         for period in periods:
             _ = buckets[period]
 
-    for exp, eff_date in rows:
-        key = (eff_date.year, eff_date.month)
-        bucket = buckets[key]
-        signed_total = signed_expense_value(exp.total_ars, exp.entry_type)
-        bucket["total"] = bucket["total"] + signed_total  # type: ignore[operator]
-        if exp.currency == "ARS":
-            bucket["ars"] = bucket["ars"] + signed_total  # type: ignore[operator]
-        else:
-            bucket["usd"] = bucket["usd"] + signed_total  # type: ignore[operator]
-        bucket["count"] = int(bucket["count"]) + 1  # type: ignore[arg-type]
+    for group in groups:
+        bucket = buckets[(group.month.year, group.month.month)]
+        bucket["total"] = bucket["total"] + group.total_ars  # type: ignore[operator]
+        currency_key = "ars" if group.currency == "ARS" else "usd"
+        bucket[currency_key] = bucket[currency_key] + group.total_ars  # type: ignore[operator]
+        bucket["count"] = int(bucket["count"]) + group.expense_count  # type: ignore[arg-type]
 
     ordered_keys = periods if periods is not None else sorted(buckets.keys())
     return [
@@ -248,65 +235,49 @@ class AnalyticsService:
 
         periods = [add_months(target_year, target_month, offset) for offset in range(-5, 1)]
         first_year, first_month = periods[0]
-        last_day = calendar.monthrange(target_year, target_month)[1]
-        range_start = date(first_year, first_month, 1)
-        range_end = date(target_year, target_month, last_day)
+        month_start, month_end = period_bounds(target_year, target_month)
 
-        rows = await self._expenses.list_for_analytics(
+        groups = await self._expenses.sum_by_month(
+            split_days=True,
             user_id=user_id,
             view_mode=effective_mode,
-            date_from=range_start,
-            date_to=range_end,
-            with_details=False,
+            date_from=date(first_year, first_month, 1),
+            date_to=month_end,
         )
+        current = [group for group in groups if group.month == month_start]
+        previous_start = date(*add_months(target_year, target_month, -1), 1)
 
-        current_rows = [
-            (exp, eff_date)
-            for exp, eff_date in rows
-            if eff_date.year == target_year and eff_date.month == target_month
-        ]
-        prev_year, prev_month = add_months(target_year, target_month, -1)
-        prev_rows = [
-            exp
-            for exp, eff_date in rows
-            if eff_date.year == prev_year and eff_date.month == prev_month
-        ]
-
-        current_expenses = [exp for exp, _ in current_rows]
-        totals = compute_totals(current_expenses)
+        totals = compute_totals(current)
         prev_total = round_money(
-            sum(
-                (signed_expense_value(exp.total_ars, exp.entry_type) for exp in prev_rows),
-                Decimal("0.00"),
-            )
+            _total_ars(group for group in groups if group.month == previous_start)
         )
         comparison = compute_comparison(Decimal(totals.total_equivalent_ars), prev_total)
-        by_category = compute_category_breakdown(current_expenses)
+        by_category = compute_category_breakdown(current)
 
-        daily_buckets: dict[int, tuple[Decimal, int]] = {
-            day: (Decimal("0.00"), 0) for day in range(1, last_day + 1)
-        }
-        for exp, eff_date in current_rows:
-            prev_amt, prev_cnt = daily_buckets[eff_date.day]
-            daily_buckets[eff_date.day] = (
-                prev_amt + signed_expense_value(exp.total_ars, exp.entry_type),
-                prev_cnt + 1,
-            )
-
+        daily_groups: dict[int, list[ExpenseGroup]] = defaultdict(list)
+        for group in current:
+            daily_groups[group.first_date.day].append(group)
         daily_evolution = [
             DailyEvolutionPoint(
                 day=day,
                 date=date(target_year, target_month, day).isoformat(),
-                total_ars=format_decimal_str(round_money(daily_buckets[day][0]), MONEY_QUANT),
-                expense_count=daily_buckets[day][1],
+                total_ars=format_decimal_str(
+                    round_money(_total_ars(daily_groups[day])), MONEY_QUANT
+                ),
+                expense_count=sum(group.expense_count for group in daily_groups[day]),
             )
-            for day in range(1, last_day + 1)
+            for day in range(1, month_end.day + 1)
         ]
 
-        monthly_evolution = _compute_monthly_buckets(rows, periods=periods)
-        recent_ids = [exp.id for exp in current_expenses[:RECENT_EXPENSES_LIMIT]]
-        recent_details = await self._expenses.get_with_details(recent_ids, user_id)
-        recent = [_to_expense_response(recent_details[expense_id]) for expense_id in recent_ids]
+        monthly_evolution = _compute_monthly_buckets(groups, periods=periods)
+        recent_rows = await self._expenses.list_for_analytics(
+            user_id=user_id,
+            view_mode=effective_mode,
+            date_from=month_start,
+            date_to=month_end,
+            limit=RECENT_EXPENSES_LIMIT,
+        )
+        recent = [_to_expense_response(expense) for expense, _ in recent_rows]
 
         # Monthly balance (incomes vs. expenses in active view_mode)
         incomes = await self._incomes.list_for_period(
@@ -339,10 +310,8 @@ class AnalyticsService:
             period_month=target_month,
         )
         by_category_spent: dict[UUID | None, Decimal] = defaultdict(lambda: Decimal("0.00"))
-        for exp in current_expenses:
-            by_category_spent[exp.category_id] += signed_expense_value(
-                exp.total_ars, exp.entry_type
-            )
+        for group in current:
+            by_category_spent[group.category_id] += group.total_ars
         budget_alerts: list[BudgetStatusResponse] = []
         for budget in budgets:
             spent = (
@@ -390,26 +359,25 @@ class AnalyticsService:
         search: str | None = None,
     ) -> StatisticsResponse:
         effective_mode = await self._resolve_view_mode(user_id, view_mode)
-        rows = await self._expenses.list_for_analytics(
+        filters = AnalyticsFilters(
             user_id=user_id,
             view_mode=effective_mode,
-            date_from=date_from,
-            date_to=date_to,
             category_id=category_id,
             currency=currency,
             payment_method=payment_method,
             expense_origin=expense_origin,
             card_id=card_id,
             search=search,
-            with_details=False,
         )
-        expenses = [exp for exp, _ in rows]
-        totals = compute_totals(expenses)
-        by_category = compute_category_breakdown(expenses)
-        by_origin = compute_origin_breakdown(expenses)
-        monthly_evolution = _compute_monthly_buckets(rows, periods=None)
+        groups = await self._expenses.sum_by_month(
+            **filters, date_from=date_from, date_to=date_to
+        )
+        totals = compute_totals(groups)
+        by_category = compute_category_breakdown(groups)
+        by_origin = compute_origin_breakdown(groups)
+        monthly_evolution = _compute_monthly_buckets(groups, periods=None)
 
-        eff_dates = [eff_date for _, eff_date in rows]
+        eff_dates = [day for group in groups for day in (group.first_date, group.last_date)]
         active_days = compute_active_days(
             eff_dates, date_from=date_from, date_to=date_to
         )
@@ -431,44 +399,21 @@ class AnalyticsService:
         else:
             ref_date = date_to or today_ar()
             ref_year, ref_month = ref_date.year, ref_date.month
-            ref_last = calendar.monthrange(ref_year, ref_month)[1]
-            yoy_cur_start = date(ref_year, ref_month, 1)
-            yoy_cur_end = date(ref_year, ref_month, ref_last)
             prev_y, _ = add_months(ref_year, ref_month, -12)
-            prev_last = calendar.monthrange(prev_y, ref_month)[1]
-            yoy_prev_start = date(prev_y, ref_month, 1)
-            yoy_prev_end = date(prev_y, ref_month, prev_last)
+            yoy_prev_start, yoy_prev_end = period_bounds(prev_y, ref_month)
             cur_label = f"{ref_month:02d}/{ref_year}"
             prev_label = f"{ref_month:02d}/{prev_y}"
-            yoy_cur_rows = [
-                exp
-                for exp, eff_date in rows
-                if yoy_cur_start <= eff_date <= yoy_cur_end
-            ]
             yoy_cur_total = round_money(
-                sum(
-                    (signed_expense_value(exp.total_ars, exp.entry_type) for exp in yoy_cur_rows),
-                    Decimal("0.00"),
+                _total_ars(
+                    group for group in groups if group.month == date(ref_year, ref_month, 1)
                 )
             )
 
-        yoy_prev_rows = await self._expenses.list_for_analytics(
-            user_id=user_id,
-            view_mode=effective_mode,
-            date_from=yoy_prev_start,
-            date_to=yoy_prev_end,
-            category_id=category_id,
-            currency=currency,
-            payment_method=payment_method,
-            expense_origin=expense_origin,
-            card_id=card_id,
-            search=search,
-            with_details=False,
-        )
         yoy_prev_total = round_money(
-            sum(
-                (signed_expense_value(exp.total_ars, exp.entry_type) for exp, _ in yoy_prev_rows),
-                Decimal("0.00"),
+            _total_ars(
+                await self._expenses.sum_by_month(
+                    **filters, date_from=yoy_prev_start, date_to=yoy_prev_end
+                )
             )
         )
         yoy_res = compute_year_over_year(
@@ -496,42 +441,20 @@ class AnalyticsService:
         ref_for_inc = date_to or today_ar()
         inc_year, inc_month = ref_for_inc.year, ref_for_inc.month
         b_start_y, b_start_m = add_months(inc_year, inc_month, -3)
-        inc_last = calendar.monthrange(inc_year, inc_month)[1]
-        inc_range_start = date(b_start_y, b_start_m, 1)
-        inc_range_end = date(inc_year, inc_month, inc_last)
-        inc_rows = await self._expenses.list_for_analytics(
-            user_id=user_id,
-            view_mode=effective_mode,
-            date_from=inc_range_start,
-            date_to=inc_range_end,
-            category_id=category_id,
-            currency=currency,
-            payment_method=payment_method,
-            expense_origin=expense_origin,
-            card_id=card_id,
-            search=search,
-            with_details=False,
+        inc_start, inc_end = period_bounds(inc_year, inc_month)
+        inc_groups = await self._expenses.sum_by_month(
+            **filters, date_from=date(b_start_y, b_start_m, 1), date_to=inc_end
         )
         cur_cat_map: dict[UUID | None, tuple[str, str, Decimal]] = {}
         baseline_totals: dict[UUID | None, Decimal] = defaultdict(lambda: Decimal("0.00"))
-        for exp, eff_date in inc_rows:
-            if eff_date.year == inc_year and eff_date.month == inc_month:
-                cat_name = exp.category.name if exp.category is not None else "Sin categoría"
-                cat_color = (
-                    exp.category.color_token if exp.category is not None else "category-10"
+        for group in inc_groups:
+            if group.month == inc_start:
+                name, color, amount = cur_cat_map.get(
+                    group.category_id, (*_category_label(group), Decimal("0.00"))
                 )
-                prev_name, prev_color, prev_amt = cur_cat_map.get(
-                    exp.category_id, (cat_name, cat_color, Decimal("0.00"))
-                )
-                cur_cat_map[exp.category_id] = (
-                    prev_name,
-                    prev_color,
-                    prev_amt + signed_expense_value(exp.total_ars, exp.entry_type),
-                )
+                cur_cat_map[group.category_id] = (name, color, amount + group.total_ars)
             else:
-                baseline_totals[exp.category_id] += signed_expense_value(
-                    exp.total_ars, exp.entry_type
-                )
+                baseline_totals[group.category_id] += group.total_ars
 
         current_metrics = [
             CategoryCurrentMetric(

@@ -5,6 +5,7 @@ import io
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -14,7 +15,8 @@ from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.config import get_settings
-from app.core.money import today_ar
+from app.core.money import signed_expense_value, today_ar
+from app.models.expense import Expense
 from app.repositories.expense_repository import ExpenseRepository
 from app.services.auth_service import AuthService
 
@@ -177,12 +179,11 @@ async def test_statement_totals_match_detail_and_isolate_users(
     user_b = UUID((await client.get("/api/v1/auth/me")).json()["id"])
     repository = ExpenseRepository(db_session)
     statement_ids = [UUID(s["id"]) for s in statements]
-    expense_ids = [UUID(first["id"])]
+    assert await repository.list_for_analytics(user_id=user_b) == []
+    assert await repository.sum_by_month(user_id=user_b) == []
     assert (await client.get("/api/v1/card-statements")).json() == []
     assert await repository.get_totals_by_statement(statement_ids, user_b) == {}
-    assert await repository.get_with_details(expense_ids, user_b) == {}
     assert len(await repository.get_totals_by_statement(statement_ids, user_a)) == 1
-    assert list(await repository.get_with_details(expense_ids, user_a)) == expense_ids
 
 
 async def test_recent_expenses_keep_tags_and_charges(
@@ -365,3 +366,98 @@ async def test_importing_a_csv_does_not_query_per_row(
     assert all([t["name"] for t in item["tags"]] == ["Viaje"] for item in items)
     assert all(len(item["charges"]) == 3 for item in items)
     assert len({item["statement_id"] for item in items}) == 1
+
+
+async def test_totals_are_added_up_in_the_database(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    csrf = await _create_and_login(client, db_session, email="sums@pag.ar")
+    user_id = UUID((await client.get("/api/v1/auth/me")).json()["id"])
+    card_id = await _create_card(client, csrf)
+    category = (await client.get("/api/v1/categories")).json()[0]["id"]
+    for day in range(1, 11):
+        refund = {"entry_type": "refund"} if day % 4 == 0 else {}
+        await _post(
+            client,
+            csrf,
+            "/expenses",
+            _card_expense(
+                card_id,
+                date(2026, 12, day),
+                amount=f"{day * 10}.33",
+                category_id=category if day % 2 else None,
+                **(_usd_fields() if day % 3 == 0 else {}),
+                **refund,
+            ),
+        )
+    repository = ExpenseRepository(db_session)
+    rows = await repository.list_for_analytics(user_id=user_id)
+    expected = sum(
+        (signed_expense_value(row.total_ars, row.entry_type) for row, _ in rows), Decimal("0.00")
+    )
+    db_session.expunge_all()
+
+    loaded: list[Expense] = []
+
+    def record(expense: Expense, _context: Any) -> None:
+        loaded.append(expense)
+
+    event.listen(Expense, "load", record)
+    try:
+        statistics = (await client.get("/api/v1/statistics?view_mode=accrual")).json()
+        assert loaded == []
+        dashboard = (
+            await client.get("/api/v1/dashboard/summary?year=2026&month=12&view_mode=accrual")
+        ).json()
+        assert len(loaded) == 8  # Only the recent expenses it shows
+    finally:
+        event.remove(Expense, "load", record)
+
+    for body in (statistics, dashboard):
+        assert body["totals"]["total_equivalent_ars"] == str(expected)
+        assert body["totals"]["expense_count"] == 10
+        assert sum(Decimal(item["total_ars"]) for item in body["by_category"]) == expected
+        assert body["monthly_evolution"][-1]["total_ars"] == str(expected)
+    daily = dashboard["daily_evolution"]
+    assert sum(Decimal(point["total_ars"]) for point in daily) == expected
+    assert [point["expense_count"] for point in daily] == [1] * 10 + [0] * 21
+    assert statistics["active_days"] == 10
+
+
+async def test_month_filters_use_a_date_range(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    csrf = await _create_and_login(client, db_session, email="ranges@pag.ar")
+    days = ["2024-01-31", "2024-02-01", "2024-02-29", "2024-03-01", "2024-12-31", "2025-02-28"]
+    for day in days:
+        await _post(
+            client,
+            csrf,
+            "/expenses",
+            {
+                "concept": day,
+                "amount": "10.00",
+                "currency": "ARS",
+                "payment_method": "debit",
+                "expense_date": day,
+            },
+        )
+        await _post(
+            client,
+            csrf,
+            "/incomes",
+            {"concept": day, "amount": "10.00", "currency": "ARS", "income_date": day},
+        )
+
+    for path, field in (("expenses", "expense_date"), ("incomes", "income_date")):
+        for query, expected in (
+            ("year=2024&month=2", days[1:3]),
+            ("year=2024&month=12", days[4:5]),
+            ("year=2024", days[:5]),
+            ("month=2", [days[1], days[2], days[5]]),
+        ):
+            with _count_queries(db_session) as queries:
+                items = (await client.get(f"/api/v1/{path}?{query}")).json()["items"]
+            assert sorted(item[field] for item in items) == expected, (path, query)
+            if "year" in query:
+                assert not [sql for sql in queries if "EXTRACT" in sql.upper()]

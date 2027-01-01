@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_now
 from app.core.money import AR_TIMEZONE, today_ar
+from app.core.threads import run_blocking
 from app.repositories.card_repository import CardRepository
 from app.repositories.expense_repository import ExpenseRepository
 from app.repositories.income_repository import IncomeRepository
@@ -160,7 +161,7 @@ class ReportService:
         data = await self._build_monthly_data(
             user_id=user_id, year=year, month=month, view_mode=view_mode
         )
-        content = build_monthly_excel(data)
+        content = await run_blocking(build_monthly_excel, data)
         filename = f"pagar-informe-{data.year}-{data.month:02d}-{data.view_mode}.xlsx"
         return content, filename
 
@@ -175,6 +176,6 @@ class ReportService:
         data = await self._build_monthly_data(
             user_id=user_id, year=year, month=month, view_mode=view_mode
         )
-        content = build_monthly_pdf(data)
+        content = await run_blocking(build_monthly_pdf, data)
         filename = f"pagar-informe-{data.year}-{data.month:02d}-{data.view_mode}.pdf"
         return content, filename

@@ -117,7 +117,7 @@ pag-ar/
 
 | Elemento | Ubicación única | Regla estricta |
 | --- | --- | --- |
-| Colores, espaciado, radios, tipografía | `frontend/src/styles/` (tokens CSS → Tailwind) | Prohibidos colores literales en componentes (bloqueado por lint). |
+| Colores, espaciado, radios, tipografía | `frontend/src/styles/` (tokens CSS → Tailwind) | Prohibidos colores literales en componentes (bloqueado por lint). Los archivos de tipografía se sirven desde la app (`styles/fonts/`): la CSP no permite pedirlos a otro sitio. |
 | Colores de categorías y gráficos | Paleta de tokens semánticos | La base guarda `color_token`, nunca códigos hexadecimales. |
 | Impuestos y alícuotas | Tabla `charge_rules` (seed inicial en backend) | Nunca hardcodeados en el cálculo del dominio. |
 | Llamadas HTTP y tipos de API | `frontend/src/services/api/` (generado desde OpenAPI) | Sin `fetch` sueltos ni tipos duplicados a mano. |
@@ -134,8 +134,10 @@ pag-ar/
    * En Vercel + Neon se usa **`null_pool`** apuntando al endpoint *pooler* de Neon (evita agotar conexiones entre invocaciones efímeras).
    * En Docker local y VPS se usa **`queue_pool`** con pool estándar de SQLAlchemy.
    * La función de Vercel corre en la **misma región que la base** (`"regions": ["gru1"]` en `vercel.json`, São Paulo, igual que Neon `sa-east-1`). Con `null_pool` cada request abre una conexión nueva, así que una región lejana suma varios viajes de red por pedido. Si la base cambia de región, hay que cambiar también este valor.
-   * En Dashboard, avisos de vencimientos, resúmenes y estadísticas, la cantidad de consultas por pedido **no crece con los datos**. Los totales de varios resúmenes se piden juntos (`get_totals_by_statement`), y etiquetas e impuestos se cargan solo donde se muestran (`with_details=False` en el resto). `tests/integration/test_query_efficiency.py` fija el máximo por endpoint.
+   * En Dashboard, avisos de vencimientos, resúmenes y estadísticas, la cantidad de consultas por pedido **no crece con los datos**. Los totales de varios resúmenes se piden juntos (`get_totals_by_statement`), y etiquetas e impuestos se cargan solo donde se muestran (`with_details=False` en el resto). Estadísticas y Dashboard **suman en la base** (`sum_by_month`) y no traen los gastos uno por uno. `tests/integration/test_query_efficiency.py` fija el máximo por endpoint.
    * Lo mismo vale para la lista de planes de cuotas, el alta de un plan y la importación CSV: resúmenes, cotizaciones, gastos, etiquetas e impuestos se leen y se guardan por lotes (`get_or_create_statements`, `get_latest_by_date`, `create_many`).
+   * Los filtros por año, o por año y mes, usan un rango de fechas (`app/core/periods.py`) para aprovechar los índices por fecha; `extract` queda solo para "mes de cualquier año".
+   * El trabajo lento y sincrónico (PDF, Excel y Argon2) corre en otro hilo con `run_blocking` (`app/core/threads.py`), de a dos como máximo por memoria. Ejecutarlo directo en un `async def` frena todos los demás pedidos del proceso.
 3. **Estado cero en memoria:**
    * Tanto el rate-limit de login (`login_attempts`) como la revocación de sesiones (`refresh_tokens`) residen en **PostgreSQL**, nunca en diccionarios en memoria.
 4. **Entrypoint separado:**
