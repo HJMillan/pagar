@@ -55,6 +55,7 @@ import {
   useExpenseDetail,
   useExpenses,
   useExpenseTemplates,
+  useRestoreExpenseMutation,
   useTags,
 } from "@/features/expenses/useExpenses";
 import {
@@ -129,6 +130,7 @@ export function ExpensesPage() {
   };
 
   const deleteMutation = useDeleteExpenseMutation();
+  const restoreMutation = useRestoreExpenseMutation();
   const { confirm, confirmDialog } = useConfirm();
   const exportCsvMutation = useExportExpensesCsvMutation();
 
@@ -208,22 +210,46 @@ export function ExpensesPage() {
   const handleUseTemplate = (template: ExpenseTemplate) => {
     setEditingExpense(null);
     setRepeatedExpense(null);
-    setSelectedTemplate(template);
+    // The form cannot save a deleted category, card or tag
+    setSelectedTemplate({
+      ...template,
+      category_id: categoriesQuery.data?.find((item) => item.id === template.category_id)?.id ?? null,
+      card_id: cardsQuery.data?.find((item) => item.id === template.card_id)?.id ?? null,
+      tag_ids: template.tag_ids.filter((id) => tagsQuery.data?.some((tag) => tag.id === id)),
+    });
     setShowTemplates(false);
     setShowForm(true);
+  };
+
+  // It awaits the promise because the person may undo from another screen, without this one
+  const handleRestore = async (expense: Expense) => {
+    try {
+      await restoreMutation.mutateAsync(expense.id);
+      toast.success(`«${expense.concept}» recuperado.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo recuperar el gasto.", {
+        label: "Reintentar",
+        onClick: () => void handleRestore(expense),
+      });
+    }
   };
 
   const handleDelete = async (expense: Expense) => {
     const accepted = await confirm({
       title: `¿Eliminar «${expense.concept}»?`,
-      description: "Deja de sumar en tus totales y no vas a poder recuperarlo.",
+      description: "Deja de sumar en tus totales. Vas a poder deshacerlo durante unos segundos.",
       confirmLabel: "Eliminar",
     });
     if (!accepted) return;
-    deleteMutation.mutate(expense.id, {
-      onSuccess: () => toast.success(`«${expense.concept}» eliminado.`),
-      onError: (err) => toast.error(err.message),
-    });
+    try {
+      await deleteMutation.mutateAsync(expense.id);
+      toast.success(`«${expense.concept}» eliminado.`, {
+        label: "Deshacer",
+        onClick: () => void handleRestore(expense),
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo eliminar el gasto.");
+    }
   };
 
   const handleRepeat = (expense: Expense) => {
@@ -321,6 +347,8 @@ export function ExpensesPage() {
         <TemplatesPanel
           templates={templatesQuery.data ?? []}
           categories={categoriesQuery.data ?? []}
+          cards={cardsQuery.data ?? []}
+          isLoadingOptions={isFormDataPending}
           onUseTemplate={handleUseTemplate}
           onClose={() => setShowTemplates(false)}
         />

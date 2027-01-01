@@ -1,7 +1,7 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AnimatePresence } from "motion/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { CheckmarkDraw } from "@/components/motion/CheckmarkDraw";
 import { DepthCarousel } from "@/components/motion/DepthCarousel";
@@ -163,12 +163,33 @@ describe("Motion & interaction primitives", () => {
     render(<Toaster />);
     act(() => {
       for (let i = 1; i <= 6; i += 1) {
-        toast.info(`Aviso ${i}`, 60_000);
+        toast.info(`Aviso ${i}`);
       }
     });
 
     expect(screen.queryByText("Aviso 1")).not.toBeInTheDocument();
     expect(await screen.findByText("Aviso 6")).toBeInTheDocument();
+  });
+
+  it("Toaster keeps a notice with an action open while the person is on it", async () => {
+    vi.useFakeTimers();
+    try {
+      const onClick = vi.fn();
+      render(<Toaster />);
+      act(() => {
+        toast.success("Gasto eliminado.", { label: "Deshacer", onClick });
+      });
+      const button = screen.getByRole("button", { name: "Deshacer" });
+      // A plain notice would be gone by now
+      act(() => void vi.advanceTimersByTime(9_000));
+      act(() => button.focus());
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(button).toBeInTheDocument();
+      fireEvent.click(button);
+      expect(onClick).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("DepthCarousel hides navigation controls when only 1 item is present", () => {

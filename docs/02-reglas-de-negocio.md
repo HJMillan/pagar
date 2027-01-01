@@ -258,6 +258,9 @@ open ──(confirmar cotización USD o cerrar)──▶ closed ──(marcar pa
 1. **Tablas con soft-delete (`deleted_at`):** `categories`, `tags`, `cards`, `expenses` y `expense_templates`.
 2. **Borrado de categorías/etiquetas/tarjetas:** nunca borra en cascada gastos históricos. Los gastos siguen mostrando el nombre, icono y token de color del elemento borrado en vistas históricas, mientras que los selectores de alta solo ofrecen registros con `deleted_at IS NULL`.
 3. **Reutilización de nombres:** índices únicos parciales `WHERE deleted_at IS NULL` permiten eliminar una categoría (ej. «Mascotas») y volver a crear otra con el mismo nombre.
+4. **Recuperar un gasto eliminado:** vuelve tal como estaba, con su cotización, impuestos y etiquetas, sin recalcular nada. Se rechaza en dos casos:
+   * su resumen está `paid` (`EXPENSE_STATEMENT_PAID`): primero hay que reabrirlo;
+   * es un vencimiento recurrente que ya se volvió a registrar (`COMMON_CONFLICT`): quedaría duplicado.
 
 ---
 

@@ -5,6 +5,7 @@ from math import ceil
 from uuid import UUID
 
 from fastapi import status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_now
@@ -20,6 +21,7 @@ from app.core.money import (
 )
 from app.models.expense import Expense, ExpenseCharge, ExpenseTag
 from app.repositories.card_repository import CardRepository
+from app.repositories.card_statement_repository import CardStatementRepository
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.charge_rule_repository import ChargeRuleRepository
 from app.repositories.exchange_rate_repository import ExchangeRateRepository
@@ -223,6 +225,7 @@ class ExpenseService:
         self._categories = CategoryRepository(db)
         self._tags = TagRepository(db)
         self._charge_rules = ChargeRuleRepository(db)
+        self._statements = CardStatementRepository(db)
         self._exchange_rates = ExchangeRateRepository(db)
         self._users = UserRepository(db)
 
@@ -865,6 +868,41 @@ class ExpenseService:
             )
         await self._expenses.soft_delete(expense, utc_now())
         await self._db.commit()
+
+    async def restore_expense(self, expense_id: UUID, user_id: UUID) -> ExpenseResponse:
+        """Undo a deletion. An expense that is not deleted is returned as it is."""
+        expense = await self._expenses.get_by_id_for_user(
+            expense_id, user_id, include_deleted=True
+        )
+        if expense is None:
+            raise AppError(
+                code=ErrorCode.COMMON_NOT_FOUND,
+                message="Gasto no encontrado.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        if expense.deleted_at is None:
+            return _to_expense_response(expense)
+        if expense.statement_id is not None:
+            statement = await self._statements.get_by_id_for_user(expense.statement_id, user_id)
+            if statement is not None and statement.status == "paid":
+                raise AppError(
+                    code=ErrorCode.EXPENSE_STATEMENT_PAID,
+                    message="Su resumen ya está pagado. Reabrilo para recuperar el gasto.",
+                    status_code=status.HTTP_409_CONFLICT,
+                )
+        try:
+            await self._expenses.restore(expense)
+        except IntegrityError as exc:
+            # The only unique index is the one of recurring expenses by due date
+            await self._db.rollback()
+            raise AppError(
+                code=ErrorCode.COMMON_CONFLICT,
+                message="Ese vencimiento ya se volvió a registrar: recuperarlo lo duplicaría.",
+                status_code=status.HTTP_409_CONFLICT,
+            ) from exc
+        await self._db.commit()
+        await self._db.refresh(expense)
+        return _to_expense_response(expense)
 
     async def repeat_expense(self, expense_id: UUID, user_id: UUID) -> ExpenseResponse:
         source = await self._expenses.get_by_id_for_user(expense_id, user_id)

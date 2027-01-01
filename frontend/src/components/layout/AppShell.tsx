@@ -221,7 +221,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (dueAlertCount <= 0) return null;
     return (
       <span
-        aria-label={`${dueAlertCount} vencimientos en alerta`}
         className={cn(
           "inline-flex items-center justify-center rounded-full font-semibold leading-none",
           dueOverdueCount > 0
@@ -232,7 +231,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             : "ml-auto min-w-5 px-1.5 py-0.5 text-[11px]",
         )}
       >
-        {dueAlertCount > 99 ? "99+" : dueAlertCount}
+        <span aria-hidden="true">{dueAlertCount > 99 ? "99+" : dueAlertCount}</span>
+        <span className="sr-only">{`${dueAlertCount} en alerta`}</span>
       </span>
     );
   };
@@ -329,7 +329,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <NavLink
                     key={item.to}
                     to={item.to}
-                    aria-label={item.label}
                     title={sidebarCollapsed ? item.label : undefined}
                     className={({ isActive }) =>
                       cn(
@@ -342,7 +341,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     }
                   >
                     <Icon className="size-4 shrink-0" />
-                    {!sidebarCollapsed ? <span className="truncate">{item.label}</span> : null}
+                    <span className={sidebarCollapsed ? "sr-only" : "truncate"}>{item.label}</span>
                     {showAlert ? renderAlertBadge(sidebarCollapsed) : null}
                   </NavLink>
                 );
@@ -414,7 +413,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main area + mobile chrome */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile sticky top bar */}
-        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-border bg-surface-glass/85 px-4 backdrop-blur-md lg:hidden">
+        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur-md lg:hidden">
           <Link
             to={ROUTES.dashboard}
             className="flex min-w-0 items-center gap-2 text-base font-semibold tracking-tight"
@@ -491,7 +490,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Mobile bottom navigation bar */}
         <nav
           aria-label="Acceso rápido"
-          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border bg-surface-glass/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border bg-background/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
         >
           {MOBILE_BOTTOM_ITEMS.map((item, index) => {
             const Icon = item.icon;
@@ -513,7 +512,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 ) : null}
                 <NavLink
                   to={item.to}
-                  aria-label={item.label}
                   className={({ isActive }) =>
                     cn(
                       "relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors",

@@ -77,7 +77,7 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-6 py-12 text-foreground">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-background px-6 py-12 text-foreground">
       <motion.div
         initial={prefersReduced ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
@@ -96,7 +96,7 @@ export function RegisterPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Crear cuenta</CardTitle>
+            <CardTitle as="h1">Crear cuenta</CardTitle>
             <CardDescription>
               {authConfig.isPending
                 ? "Verificando disponibilidad del registro..."
@@ -209,6 +209,6 @@ export function RegisterPage() {
           )}
         </Card>
       </motion.div>
-    </div>
+    </main>
   );
 }

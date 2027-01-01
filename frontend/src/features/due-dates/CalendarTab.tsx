@@ -27,7 +27,7 @@ import {
   type DueSourceType,
 } from "@/features/due-dates/useDueDates";
 import { cn } from "@/lib/utils";
-import { formatDateAr, getTodayArIso } from "@/utils/format";
+import { formatDateAr, formatMonthAr, getTodayArIso } from "@/utils/format";
 
 const WEEKDAY_LABELS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"] as const;
 
@@ -160,7 +160,7 @@ export function CalendarTab({
                 <button
                   key={cellDate}
                   type="button"
-                  aria-label={`${formatDateAr(cellDate)} (${dayItems.length} ${dayItems.length === 1 ? "evento" : "eventos"})`}
+                  aria-label={`${dayNum} de ${formatMonthAr(cellDate.slice(0, 7))} (${dayItems.length} ${dayItems.length === 1 ? "evento" : "eventos"})`}
                   aria-pressed={isSelected}
                   onClick={() => onFiltersChange({ selectedDay: isSelected ? null : cellDate })}
                   className={cn(

@@ -163,12 +163,12 @@ class ExpenseRepository:
         self._db.add_all([*tags, *charges])
         await self._db.flush()
 
-    async def get_by_id_for_user(self, expense_id: UUID, user_id: UUID) -> Expense | None:
-        stmt = select(Expense).where(
-            Expense.id == expense_id,
-            Expense.user_id == user_id,
-            Expense.deleted_at.is_(None),
-        )
+    async def get_by_id_for_user(
+        self, expense_id: UUID, user_id: UUID, *, include_deleted: bool = False
+    ) -> Expense | None:
+        stmt = select(Expense).where(Expense.id == expense_id, Expense.user_id == user_id)
+        if not include_deleted:
+            stmt = stmt.where(Expense.deleted_at.is_(None))
         result = await self._db.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -399,4 +399,8 @@ class ExpenseRepository:
 
     async def soft_delete(self, expense: Expense, deleted_at: datetime) -> None:
         expense.deleted_at = deleted_at
+        await self._db.flush()
+
+    async def restore(self, expense: Expense) -> None:
+        expense.deleted_at = None
         await self._db.flush()

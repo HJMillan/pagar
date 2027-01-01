@@ -48,12 +48,25 @@ test("expenses flow: create with preview, edit, repeat, template, delete, reload
   await page.getByRole("button", { name: /guardar plantilla/i }).click();
   // exact: the success toast also mentions the template name.
   await expect(page.getByText("Café oficina", { exact: true })).toBeVisible();
+
+  // Edit the template: without an amount, the form asks for it
+  await page.getByRole("button", { name: "Editar plantilla Café oficina" }).click();
+  await page.getByLabel("Monto sugerido").fill("");
+  await page.getByRole("button", { name: /guardar cambios/i }).click();
+  await expect(page.getByRole("button", { name: /guardar plantilla/i })).toBeVisible();
   await page.getByRole("button", { name: /^usar$/i }).click();
+  await expect(page.getByLabel("Monto (ARS)")).toHaveValue("");
+  await page.getByLabel("Monto (ARS)").fill("3500.00");
   await expect(page.getByLabel("Concepto", { exact: true })).toHaveValue("Café espresso");
   await page.getByRole("button", { name: /guardar gasto/i }).click();
   await expect(page.getByText("3 gastos encontrados")).toBeVisible();
 
-  // Delete one expense and confirm persistence after reload
+  // Delete one expense, undo it, delete it again and confirm persistence after reload
+  await page.getByRole("button", { name: "Eliminar Café espresso" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar" }).click();
+  await expect(page.getByText("2 gastos encontrados")).toBeVisible();
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(page.getByText("3 gastos encontrados")).toBeVisible();
   await page.getByRole("button", { name: "Eliminar Café espresso" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar" }).click();
   await expect(page.getByText("2 gastos encontrados")).toBeVisible();

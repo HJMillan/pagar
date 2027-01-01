@@ -63,7 +63,7 @@ export function LoginPage() {
   const publicRegistrationEnabled = authConfig.data?.public_registration_enabled === true;
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-6 py-12 text-foreground">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-background px-6 py-12 text-foreground">
       <motion.div
         initial={prefersReduced ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
@@ -82,7 +82,7 @@ export function LoginPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Iniciar sesión</CardTitle>
+            <CardTitle as="h1">Iniciar sesión</CardTitle>
             <CardDescription>
               Ingresá con tu cuenta para gestionar tus gastos en ARS y USD.
             </CardDescription>
@@ -140,6 +140,6 @@ export function LoginPage() {
           </form>
         </Card>
       </motion.div>
-    </div>
+    </main>
   );
 }

@@ -11,6 +11,7 @@ export type Category = components["schemas"]["CategoryResponse"];
 export type Tag = components["schemas"]["TagResponse"];
 export type ExpenseTemplate = components["schemas"]["ExpenseTemplateResponse"];
 export type ExpenseTemplateCreatePayload = components["schemas"]["ExpenseTemplateCreateRequest"];
+export type ExpenseTemplateUpdatePayload = components["schemas"]["ExpenseTemplateUpdateRequest"];
 export type PaymentMethod = components["schemas"]["ExpenseCreateRequest"]["payment_method"];
 
 export interface ExpenseFilters {
@@ -247,6 +248,24 @@ export function useDeleteExpenseMutation() {
   });
 }
 
+export function useRestoreExpenseMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data, error } = await apiClient.POST("/api/v1/expenses/{expense_id}/restore", {
+        params: { path: { expense_id: id } },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "No se pudo recuperar el gasto."));
+      }
+      return data;
+    },
+    onSuccess: () => {
+      invalidateExpenseDependents(queryClient);
+    },
+  });
+}
+
 export function useCreateTemplateMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -254,6 +273,25 @@ export function useCreateTemplateMutation() {
       const { data, error } = await apiClient.POST("/api/v1/expense-templates", { body: payload });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, "No se pudo crear la plantilla."));
+      }
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: EXPENSE_QUERY_KEYS.templates });
+    },
+  });
+}
+
+export function useUpdateTemplateMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: string; payload: ExpenseTemplateUpdatePayload }) => {
+      const { data, error } = await apiClient.PUT("/api/v1/expense-templates/{template_id}", {
+        params: { path: { template_id: id } },
+        body: payload,
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "No se pudo guardar la plantilla."));
       }
       return data;
     },

@@ -111,12 +111,12 @@ describe("AppShell", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows due date alert badge when alerts are returned", async () => {
+  it("shows and announces the due date alerts", async () => {
     renderAppShell();
 
-    const badges = await screen.findAllByLabelText("3 vencimientos en alerta");
-    expect(badges.length).toBeGreaterThanOrEqual(1);
-    expect(badges[0]).toHaveTextContent("3");
+    // The count is part of the link's name, so a screen reader reads it too
+    const links = await screen.findAllByRole("link", { name: /^Vencimientos\s*3 en alerta$/ });
+    expect(links[0]).toHaveTextContent("3");
   });
 
   it("opens and closes native mobile dialog navigation drawer", async () => {

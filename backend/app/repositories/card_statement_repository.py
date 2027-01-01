@@ -3,7 +3,7 @@ from datetime import date
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import select, tuple_
+from sqlalchemy import case, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -92,13 +92,16 @@ class CardStatementRepository:
             filters.append(CardStatement.statement_month == month)
         if status is not None:
             filters.append(CardStatement.status == status)
+        is_paid = CardStatement.status == "paid"
         stmt = (
             select(CardStatement)
             .where(*filters)
+            # First the ones to pay, starting with the earliest. Then the paid ones, latest first.
             .order_by(
-                CardStatement.statement_year.desc(),
-                CardStatement.statement_month.desc(),
+                is_paid,
+                case((~is_paid, CardStatement.due_date)).asc(),
                 CardStatement.due_date.desc(),
+                CardStatement.card_id,
             )
         )
         result = await self._db.execute(stmt)

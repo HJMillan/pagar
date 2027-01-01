@@ -127,6 +127,7 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | `GET` | `/expenses/{id}` | `user` | Detalle completo incluyendo `charges` y `tags`. |
 | `PUT` | `/expenses/{id}` | `user` | Edita un gasto (bloqueado si su resumen está `paid`). Conserva el snapshot salvo que cambien los datos indicados en `RN-03`. |
 | `DELETE` | `/expenses/{id}` | `user` | Soft-delete (`deleted_at`). Bloqueado si su resumen está `paid` o si es la cuota de un plan. |
+| `POST` | `/expenses/{id}/restore` | `user` | Recupera un gasto eliminado, sin recalcularlo (`RN-08`). Si no está eliminado, lo devuelve como está. |
 | `POST` | `/expenses/{id}/repeat` | `user` | Clona un gasto o reintegro con fecha de hoy (`America/Argentina/Buenos_Aires`), cotización BNA vigente y los mismos cargos (`RN-10`). |
 | `GET` | `/expenses/import/template` | `user` | Descarga la plantilla CSV oficial de **pag.ar**. |
 | `POST` | `/expenses/import/csv` | `user` | Importa gastos simples desde CSV (`multipart/form-data`) con validación **todo-o-nada**. |
@@ -218,7 +219,7 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | --- | --- | --- | --- |
 | `GET` | `/expense-templates` | `user` | Lista plantillas activas del usuario. |
 | `POST` | `/expense-templates` | `user` | Crea una plantilla. |
-| `PUT` | `/expense-templates/{id}` | `user` | Edita una plantilla. |
+| `PUT` | `/expense-templates/{id}` | `user` | Edita una plantilla. Lo que no se envía queda igual; `null` vacía `amount`, `category_id`, `card_id` y `notes`. |
 | `DELETE` | `/expense-templates/{id}` | `user` | Soft-delete de plantilla. |
 
 ### 3.6 Categorías, etiquetas y reglas fiscales
@@ -236,7 +237,7 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | --- | --- | --- | --- |
 | `GET` / `POST` | `/cards` | `user` | Lista o crea tarjeta de crédito. |
 | `PUT` / `DELETE` | `/cards/{id}` | `user` | Edita o realiza soft-delete. |
-| `GET` | `/card-statements` | `user` | Lista resúmenes filtrables por `card_id`, `year`, `month`, `status`. |
+| `GET` | `/card-statements` | `user` | Lista resúmenes filtrables por `card_id`, `year`, `month`, `status`. Primero los que faltan pagar, por vencimiento más cercano; después los pagados, del más reciente al más antiguo. |
 | `GET` | `/card-statements/{id}` | `user` | Detalle del resumen y sus gastos incluidos. |
 | `POST` | `/card-statements/{id}/confirm` | `user` | Confirma `official_exchange_rate` del resumen y recalcula gastos USD `pending_confirmation` → `confirmed`. |
 | `POST` | `/card-statements/{id}/mark-paid` | `user` | Marca resumen y sus gastos como `paid` (bloquea modificaciones). |

@@ -207,6 +207,21 @@ async def delete_expense(
 
 
 @router.post(
+    "/{expense_id}/restore",
+    response_model=ExpenseResponse,
+    dependencies=[Depends(verify_csrf)],
+    operation_id="restoreExpense",
+)
+async def restore_expense(
+    expense_id: UUID,
+    current_user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+) -> ExpenseResponse:
+    service = ExpenseService(db)
+    return await service.restore_expense(expense_id, current_user.id)
+
+
+@router.post(
     "/{expense_id}/repeat",
     response_model=ExpenseResponse,
     status_code=status.HTTP_201_CREATED,

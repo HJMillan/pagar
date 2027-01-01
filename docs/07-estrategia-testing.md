@@ -115,3 +115,4 @@ pag-ar/
 3. **Cero red externa:** scraper BNA y APIs públicas se prueban exclusivamente con respuestas HTTP mockeadas; ningún test hace requests a `bna.com.ar` ni a APIs externas.
 4. **Datos de prueba reproducibles:** factories explícitas (sin depender de orden de ejecución entre tests).
 5. **Selectores accesibles en Playwright:** priorizar `getByRole`, `getByLabel` y `getByText` sobre selectores CSS frágiles, sin `waitForTimeout` arbitrarios.
+6. **Accesibilidad automática:** `e2e/specs/z8-accessibility.spec.ts` revisa con `@axe-core/playwright` todas las pantallas y sus pestañas (WCAG 2.1 A y AA), en celular y escritorio, con tema claro y oscuro. Una pantalla nueva se agrega a su lista. Estos controles no reemplazan una prueba manual con teclado y lector de pantalla.

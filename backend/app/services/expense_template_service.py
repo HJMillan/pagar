@@ -147,38 +147,35 @@ class ExpenseTemplateService:
                 )
             template.name = name
 
-        if (
-            payload.category_id is not None
-            or payload.card_id is not None
-            or payload.tag_ids is not None
-        ):
-            validated_tag_ids = await self._validate_refs(
-                user_id,
-                payload.category_id,
-                payload.card_id,
-                payload.tag_ids if payload.tag_ids is not None else [],
-            )
-            if payload.category_id is not None:
-                template.category_id = payload.category_id
-            if payload.card_id is not None:
-                template.card_id = payload.card_id
-            if payload.tag_ids is not None:
-                template.tag_ids = validated_tag_ids
-
+        validated_tag_ids = await self._validate_refs(
+            user_id, payload.category_id, payload.card_id, payload.tag_ids or []
+        )
+        if payload.tag_ids is not None:
+            template.tag_ids = validated_tag_ids
         if payload.concept is not None:
             template.concept = payload.concept.strip()
-        if payload.amount is not None:
-            template.amount = round_money(payload.amount)
         if payload.currency is not None:
             template.currency = payload.currency
         if payload.payment_method is not None:
             template.payment_method = payload.payment_method
-        if payload.expense_origin is not None:
+
+        # These can be empty: null clears them, and leaving them out keeps them
+        sent = payload.model_fields_set
+        if "category_id" in sent:
+            template.category_id = payload.category_id
+        if "card_id" in sent:
+            template.card_id = payload.card_id
+        if "amount" in sent:
+            template.amount = round_money(payload.amount) if payload.amount is not None else None
+        if "expense_origin" in sent:
             template.expense_origin = payload.expense_origin
-        if payload.usd_settlement is not None:
+        if "usd_settlement" in sent:
             template.usd_settlement = payload.usd_settlement
-        if payload.notes is not None:
-            template.notes = payload.notes.strip() or None
+        if "notes" in sent:
+            template.notes = (payload.notes or "").strip() or None
+        if template.currency != "USD":
+            template.expense_origin = None
+            template.usd_settlement = None
 
         await self._db.commit()
         await self._db.refresh(template)

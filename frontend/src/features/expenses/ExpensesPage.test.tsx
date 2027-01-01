@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { Toaster } from "@/components/ui/toast";
 import { ExpensesPage } from "@/features/expenses/ExpensesPage";
 import { server } from "@/test/server";
 import { formatMonthAr, getCurrentMonthAr, getTodayArIso } from "@/utils/format";
@@ -435,6 +436,51 @@ describe("ExpensesPage", () => {
     await waitFor(() => expect(deleteCalls).toBe(1));
   });
 
+  it("undoes a deletion from the notice, even after leaving the screen", async () => {
+    document.cookie = "csrf_token=undo-csrf-token; path=/";
+    let isDeleted = false;
+    const restored: unknown[] = [];
+    server.use(
+      http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
+      http.get("*/api/v1/tags", () => HttpResponse.json([])),
+      http.get("*/api/v1/cards", () => HttpResponse.json([])),
+      http.get("*/api/v1/expense-templates", () => HttpResponse.json([])),
+      http.get("*/api/v1/expenses", () =>
+        HttpResponse.json({
+          items: isDeleted ? [] : [SAMPLE_EXPENSE],
+          page: 1,
+          page_size: 10,
+          total: isDeleted ? 0 : 1,
+          total_pages: isDeleted ? 0 : 1,
+        }),
+      ),
+      http.delete("*/api/v1/expenses/:id", () => {
+        isDeleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post("*/api/v1/expenses/:id/restore", ({ params, request }) => {
+        restored.push([params.id, request.headers.get("X-CSRF-Token")]);
+        isDeleted = false;
+        return HttpResponse.json(SAMPLE_EXPENSE);
+      }),
+    );
+
+    const user = userEvent.setup();
+    render(<Toaster />);
+    const { unmount } = renderExpenses();
+    await user.click(await screen.findByRole("button", { name: "Eliminar Supermercado Día" }));
+    await user.click(screen.getByRole("button", { name: "Eliminar" }));
+    const undo = await screen.findByRole("button", { name: "Deshacer" });
+
+    unmount();
+    await user.click(undo);
+    expect(await screen.findByText("«Supermercado Día» recuperado.")).toBeInTheDocument();
+    expect(restored).toEqual([[SAMPLE_EXPENSE.id, "undo-csrf-token"]]);
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Deshacer" })).not.toBeInTheDocument(),
+    );
+  });
+
   it("accepts es-AR amounts and links field errors to their control", async () => {
     let previewAmount: unknown = null;
     server.use(
@@ -503,6 +549,67 @@ describe("ExpensesPage", () => {
 
     expect(await screen.findByLabelText("Concepto")).toHaveValue("Café espresso");
     expect(screen.getByLabelText("Monto (ARS)")).toHaveValue("3500,00");
+  });
+
+  it("edits a template, emptying its amount and moving it to a card in USD", async () => {
+    const template = {
+      id: "55555555-5555-5555-5555-555555555555",
+      name: "Música",
+      concept: "Spotify",
+      amount: "3500.00",
+      currency: "ARS",
+      category_id: SAMPLE_CATEGORY.id,
+      card_id: null,
+      payment_method: "debit",
+      expense_origin: null,
+      usd_settlement: null,
+      tag_ids: [SAMPLE_TAG.id],
+      notes: "Plan familiar",
+      created_at: "2026-12-29T00:00:00Z",
+      updated_at: "2026-12-29T00:00:00Z",
+    };
+    let body: Record<string, unknown> | null = null;
+    server.use(
+      http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
+      http.get("*/api/v1/tags", () => HttpResponse.json([SAMPLE_TAG])),
+      http.get("*/api/v1/cards", () => HttpResponse.json([REPEAT_CARD])),
+      http.get("*/api/v1/expense-templates", () => HttpResponse.json([template])),
+      http.get("*/api/v1/expenses", () =>
+        HttpResponse.json({ items: [], page: 1, page_size: 10, total: 0, total_pages: 0 }),
+      ),
+      http.put("*/api/v1/expense-templates/:id", async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...template, ...body });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderExpenses();
+    await user.click(await screen.findByRole("button", { name: /plantillas/i }));
+    await user.click(await screen.findByRole("button", { name: "Editar plantilla Música" }));
+    expect(screen.getByLabelText("Nombre")).toHaveFocus();
+    expect(screen.getByLabelText("Concepto")).toHaveValue("Spotify");
+    await user.clear(screen.getByLabelText("Monto sugerido"));
+    await user.selectOptions(screen.getByLabelText("Moneda"), "USD");
+    await user.selectOptions(screen.getByLabelText("Medio de pago"), "credit_card");
+    await user.selectOptions(screen.getByLabelText("Tarjeta"), REPEAT_CARD.id);
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    // Tags and notes are not in this form: they are not sent, so the API keeps them
+    await waitFor(() =>
+      expect(body).toEqual({
+        name: "Música",
+        concept: "Spotify",
+        amount: null,
+        currency: "USD",
+        payment_method: "credit_card",
+        card_id: REPEAT_CARD.id,
+        category_id: SAMPLE_CATEGORY.id,
+        expense_origin: "foreign_digital_service",
+        usd_settlement: "own_usd",
+      }),
+    );
+    expect(await screen.findByRole("button", { name: "Guardar plantilla" })).toBeInTheDocument();
   });
 
   it("previews USD foreign_digital_service with own_usd and allows toggling taxes", async () => {
