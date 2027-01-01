@@ -41,6 +41,7 @@ import {
   BUDGET_STATUS_LABELS,
   getColorBadgeClass,
   getColorDotClass,
+  VIEW_MODE_HINTS,
   VIEW_MODE_TABS,
 } from "@/config/tokens";
 import {
@@ -230,8 +231,9 @@ export function BudgetsPage() {
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Presupuestos</h1>
           <p className="text-sm text-muted-foreground">
-            Definí límites mensuales en ARS y recibí alertas según el modo activo del dashboard.
+            Definí límites mensuales en pesos y recibí alertas cuando te acerques.
           </p>
+          <p className="text-xs text-muted-foreground">{VIEW_MODE_HINTS[viewMode]}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

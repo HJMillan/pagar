@@ -30,7 +30,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Select } from "@/components/ui/select";
 import { PageSectionSkeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
@@ -40,41 +39,49 @@ import {
   getColorBadgeClass,
   getColorDotClass,
   PAYMENT_METHOD_LABELS,
+  VIEW_MODE_HINTS,
 } from "@/config/tokens";
 import { useCards } from "@/features/cards/useCards";
 import { CsvImportPanel } from "@/features/expenses/CsvImportPanel";
 import { useExportExpensesCsvMutation } from "@/features/reports/useReports";
+import { ExpenseFiltersPanel } from "@/features/expenses/ExpenseFiltersPanel";
 import { ExpenseFormPanel } from "@/features/expenses/ExpenseFormPanel";
 import { TemplatesPanel } from "@/features/expenses/TemplatesPanel";
 import {
   type Expense,
   type ExpenseTemplate,
-  type PaymentMethod,
   useCategories,
   useDeleteExpenseMutation,
+  useExpenseDetail,
   useExpenses,
   useExpenseTemplates,
   useTags,
 } from "@/features/expenses/useExpenses";
+import {
+  countActiveFilters,
+  DEFAULT_EXPENSE_FILTERS,
+  describePeriod,
+  type ExpenseListFilters,
+  toExpenseQuery,
+  useExpenseFilters,
+} from "@/features/expenses/useExpenseFilters";
 import { cn } from "@/lib/utils";
 import { formatArs, formatDateAr, formatUsd } from "@/utils/format";
+import { useDebouncedValue } from "@/utils/useDebouncedValue";
 
 /** Columns apply when the list itself has room, regardless of the sidebar being collapsed. */
 const WIDE_COLUMNS =
   "@min-[52rem]:grid-cols-[84px_minmax(0,1fr)_130px_132px_100px_120px]";
 
+const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 export function ExpensesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [tagId, setTagId] = useState("");
-  const [currencyFilter, setCurrencyFilter] = useState<"ARS" | "USD" | "">("");
-  const [entryTypeFilter, setEntryTypeFilter] = useState<"expense" | "refund" | "">("");
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | "">("");
-  const [cardId, setCardId] = useState("");
-  const [monthFilter, setMonthFilter] = useState("");
+  const [filters, setFilters] = useExpenseFilters();
+  const debouncedSearch = useDebouncedValue(filters.search, 250);
+  /** Expense that another screen asked to open. */
+  const [linkedExpenseId, setLinkedExpenseId] = useState("");
 
   const [showFilters, setShowFilters] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -86,13 +93,6 @@ export function ExpensesPage() {
   const [repeatedExpense, setRepeatedExpense] = useState<Expense | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<ExpenseTemplate | null>(null);
   const formContainerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [search]);
 
   useEffect(() => {
     const container = formContainerRef.current;
@@ -110,60 +110,21 @@ export function ExpensesPage() {
     }
   }, [showForm, editingExpense, repeatedExpense, selectedTemplate, newFormRequests]);
 
-  const [year, month] = monthFilter
-    ? monthFilter.split("-").map((v) => Number(v))
-    : [undefined, undefined];
-
   const categoriesQuery = useCategories();
   const tagsQuery = useTags();
   const cardsQuery = useCards();
   const templatesQuery = useExpenseTemplates();
+  const linkedExpenseQuery = useExpenseDetail(linkedExpenseId);
   const expensesQuery = useExpenses({
+    ...toExpenseQuery(filters, debouncedSearch),
     page,
     pageSize: 10,
-    search: debouncedSearch || undefined,
-    categoryId: categoryId || undefined,
-    tagId: tagId || undefined,
-    currency: currencyFilter,
-    entryType: entryTypeFilter,
-    paymentMethod,
-    cardId: cardId || undefined,
-    year,
-    month,
   });
 
-  const hasActiveFilters = Boolean(
-    search ||
-      categoryId ||
-      tagId ||
-      currencyFilter ||
-      entryTypeFilter ||
-      paymentMethod ||
-      cardId ||
-      monthFilter,
-  );
+  const activeFilterCount = countActiveFilters(filters);
 
-  // The search box is always visible, so only the collapsible filters are counted.
-  const collapsedFilterCount = [
-    categoryId,
-    tagId,
-    currencyFilter,
-    entryTypeFilter,
-    paymentMethod,
-    cardId,
-    monthFilter,
-  ].filter(Boolean).length;
-
-  const clearFilters = () => {
-    setSearch("");
-    setDebouncedSearch("");
-    setCategoryId("");
-    setTagId("");
-    setCurrencyFilter("");
-    setEntryTypeFilter("");
-    setPaymentMethod("");
-    setCardId("");
-    setMonthFilter("");
+  const updateFilters = (changes: Partial<ExpenseListFilters>) => {
+    setFilters((current) => ({ ...current, ...changes }));
     setPage(1);
   };
 
@@ -172,24 +133,8 @@ export function ExpensesPage() {
   const exportCsvMutation = useExportExpensesCsvMutation();
 
   const handleExportCsv = () => {
-    const dateFrom = year && month ? `${year}-${String(month).padStart(2, "0")}-01` : undefined;
-    const dateTo =
-      year && month
-        ? `${year}-${String(month).padStart(2, "0")}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`
-        : undefined;
     exportCsvMutation.mutate(
-      {
-        dateFrom,
-        dateTo,
-        categoryId: categoryId || undefined,
-        tagId: tagId || undefined,
-        currency: currencyFilter,
-        paymentMethod,
-        cardId: cardId || undefined,
-        entryType: entryTypeFilter,
-        search: search.trim() || undefined,
-        viewMode: "accrual",
-      },
+      toExpenseQuery(filters, filters.search),
       {
         onSuccess: (res) => toast.success(`CSV descargado: ${res.filename}`),
         onError: (err) => toast.error(err.message),
@@ -207,18 +152,19 @@ export function ExpensesPage() {
     setNewFormRequests((count) => count + 1);
   };
 
-  const wantsNewExpense = searchParams.has("new");
+  // Other screens ask for a month, an expense or a new form in the URL, which is then cleaned
   useEffect(() => {
-    if (!wantsNewExpense) return;
-    openNewForm();
-    setSearchParams(
-      (params) => {
-        params.delete("new");
-        return params;
-      },
-      { replace: true },
-    );
-  }, [wantsNewExpense, setSearchParams]);
+    if (searchParams.size === 0) return;
+    const month = searchParams.get("month") ?? "";
+    if (MONTH_REGEX.test(month)) {
+      const viewMode = searchParams.get("view") === "cash" ? "cash" : "accrual";
+      setFilters({ ...DEFAULT_EXPENSE_FILTERS, month, viewMode });
+      setPage(1);
+    }
+    if (searchParams.has("new")) openNewForm();
+    setLinkedExpenseId(searchParams.get("expense") ?? "");
+    setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams, setFilters]);
 
   const openEditForm = (expense: Expense) => {
     setSelectedTemplate(null);
@@ -227,6 +173,37 @@ export function ExpensesPage() {
     setShowTemplates(false);
     setShowForm(true);
   };
+
+  // The form drops a category or card that is not among its options yet, so it waits for them
+  const isFormDataPending =
+    categoriesQuery.isPending || tagsQuery.isPending || cardsQuery.isPending;
+  const {
+    data: linkedExpense,
+    error: linkedExpenseError,
+    isFetching: isLinkedExpenseFetching,
+  } = linkedExpenseQuery;
+  useEffect(() => {
+    // While fetching, the data may be a copy from before the last edit
+    if (!linkedExpenseId || isLinkedExpenseFetching) return;
+    if (linkedExpenseError) {
+      toast.error(linkedExpenseError.message);
+    } else if (!linkedExpense || isFormDataPending) {
+      return;
+    } else if (linkedExpense.installment_plan_id) {
+      // An installment cannot be edited: it is shown in the list
+      setFilters((current) => ({ ...current, search: linkedExpense.concept }));
+    } else {
+      openEditForm(linkedExpense);
+    }
+    setLinkedExpenseId("");
+  }, [
+    linkedExpenseId,
+    linkedExpense,
+    linkedExpenseError,
+    isLinkedExpenseFetching,
+    isFormDataPending,
+    setFilters,
+  ]);
 
   const handleUseTemplate = (template: ExpenseTemplate) => {
     setEditingExpense(null);
@@ -371,8 +348,12 @@ export function ExpensesPage() {
         <CardHeader>
           <CardTitle>Movimientos</CardTitle>
           <CardDescription>
-            {total === 1 ? "1 gasto encontrado" : `${total} gastos encontrados`}
+            {total === 1 ? "1 gasto encontrado" : `${total} gastos encontrados`}{" "}
+            {describePeriod(filters)}
           </CardDescription>
+          {filters.viewMode === "cash" ? (
+            <CardDescription>{VIEW_MODE_HINTS.cash}</CardDescription>
+          ) : null}
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -382,144 +363,39 @@ export function ExpensesPage() {
                 aria-label="Buscar por concepto"
                 placeholder="Buscar por concepto..."
                 className="pl-9"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
+                value={filters.search}
+                onChange={(e) => updateFilters({ search: e.target.value })}
               />
             </div>
 
             <Button
               type="button"
               variant="outline"
-              className="md:hidden"
               aria-expanded={showFilters}
               aria-controls="expense-filters"
               onClick={() => setShowFilters((prev) => !prev)}
             >
               <SlidersHorizontal data-icon="inline-start" />
-              {collapsedFilterCount > 0 ? `Filtros (${collapsedFilterCount})` : "Filtros"}
+              {activeFilterCount > 0 ? `Filtros (${activeFilterCount})` : "Filtros"}
             </Button>
 
-            <div
+            <ExpenseFiltersPanel
               id="expense-filters"
-              className={cn(
-                "w-full grid-cols-2 gap-2 md:contents",
-                showFilters ? "grid" : "hidden",
-              )}
-            >
-              <Input
-                aria-label="Filtrar por mes"
-                type="month"
-                className="col-span-2 md:w-52"
-                value={monthFilter}
-                onChange={(e) => {
-                  setMonthFilter(e.target.value);
-                  setPage(1);
-                }}
-              />
+              filters={filters}
+              onChange={updateFilters}
+              categories={categoriesQuery.data ?? []}
+              tags={tagsQuery.data ?? []}
+              cards={cardsQuery.data ?? []}
+              expanded={showFilters}
+            />
 
-              <Select
-                aria-label="Filtrar por categoría"
-                className="md:w-auto"
-                value={categoryId}
-                onChange={(e) => {
-                  setCategoryId(e.target.value);
-                  setPage(1);
-                }}
+            {filters.search || activeFilterCount > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => updateFilters(DEFAULT_EXPENSE_FILTERS)}
               >
-                <option value="">Categoría</option>
-                {(categoriesQuery.data ?? []).map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </Select>
-
-              <Select
-                aria-label="Filtrar por etiqueta"
-                className="md:w-auto"
-                value={tagId}
-                onChange={(e) => {
-                  setTagId(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="">Etiqueta</option>
-                {(tagsQuery.data ?? []).map((tag) => (
-                  <option key={tag.id} value={tag.id}>
-                    {tag.name}
-                  </option>
-                ))}
-              </Select>
-
-              <Select
-                aria-label="Filtrar por moneda"
-                className="md:w-auto"
-                value={currencyFilter}
-                onChange={(e) => {
-                  setCurrencyFilter(e.target.value as "ARS" | "USD" | "");
-                  setPage(1);
-                }}
-              >
-                <option value="">Moneda</option>
-                <option value="ARS">ARS</option>
-                <option value="USD">USD</option>
-              </Select>
-
-              <Select
-                aria-label="Filtrar por medio de pago"
-                className="md:w-auto"
-                value={paymentMethod}
-                onChange={(e) => {
-                  setPaymentMethod(e.target.value as PaymentMethod | "");
-                  setPage(1);
-                }}
-              >
-                <option value="">Medio de pago</option>
-                <option value="debit">{PAYMENT_METHOD_LABELS.debit}</option>
-                <option value="cash">{PAYMENT_METHOD_LABELS.cash}</option>
-                <option value="transfer_wallet">{PAYMENT_METHOD_LABELS.transfer_wallet}</option>
-                <option value="credit_card">{PAYMENT_METHOD_LABELS.credit_card}</option>
-              </Select>
-
-              {(cardsQuery.data ?? []).length > 0 ? (
-                <Select
-                  aria-label="Filtrar por tarjeta"
-                  className="md:w-auto"
-                  value={cardId}
-                  onChange={(e) => {
-                    setCardId(e.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">Tarjeta</option>
-                  {(cardsQuery.data ?? []).map((card) => (
-                    <option key={card.id} value={card.id}>
-                      {card.name}
-                    </option>
-                  ))}
-                </Select>
-              ) : null}
-
-              <Select
-                aria-label="Filtrar por tipo de movimiento"
-                className="md:w-auto"
-                value={entryTypeFilter}
-                onChange={(e) => {
-                  setEntryTypeFilter(e.target.value as "expense" | "refund" | "");
-                  setPage(1);
-                }}
-              >
-                <option value="">Tipo</option>
-                <option value="expense">Solo gastos</option>
-                <option value="refund">Solo reintegros</option>
-              </Select>
-            </div>
-
-            {hasActiveFilters ? (
-              <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
                 Limpiar filtros
               </Button>
             ) : null}
@@ -536,10 +412,22 @@ export function ExpensesPage() {
               <p className="text-sm text-muted-foreground">
                 No hay gastos que coincidan con los filtros actuales.
               </p>
-              <Button variant="outline" size="sm" onClick={openNewForm}>
-                <Plus data-icon="inline-start" />
-                Registrar primer gasto
-              </Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                {filters.period !== "all" ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => updateFilters({ period: "all", month: "", dateFrom: "", dateTo: "" })}
+                  >
+                    <Search data-icon="inline-start" />
+                    Buscar en todas las fechas
+                  </Button>
+                ) : null}
+                <Button variant="outline" size="sm" onClick={openNewForm}>
+                  <Plus data-icon="inline-start" />
+                  Registrar un gasto
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="@container flex flex-col gap-2">

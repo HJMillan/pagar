@@ -267,7 +267,7 @@ function StatementCard({ statement }: { statement: CardStatement }) {
       <CardContent className="flex flex-col gap-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-lg border border-border/70 bg-secondary/30 p-3">
-            <span className="text-xs text-muted-foreground">Total equiv. (ARS)</span>
+            <span className="text-xs text-muted-foreground">Total en pesos</span>
             <div>
               <NumberOdometer
                 rollOnMount={false}
@@ -277,7 +277,7 @@ function StatementCard({ statement }: { statement: CardStatement }) {
             </div>
           </div>
           <div className="rounded-lg border border-border/70 bg-secondary/30 p-3">
-            <span className="text-xs text-muted-foreground">Capital USD</span>
+            <span className="text-xs text-muted-foreground">Consumos en dólares</span>
             <div>
               <NumberOdometer
                 rollOnMount={false}
@@ -292,7 +292,7 @@ function StatementCard({ statement }: { statement: CardStatement }) {
           </div>
         </div>
 
-        {statement.status !== "paid" ? (
+        {statement.status !== "paid" && statement.pending_usd_count > 0 ? (
           <div className="flex flex-wrap items-end gap-3 rounded-lg border border-dashed border-border p-3">
             <div className="flex w-full flex-col gap-1.5 sm:w-auto">
               <Label htmlFor={`stmt-rate-${statement.id}`}>

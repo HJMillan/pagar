@@ -167,3 +167,9 @@ export const VIEW_MODE_TABS = [
   { id: "accrual", label: "Devengado" },
   { id: "cash", label: "Caja" },
 ] as const;
+
+/** What each view means, in plain words. */
+export const VIEW_MODE_HINTS = {
+  accrual: "Devengado: cada gasto cuenta en el mes en que lo hiciste, y cada cuota en el suyo.",
+  cash: "Caja: lo que pagás con tarjeta cuenta en el mes en que vence el resumen.",
+} as const;

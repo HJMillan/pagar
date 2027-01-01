@@ -200,6 +200,7 @@ def _sample_report() -> MonthlyReportData:
             previous_total_equivalent_ars="100000.00",
             delta_ars="53000.00",
             delta_percentage="53.00",
+            until_day=15,
         ),
         balance=MonthlyBalanceSummary(
             total_income_ars="500000.00",
@@ -266,6 +267,8 @@ def test_build_monthly_excel_has_four_sheets_and_values() -> None:
     assert wb["Ingresos"].max_row == 2
     assert wb["Presupuestos"].max_row == 2
     assert wb["Gastos"].cell(row=2, column=16).value == "'=SUM(1,2)"
+    labels = [row[0].value for row in wb["Resumen"].iter_rows(max_col=1)]
+    assert "Total mes anterior hasta el día 15 (ARS)" in labels
 
 
 def test_build_monthly_pdf_is_valid_and_latin1_safe() -> None:

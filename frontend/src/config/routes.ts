@@ -15,3 +15,13 @@ export const ROUTES = {
 
 /** Opens the expense list with an empty form. */
 export const NEW_EXPENSE_PATH = `${ROUTES.expenses}?new=1`;
+
+/** Opens the expense list on a month and view and, optionally, one of its expenses. */
+export function getExpensesPath(
+  month: string,
+  view: "accrual" | "cash",
+  expenseId?: string,
+): string {
+  const path = `${ROUTES.expenses}?month=${month}&view=${view}`;
+  return expenseId ? `${path}&expense=${expenseId}` : path;
+}

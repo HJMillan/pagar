@@ -27,7 +27,7 @@ import { RefreshingRegion } from "@/components/ui/refreshing-region";
 import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
 import { TabList } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
-import { INCOME_SOURCE_LABELS, RATE_SOURCE_LABELS, VIEW_MODE_TABS } from "@/config/tokens";
+import { INCOME_SOURCE_LABELS, RATE_SOURCE_LABELS, VIEW_MODE_HINTS, VIEW_MODE_TABS } from "@/config/tokens";
 import { useUserSettings } from "@/features/auth/useAuth";
 import {
   useCreateIncomeMutation,
@@ -259,6 +259,7 @@ export function IncomesPage() {
           <p className="text-sm text-muted-foreground">
             Registrá ingresos en ARS y USD (sin impuestos) y seguí tu balance mensual real.
           </p>
+          <p className="text-xs text-muted-foreground">{VIEW_MODE_HINTS[viewMode]}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -297,7 +298,7 @@ export function IncomesPage() {
         >
           <Card>
             <CardHeader className="pb-2">
-              <CardDescription>Ingresos del mes (ARS equiv.)</CardDescription>
+              <CardDescription>Ingresos del mes, en pesos</CardDescription>
               <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl text-success">
                 <NumberOdometer value={formatArs(balance.total_income_ars)} />
               </CardTitle>
@@ -316,7 +317,7 @@ export function IncomesPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
-              Total equivalente en ARS
+              Total en pesos
             </CardContent>
           </Card>
 

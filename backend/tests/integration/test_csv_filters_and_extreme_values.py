@@ -95,6 +95,68 @@ async def test_export_applies_tag_and_type_filters(
     assert await exported(tag_id=other_tag["id"]) == []
 
 
+async def test_export_applies_settlement_and_status_filters(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    headers = await _login(client, db_session, email="csv-status@pag.ar")
+    card = await _post(
+        client, headers, "/cards", {"name": "Visa", "closing_day": 24, "due_day": 5}
+    )
+    on_card = {**USD, "payment_method": "credit_card", "card_id": card["id"]}
+    await _post(client, headers, "/expenses", {**ARS, "concept": "Pesos"})
+    await _post(client, headers, "/expenses", {**on_card, "concept": "Tarjeta"})
+    await _post(
+        client, headers, "/expenses", {**USD, "concept": "Propios", "usd_settlement": "own_usd"}
+    )
+
+    for params in (
+        {"usd_settlement": "own_usd"},
+        {"usd_settlement": "ars_card"},
+        {"status": "confirmed"},
+        {"status": "pending_confirmation"},
+        {"status": "cancelled"},
+    ):
+        listed = (await client.get("/api/v1/expenses", params=params)).json()["items"]
+        resp = await client.get("/api/v1/reports/expenses.csv", params=params)
+        rows = csv.DictReader(io.StringIO(resp.content.decode("utf-8-sig")))
+        assert sorted(row["concepto"] for row in rows) == sorted(i["concept"] for i in listed), (
+            params
+        )
+
+
+async def test_export_includes_cancelled_installments_only_when_asked(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    headers = await _login(client, db_session, email="csv-cancelled@pag.ar")
+    card = await _post(
+        client, headers, "/cards", {"name": "Visa", "closing_day": 24, "due_day": 5}
+    )
+    plan = await _post(
+        client,
+        headers,
+        "/installment-plans",
+        {
+            "concept": "Heladera",
+            "card_id": card["id"],
+            "currency": "ARS",
+            "total_amount": "300.00",
+            "total_installments": 3,
+            "first_statement_year": 2026,
+            "first_statement_month": 12,
+            "purchase_date": "2026-12-10",
+        },
+    )
+    resp = await client.post(f"/api/v1/installment-plans/{plan['id']}/cancel", headers=headers)
+    assert resp.status_code == 200, resp.text
+
+    async def exported_rows(**params: str) -> int:
+        resp = await client.get("/api/v1/reports/expenses.csv", params=params)
+        return len(list(csv.DictReader(io.StringIO(resp.content.decode("utf-8-sig")))))
+
+    assert await exported_rows() == 0
+    assert await exported_rows(status="cancelled") == 3
+
+
 async def test_import_reports_ambiguous_numbers_and_counts_rows(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:

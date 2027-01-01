@@ -52,6 +52,25 @@ export function formatDateAr(isoDate: string): string {
   return `${day}/${month}/${year}`;
 }
 
+const arMonthFormatter = new Intl.DateTimeFormat("es-AR", {
+  timeZone: "UTC",
+  month: "long",
+  year: "numeric",
+});
+
+/** Formats "2026-12" as "diciembre de 2026". */
+export function formatMonthAr(isoMonth: string): string {
+  const date = new Date(`${isoMonth}-01T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? isoMonth : arMonthFormatter.format(date);
+}
+
+/** First and last day of a month: "2027-02" is "2027-02-01" to "2027-02-28". */
+export function getMonthBounds(isoMonth: string): { from: string; to: string } {
+  const lastDay = new Date(`${isoMonth}-01T00:00:00Z`);
+  lastDay.setUTCMonth(lastDay.getUTCMonth() + 1, 0);
+  return { from: `${isoMonth}-01`, to: lastDay.toISOString().slice(0, 10) };
+}
+
 const arDateFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Argentina/Buenos_Aires",
   year: "numeric",

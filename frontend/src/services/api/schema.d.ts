@@ -2785,6 +2785,11 @@ export interface components {
             delta_ars: string;
             /** Delta Percentage */
             delta_percentage: string | null;
+            /**
+             * Until Day
+             * @description While the month is in progress, both months are added up only until this day. Null when whole months are compared.
+             */
+            until_day: number | null;
         };
         /** ProcessRecurringErrorItem */
         ProcessRecurringErrorItem: {
@@ -5962,6 +5967,8 @@ export interface operations {
                 currency?: ("ARS" | "USD") | null;
                 payment_method?: ("cash" | "debit" | "transfer_wallet" | "credit_card") | null;
                 expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+                usd_settlement?: ("own_usd" | "ars_card") | null;
+                status?: ("scheduled" | "pending_confirmation" | "confirmed" | "paid" | "cancelled") | null;
                 card_id?: string | null;
                 entry_type?: ("expense" | "refund") | null;
                 search?: string | null;

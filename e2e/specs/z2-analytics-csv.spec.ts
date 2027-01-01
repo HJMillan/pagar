@@ -56,6 +56,22 @@ test("dashboard accrual vs cash and atomic CSV import", async ({ page }) => {
   });
   await page.getByRole("button", { name: /importar archivo/i }).click();
   await expect(page.getByText(/Se importaron 1 gastos/i)).toBeVisible();
+  // The list opens on the current month, and the imported expense is from December 2026
   await page.getByLabel("Buscar por concepto").fill("Panaderia Importada E2E");
+  await page.getByRole("button", { name: "Buscar en todas las fechas" }).click();
   await expect(page.getByText("Panaderia Importada E2E", { exact: true })).toBeVisible();
+
+  // The filters are still there after visiting another screen
+  await page.getByRole("link", { name: "Dashboard", exact: true }).first().click();
+  await page.getByLabel("Seleccionar período").fill("2026-12");
+  await expect(page.getByRole("link", { name: /Panaderia Importada E2E/ })).toBeVisible();
+  await page.getByRole("link", { name: "Gastos", exact: true }).first().click();
+  await expect(page.getByLabel("Buscar por concepto")).toHaveValue("Panaderia Importada E2E");
+
+  // A recent expense of the Dashboard opens ready to edit, in its month
+  await page.getByRole("link", { name: "Dashboard", exact: true }).first().click();
+  await page.getByLabel("Seleccionar período").fill("2026-12");
+  await page.getByRole("link", { name: /Panaderia Importada E2E/ }).click();
+  await expect(page.getByLabel("Concepto", { exact: true })).toHaveValue("Panaderia Importada E2E");
+  await expect(page.getByText(/encontrados? en diciembre de 2026/)).toBeVisible();
 });

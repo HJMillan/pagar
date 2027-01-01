@@ -101,6 +101,16 @@ describe("AppShell", () => {
     );
   });
 
+  it("does not promise saved data when there is no connection", () => {
+    vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    renderAppShell();
+    expect(
+      screen.getByText(
+        "Sin conexión a internet. Solo podés ver lo que ya estaba en pantalla; reconectate para cargar o guardar datos.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("shows due date alert badge when alerts are returned", async () => {
     renderAppShell();
 

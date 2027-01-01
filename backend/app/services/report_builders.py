@@ -264,18 +264,23 @@ def build_monthly_excel(report: MonthlyReportData) -> bytes:
     ws_sum.append(["Impuestos sobre USD (ARS)", _format_ars(report.totals.usd_taxes_ars)])
     ws_sum.append(["Equivalente USD en ARS", _format_ars(report.totals.usd_equivalent_ars)])
     ws_sum.append(["Cantidad de gastos", report.totals.expense_count])
+    until_day = report.previous_comparison.until_day
+    until_label = f" hasta el día {until_day}" if until_day is not None else ""
     ws_sum.append(
         [
-            "Total mes anterior (ARS)",
+            f"Total mes anterior{until_label} (ARS)",
             _format_ars(report.previous_comparison.previous_total_equivalent_ars),
         ]
     )
     ws_sum.append(
-        ["Variación mes anterior (ARS)", _format_ars(report.previous_comparison.delta_ars)]
+        [
+            f"Variación mes anterior{until_label} (ARS)",
+            _format_ars(report.previous_comparison.delta_ars),
+        ]
     )
     ws_sum.append(
         [
-            "Variación mes anterior (%)",
+            f"Variación mes anterior{until_label} (%)",
             f"{report.previous_comparison.delta_percentage}%"
             if report.previous_comparison.delta_percentage is not None
             else "N/D",

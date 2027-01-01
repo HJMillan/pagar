@@ -36,19 +36,22 @@
 
 ### 2.1 Dashboard (`/dashboard`)
 * **Controles globales en cabecera:** selector de mes/año y toggle **Devengado / Caja**. Arranca en la vista elegida en Ajustes y pide los datos una sola vez, cuando ya la conoce (igual en Estadísticas, Presupuestos e Ingresos).
+* **Vista activa explicada:** bajo el título se dice en una frase qué muestra la vista elegida (igual en Estadísticas, Presupuestos e Ingresos).
 * **Tarjetas KPI:**
-  * Total equivalente en ARS + variación vs. mes anterior.
-  * Gastos puros en ARS.
-  * Gastos en USD: muestra **capital USD** e **impuestos ARS** por separado, además del equivalente total en ARS.
+  * «Total del mes»: total equivalente en ARS + variación vs. mes anterior. En el mes en curso compara los mismos días y los indica: «(del 1 al 15)».
+  * «Gastos en pesos»: los hechos directamente en ARS.
+  * «Gastos en dólares»: muestra el **capital USD** y, aparte, el equivalente total en ARS y cuánto de eso son **impuestos ARS**.
   * Cantidad de gastos del período.
 * **Gráficos (Recharts con tokens de color):** distribución por categoría, evolución diaria del mes y evolución mensual comparativa.
-* **Bloque de recientes:** últimos movimientos con badge de estado (`pending_confirmation`, `scheduled`, `paid`, etc.).
+* **Bloque de recientes:** últimos movimientos con badge de estado (`pending_confirmation`, `scheduled`, `paid`, etc.). Cada uno se abre en `/expenses` para editarlo; una cuota, que no se puede editar, se muestra filtrada en el listado. «Ver todos» abre el listado en el mismo mes y vista.
 * **Estados:** skeleton de carga, estado vacío con CTA «Registrar mi primer gasto» y manejo de error con reintento.
 
 ### 2.2 Gastos (`/expenses`)
 * **Barra de acciones:** «Nuevo gasto», «Desde plantilla», «Importar CSV» y buscador por concepto.
-* **Panel de filtros:** rango de fechas o mes/año, categoría, etiqueta, moneda, medio de pago, origen USD, liquidación USD, tarjeta, estado y modo Devengado/Caja.
-* **En el celular:** la búsqueda queda siempre visible y el resto de los filtros se abre con el botón «Filtros», que indica cuántos hay activos.
+* **Panel de filtros:** rango de fechas o mes/año, categoría, etiqueta, moneda, medio de pago, origen USD, liquidación USD, tarjeta, estado y modo Devengado/Caja. Etiqueta, tarjeta, estado, tipo, moneda, origen y liquidación USD se abren con el botón «Filtros», que indica cuántos hay activos.
+* **Período inicial:** abre en el mes actual y en Devengado, para que las cuotas futuras no aparezcan primero. Si no hay resultados, ofrece «Buscar en todas las fechas».
+* **Filtros recordados:** se conservan al ir a otra pantalla y volver; se olvidan al recargar o cerrar sesión. «Exportar CSV» usa los mismos.
+* **En el celular:** la búsqueda queda siempre visible y todos los demás filtros se abren con «Filtros».
 * **Tabla / lista responsive:** concepto, fecha, categoría (icono + badge con `color_token`), medio de pago, monto original, impuestos ARS (si aplica), total equiv. ARS, estado y menú de acciones (editar, repetir, eliminar). Las cuotas de un plan solo se pueden repetir.
 * **Acceso rápido en el celular:** la barra inferior tiene «Nuevo» en todas las pantallas. Abre `/expenses?new=1`, que muestra el formulario vacío con el foco en el monto.
 * **Formulario de gasto (modal o panel lateral):**

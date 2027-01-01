@@ -59,6 +59,7 @@ test("v1.5 recurring subscriptions, reminders, and unified due dates calendar", 
   // 7. Verify generated expense appears in /expenses
   await page.getByRole("link", { name: /gastos/i }).first().click();
   await expect(page).toHaveURL(/\/expenses$/);
+  await page.getByLabel("Filtrar por mes").fill("2026-12");
   await expect(page.getByText("Spotify E2E", { exact: true })).toBeVisible();
   await expect(page.getByText("$ 6.200,00").first()).toBeVisible();
 });

@@ -29,6 +29,12 @@ class PreviousPeriodComparison(BaseModel):
     previous_total_equivalent_ars: str
     delta_ars: str
     delta_percentage: str | None
+    until_day: int | None = Field(
+        description=(
+            "While the month is in progress, both months are added up only until this day. "
+            "Null when whole months are compared."
+        )
+    )
 
 
 class CategoryBreakdownItem(BaseModel):

@@ -248,8 +248,8 @@ export function SettingsPage() {
                   id="settings-dashboard-view"
                   {...register("default_dashboard_view")}
                 >
-                  <option value="accrual">Devengado (fecha de compra/cuota)</option>
-                  <option value="cash">Caja (mes de pago del resumen)</option>
+                  <option value="accrual">Devengado (mes de la compra o cuota)</option>
+                  <option value="cash">Caja (mes en que vence el resumen)</option>
                 </Select>
               </div>
             </div>

@@ -128,7 +128,7 @@ export function ExpensePreview({
       {data.currency === "USD" ? (
         <div className="grid gap-2 border-t border-border/60 pt-3 sm:grid-cols-3">
           <div className="flex flex-col gap-0.5 rounded-md bg-background/60 p-2.5">
-            <span className="text-xs text-muted-foreground">Capital real</span>
+            <span className="text-xs text-muted-foreground">Importe sin impuestos</span>
             <NumberOdometer
               value={
                 data.real_cashflow.capital_currency === "USD"
@@ -146,7 +146,7 @@ export function ExpensePreview({
             />
           </div>
           <div className="flex flex-col gap-0.5 rounded-md bg-background/60 p-2.5">
-            <span className="text-xs text-muted-foreground">Total equiv. (ARS)</span>
+            <span className="text-xs text-muted-foreground">Total en pesos</span>
             <NumberOdometer value={formatArs(data.total_ars)} className="font-semibold" />
           </div>
         </div>

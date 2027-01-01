@@ -158,6 +158,10 @@ describe("CardsPage", () => {
     await user.type(screen.getByLabelText(/Cotización oficial resumen/i), "1050.0000");
     await user.click(screen.getByRole("button", { name: /confirmar cotización usd/i }));
     expect(await screen.findByText("Resumen 12/2026 confirmado.")).toBeInTheDocument();
+    // Nothing is left to confirm
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /confirmar cotización usd/i })).toBeNull(),
+    );
 
     await user.click(screen.getByRole("button", { name: /marcar pagado/i }));
     expect(await screen.findByText("Resumen 12/2026 marcado como pagado.")).toBeInTheDocument();

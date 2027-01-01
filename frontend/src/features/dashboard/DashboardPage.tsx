@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { TabList } from "@/components/ui/tabs";
-import { ROUTES } from "@/config/routes";
+import { getExpensesPath, ROUTES } from "@/config/routes";
 import {
   BUDGET_STATUS_LABELS,
   DUE_SOURCE_LABELS,
@@ -46,6 +46,7 @@ import {
   getColorBadgeClass,
   getColorCssVar,
   getColorDotClass,
+  VIEW_MODE_HINTS,
   VIEW_MODE_TABS,
 } from "@/config/tokens";
 import { useDashboardSummary } from "@/features/dashboard/useAnalytics";
@@ -67,11 +68,16 @@ export function DashboardPage() {
   const year = Number(yearStr) || Number(getCurrentMonthAr().slice(0, 4));
   const month = Number(monthStr) || Number(getCurrentMonthAr().slice(5, 7));
 
+  const shownMonth = `${year}-${String(month).padStart(2, "0")}`;
+
   const summaryQuery = useDashboardSummary(year, month, viewMode, isViewModeReady);
   const summary = summaryQuery.data;
 
   const deltaNum = summary ? Number(summary.previous_period_comparison.delta_ars) : 0;
   const deltaPct = summary?.previous_period_comparison.delta_percentage ?? null;
+
+  const untilDay = summary?.previous_period_comparison.until_day ?? null;
+  const comparedDays = untilDay === 1 ? "solo el día 1" : `del 1 al ${untilDay}`;
 
   const categoryChartData = (summary?.by_category ?? []).map((item) => ({
     name: item.category_name,
@@ -98,6 +104,7 @@ export function DashboardPage() {
           <p className="text-sm text-muted-foreground">
             Tus gastos, ingresos y próximos vencimientos del mes.
           </p>
+          <p className="text-xs text-muted-foreground">{VIEW_MODE_HINTS[viewMode]}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -141,7 +148,7 @@ export function DashboardPage() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>Total equivalente (ARS)</CardDescription>
+                <CardDescription>Total del mes</CardDescription>
                 <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                   <NumberOdometer value={formatArs(summary.totals.total_equivalent_ars)} />
                 </CardTitle>
@@ -155,7 +162,10 @@ export function DashboardPage() {
                       <ArrowDownRight className="size-3.5 text-success" />
                     )}
                     {formatPercentAr(deltaPct)} vs. mes anterior
+                    {untilDay !== null ? ` (${comparedDays})` : ""}
                   </span>
+                ) : untilDay !== null ? (
+                  <span>Sin gastos para comparar en el mes anterior ({comparedDays})</span>
                 ) : (
                   <span>Sin base comparable en mes anterior</span>
                 )}
@@ -164,26 +174,26 @@ export function DashboardPage() {
 
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>Gastos puros en ARS</CardDescription>
+                <CardDescription>Gastos en pesos</CardDescription>
                 <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                   <NumberOdometer value={formatArs(summary.totals.ars_only_expenses_ars)} />
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                Pesos sin conversión cambiaria
+                Los que hiciste directamente en pesos
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>Capital USD + Impuestos ARS</CardDescription>
+                <CardDescription>Gastos en dólares</CardDescription>
                 <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                   <NumberOdometer value={formatUsd(summary.totals.usd_capital_usd)} />
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                Impuestos: {formatArs(summary.totals.usd_taxes_ars)} · Equiv.:{" "}
-                {formatArs(summary.totals.usd_equivalent_ars)}
+                En pesos: {formatArs(summary.totals.usd_equivalent_ars)}, con{" "}
+                {formatArs(summary.totals.usd_taxes_ars)} de impuestos
               </CardContent>
             </Card>
 
@@ -391,7 +401,7 @@ export function DashboardPage() {
               <Card className="xl:col-span-5">
                 <CardHeader>
                   <CardTitle className="text-base">Distribución por categoría</CardTitle>
-                  <CardDescription>Participación sobre el total equivalente en ARS.</CardDescription>
+                  <CardDescription>Cuánto representa cada una en el total del mes.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-4">
                   <div className="h-56 w-full">
@@ -448,7 +458,7 @@ export function DashboardPage() {
               <Card className="xl:col-span-7">
                 <CardHeader>
                   <CardTitle className="text-base">Evolución diaria</CardTitle>
-                  <CardDescription>Total equivalente en ARS por día del mes.</CardDescription>
+                  <CardDescription>Total en pesos de cada día del mes.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="h-64 w-full">
@@ -486,7 +496,7 @@ export function DashboardPage() {
               <Card className="xl:col-span-7">
                 <CardHeader>
                   <CardTitle className="text-base">Evolución últimos 6 meses</CardTitle>
-                  <CardDescription>Comparativa ARS puros vs. equivalente USD.</CardDescription>
+                  <CardDescription>Gastos en pesos y gastos en dólares pasados a pesos.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="h-64 w-full">
@@ -511,13 +521,13 @@ export function DashboardPage() {
                         />
                         <Bar
                           dataKey="ars"
-                          name="ARS"
+                          name="En pesos"
                           stackId="a"
                           fill="var(--category-2)"
                         />
                         <Bar
                           dataKey="usd"
-                          name="USD equiv."
+                          name="En dólares (pasados a pesos)"
                           stackId="a"
                           fill="var(--category-1)"
                           radius={[4, 4, 0, 0]}
@@ -535,7 +545,7 @@ export function DashboardPage() {
                     <CardDescription>Últimos movimientos del período.</CardDescription>
                   </div>
                   <Link
-                    to={ROUTES.expenses}
+                    to={getExpensesPath(shownMonth, viewMode)}
                     className={buttonVariants({ variant: "ghost", size: "sm" })}
                   >
                     Ver todos
@@ -543,9 +553,10 @@ export function DashboardPage() {
                 </CardHeader>
                 <CardContent className="flex flex-col gap-2">
                   {summary.recent_expenses.map((expense) => (
-                    <div
+                    <Link
                       key={expense.id}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5 text-sm"
+                      to={getExpensesPath(shownMonth, viewMode, expense.id)}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5 text-sm transition-colors duration-150 hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
                       <div className="flex min-w-0 flex-col gap-0.5">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -581,7 +592,7 @@ export function DashboardPage() {
                           {EXPENSE_STATUS_LABELS[expense.status] ?? expense.status}
                         </span>
                       </div>
-                    </div>
+                    </Link>
                   ))}
                 </CardContent>
               </Card>

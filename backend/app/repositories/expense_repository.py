@@ -78,6 +78,8 @@ class AnalyticsFilters(TypedDict):
     currency: NotRequired[str | None]
     payment_method: NotRequired[str | None]
     expense_origin: NotRequired[str | None]
+    usd_settlement: NotRequired[str | None]
+    status: NotRequired[str | None]
     card_id: NotRequired[UUID | None]
     entry_type: NotRequired[str | None]
     search: NotRequired[str | None]
@@ -102,13 +104,18 @@ def _matches_concept(search: str) -> ColumnElement[bool]:
 def _filter_for_analytics[T: tuple[Any, ...]](
     stmt: Select[T], filters: AnalyticsFilters
 ) -> Select[T]:
-    """Keep the active expenses that match, joining their statement when the view needs it."""
+    """Keep the expenses that match, joining their statement when the view needs it.
+
+    Cancelled expenses are left out unless that `status` is asked for.
+    """
     if filters.get("view_mode") == "cash":
         stmt = stmt.outerjoin(CardStatement, CardStatement.id == Expense.statement_id)
     stmt = stmt.where(
         Expense.user_id == filters["user_id"],
         Expense.deleted_at.is_(None),
-        Expense.status != "cancelled",
+        Expense.status == status
+        if (status := filters.get("status")) is not None
+        else Expense.status != "cancelled",
     )
     effective_date = _effective_date(filters)
     if (date_from := filters.get("date_from")) is not None:
@@ -120,6 +127,7 @@ def _filter_for_analytics[T: tuple[Any, ...]](
         (Expense.currency, filters.get("currency")),
         (Expense.payment_method, filters.get("payment_method")),
         (Expense.expense_origin, filters.get("expense_origin")),
+        (Expense.usd_settlement, filters.get("usd_settlement")),
         (Expense.card_id, filters.get("card_id")),
         (Expense.entry_type, filters.get("entry_type")),
     ):

@@ -474,7 +474,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <span className="inline-flex items-center gap-1.5">
               <WifiOff className="size-3.5 shrink-0" />
-              Sin conexión a internet. Mostrando datos disponibles; reconectate para guardar cambios.
+              Sin conexión a internet. Solo podés ver lo que ya estaba en pantalla; reconectate para
+              cargar o guardar datos.
             </span>
           </div>
         ) : null}

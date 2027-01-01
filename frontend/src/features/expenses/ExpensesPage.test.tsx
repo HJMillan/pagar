@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router-dom";
@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { ExpensesPage } from "@/features/expenses/ExpensesPage";
 import { server } from "@/test/server";
-import { getTodayArIso } from "@/utils/format";
+import { formatMonthAr, getCurrentMonthAr, getTodayArIso } from "@/utils/format";
 
 const SAMPLE_CATEGORY = {
   id: "11111111-1111-1111-1111-111111111111",
@@ -80,10 +80,11 @@ const REPEAT_CARD = {
   is_deleted: false,
 };
 
-function renderExpenses(path = "/expenses") {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function createQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function renderExpenses(path = "/expenses", queryClient = createQueryClient()) {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
@@ -253,6 +254,146 @@ describe("ExpensesPage", () => {
     await waitFor(() => expect(exportQuery.get("entry_type")).toBe("refund"));
     expect(exportQuery.get("tag_id")).toBe(SAMPLE_TAG.id);
     expect(listQuery.get("tag_id")).toBe(SAMPLE_TAG.id);
+  });
+
+  describe("list filters", () => {
+    let listQuery = new URLSearchParams();
+    let exportQuery = new URLSearchParams();
+    const currentMonth = getCurrentMonthAr();
+    const installment = {
+      ...SAMPLE_EXPENSE,
+      concept: "Heladera",
+      installment_plan_id: "88888888-8888-4888-8888-888888888888",
+      installment_number: 2,
+    };
+
+    beforeEach(() => {
+      listQuery = new URLSearchParams();
+      exportQuery = new URLSearchParams();
+      server.use(
+        http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
+        http.get("*/api/v1/tags", () => HttpResponse.json([SAMPLE_TAG])),
+        http.get("*/api/v1/cards", () => HttpResponse.json([REPEAT_CARD])),
+        http.get("*/api/v1/expense-templates", () => HttpResponse.json([])),
+        http.get("*/api/v1/expenses", ({ request }) => {
+          listQuery = new URL(request.url).searchParams;
+          const found = listQuery.get("search") !== "nada";
+          return HttpResponse.json({
+            items: found ? [SAMPLE_EXPENSE] : [],
+            page: 1,
+            page_size: 10,
+            total: found ? 1 : 0,
+            total_pages: found ? 1 : 0,
+          });
+        }),
+        http.get("*/api/v1/reports/expenses.csv", ({ request }) => {
+          exportQuery = new URL(request.url).searchParams;
+          return new HttpResponse("fecha_gasto\n", { headers: { "Content-Type": "text/csv" } });
+        }),
+      );
+    });
+
+    it("opens on the current month, so future installments do not come first", async () => {
+      renderExpenses();
+      expect(
+        await screen.findByText(`1 gasto encontrado en ${formatMonthAr(currentMonth)}`),
+      ).toBeInTheDocument();
+      expect(listQuery.get("date_from")).toBe(`${currentMonth}-01`);
+      expect(listQuery.get("date_to")?.slice(0, 7)).toBe(currentMonth);
+      expect(screen.queryByRole("button", { name: "Limpiar filtros" })).not.toBeInTheDocument();
+    });
+
+    it("keeps the filters when the person leaves the screen and comes back", async () => {
+      const user = userEvent.setup();
+      const queryClient = createQueryClient();
+      const { unmount } = renderExpenses("/expenses", queryClient);
+      await user.selectOptions(screen.getByLabelText("Filtrar por moneda"), "USD");
+      await user.type(screen.getByLabelText("Buscar por concepto"), "steam");
+      unmount();
+
+      renderExpenses("/expenses", queryClient);
+      expect(screen.getByLabelText("Filtrar por moneda")).toHaveValue("USD");
+      expect(screen.getByLabelText("Buscar por concepto")).toHaveValue("steam");
+      await waitFor(() => expect(listQuery.get("search")).toBe("steam"));
+      expect(listQuery.get("currency")).toBe("USD");
+    });
+
+    it("filters by dates, view, origin, settlement and status, and exports the same", async () => {
+      const user = userEvent.setup();
+      renderExpenses();
+      await user.click(screen.getByRole("button", { name: "Filtros" }));
+      await user.selectOptions(screen.getByLabelText("Filtrar por período"), "range");
+      fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2026-11-05" } });
+      fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "2026-12-20" } });
+      await user.selectOptions(screen.getByLabelText("Filtrar por vista"), "cash");
+      await user.selectOptions(
+        screen.getByLabelText("Filtrar por origen USD"),
+        "foreign_digital_service",
+      );
+      await user.selectOptions(screen.getByLabelText("Filtrar por liquidación USD"), "ars_card");
+      await user.selectOptions(screen.getByLabelText("Filtrar por estado"), "pending_confirmation");
+
+      const expected = {
+        date_from: "2026-11-05",
+        date_to: "2026-12-20",
+        view_mode: "cash",
+        expense_origin: "foreign_digital_service",
+        usd_settlement: "ars_card",
+        status: "pending_confirmation",
+      };
+      await waitFor(() => expect(Object.fromEntries(listQuery)).toMatchObject(expected));
+      expect(screen.getByRole("button", { name: "Filtros (5)" })).toBeInTheDocument();
+      expect(
+        screen.getByText("1 gasto encontrado del 05/11/2026 al 20/12/2026"),
+      ).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: /Exportar CSV/ }));
+      await waitFor(() => expect(Object.fromEntries(exportQuery)).toMatchObject(expected));
+    });
+
+    it("offers to look in every date when the month has no matches", async () => {
+      const user = userEvent.setup();
+      renderExpenses();
+      await user.type(screen.getByLabelText("Buscar por concepto"), "nada");
+      await user.click(await screen.findByRole("button", { name: "Buscar en todas las fechas" }));
+      await waitFor(() => expect(listQuery.has("date_from")).toBe(false));
+      expect(screen.getByLabelText("Filtrar por período")).toHaveValue("all");
+    });
+
+    it("opens the month, view and expense that the Dashboard links to", async () => {
+      server.use(
+        http.get(`*/api/v1/expenses/${SAMPLE_EXPENSE.id}`, () => HttpResponse.json(SAMPLE_EXPENSE)),
+      );
+      renderExpenses(`/expenses?month=2026-12&view=cash&expense=${SAMPLE_EXPENSE.id}`);
+      expect(await screen.findByLabelText("Concepto")).toHaveValue(SAMPLE_EXPENSE.concept);
+      expect(screen.getByLabelText("Categoría")).toHaveValue(SAMPLE_CATEGORY.id);
+      expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeInTheDocument();
+      await waitFor(() => expect(listQuery.get("date_to")).toBe("2026-12-31"));
+      expect(listQuery.get("view_mode")).toBe("cash");
+    });
+
+    it("opens the saved values, not a copy from before the last edit", async () => {
+      const queryClient = createQueryClient();
+      queryClient.setQueryData(["expenses", "detail", SAMPLE_EXPENSE.id], {
+        ...SAMPLE_EXPENSE,
+        concept: "Nombre viejo",
+      });
+      server.use(
+        http.get(`*/api/v1/expenses/${SAMPLE_EXPENSE.id}`, () => HttpResponse.json(SAMPLE_EXPENSE)),
+      );
+      renderExpenses(`/expenses?expense=${SAMPLE_EXPENSE.id}`, queryClient);
+      expect(await screen.findByLabelText("Concepto")).toHaveValue(SAMPLE_EXPENSE.concept);
+    });
+
+    it("finds an installment in the list instead of opening it, because it cannot be edited", async () => {
+      server.use(
+        http.get(`*/api/v1/expenses/${installment.id}`, () => HttpResponse.json(installment)),
+      );
+      renderExpenses(`/expenses?month=2026-12&view=accrual&expense=${installment.id}`);
+      await waitFor(() => expect(listQuery.get("search")).toBe("Heladera"));
+      expect(listQuery.get("date_from")).toBe("2026-12-01");
+      expect(screen.queryByRole("button", { name: "Guardar cambios" })).not.toBeInTheDocument();
+    });
   });
 
   it("asks for confirmation before deleting an expense", async () => {

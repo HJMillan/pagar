@@ -1,3 +1,6 @@
+from datetime import date
+
+import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -135,6 +138,59 @@ async def test_dashboard_accrual_vs_cash_matches_expenses_and_isolates_users(
     ).json()
     assert other_dash["totals"]["expense_count"] == 0
     assert other_dash["totals"]["total_equivalent_ars"] == "0.00"
+
+
+async def test_month_in_progress_is_compared_with_the_same_days_of_the_previous_month(
+    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    csrf = await _create_and_login(client, db_session, email="fair-comparison@pag.ar")
+    for expense_date, amount in (
+        ("2027-01-10", "1000.00"),
+        ("2027-01-31", "500.00"),
+        ("2027-02-10", "1200.00"),
+        ("2027-02-20", "9000.00"),  # Still to come: an instalment, for example
+        ("2027-03-28", "3000.00"),
+    ):
+        resp = await client.post(
+            "/api/v1/expenses",
+            headers={"X-CSRF-Token": csrf},
+            json={
+                "concept": expense_date,
+                "amount": amount,
+                "currency": "ARS",
+                "payment_method": "debit",
+                "expense_date": expense_date,
+            },
+        )
+        assert resp.status_code == 201, resp.text
+
+    async def comparison(today: date, month: int) -> dict[str, str | int | None]:
+        monkeypatch.setattr("app.services.analytics_service.today_ar", lambda: today)
+        resp = await client.get(
+            f"/api/v1/dashboard/summary?year=2027&month={month}&view_mode=accrual"
+        )
+        data: dict[str, str | int | None] = resp.json()["previous_period_comparison"]
+        return data
+
+    assert await comparison(date(2027, 2, 15), 2) == {
+        "previous_total_equivalent_ars": "1000.00",
+        "delta_ars": "200.00",
+        "delta_percentage": "20.00",
+        "until_day": 15,
+    }
+    whole_months = {
+        "previous_total_equivalent_ars": "1500.00",
+        "delta_ars": "8700.00",
+        "delta_percentage": "580.00",
+        "until_day": None,
+    }
+    # Finished months, including the one that ends today, are compared whole
+    assert await comparison(date(2027, 2, 28), 2) == whole_months
+    assert await comparison(date(2027, 3, 1), 2) == whole_months
+    # The previous month is shorter: it counts whole
+    march = await comparison(date(2027, 3, 30), 3)
+    assert march["previous_total_equivalent_ars"] == "10200.00"
+    assert march["until_day"] == 30
 
 
 async def test_csv_template_and_all_or_nothing_import(

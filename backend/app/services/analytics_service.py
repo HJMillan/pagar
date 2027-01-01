@@ -74,7 +74,9 @@ def compute_totals(groups: list[ExpenseGroup]) -> DashboardTotals:
     )
 
 
-def compute_comparison(current_total: Decimal, previous_total: Decimal) -> PreviousPeriodComparison:
+def compute_comparison(
+    current_total: Decimal, previous_total: Decimal, until_day: int | None = None
+) -> PreviousPeriodComparison:
     delta = round_money(current_total - previous_total)
     if previous_total > Decimal("0.00"):
         delta_pct = format_decimal_str(
@@ -87,6 +89,7 @@ def compute_comparison(current_total: Decimal, previous_total: Decimal) -> Previ
         previous_total_equivalent_ars=format_decimal_str(round_money(previous_total), MONEY_QUANT),
         delta_ars=format_decimal_str(delta, MONEY_QUANT),
         delta_percentage=delta_pct,
+        until_day=until_day,
     )
 
 
@@ -248,10 +251,22 @@ class AnalyticsService:
         previous_start = date(*add_months(target_year, target_month, -1), 1)
 
         totals = compute_totals(current)
-        prev_total = round_money(
-            _total_ars(group for group in groups if group.month == previous_start)
+        # A month in progress is only comparable with the same days of the previous one
+        until_day = today.day if month_start <= today < month_end else None
+
+        def comparable_total(month_date: date) -> Decimal:
+            return round_money(
+                _total_ars(
+                    group
+                    for group in groups
+                    if group.month == month_date
+                    and (until_day is None or group.first_date.day <= until_day)
+                )
+            )
+
+        comparison = compute_comparison(
+            comparable_total(month_start), comparable_total(previous_start), until_day
         )
-        comparison = compute_comparison(Decimal(totals.total_equivalent_ars), prev_total)
         by_category = compute_category_breakdown(current)
 
         daily_groups: dict[int, list[ExpenseGroup]] = defaultdict(list)

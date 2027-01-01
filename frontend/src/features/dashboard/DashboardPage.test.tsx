@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router-dom";
@@ -145,6 +145,68 @@ describe("DashboardPage", () => {
     expect(
       screen.getByRole("link", { name: /registrar mi primer gasto/i }),
     ).toBeInTheDocument();
+  });
+
+  it("says which days it compares and links each recent expense", async () => {
+    const expense = {
+      id: "33333333-3333-3333-3333-333333333333",
+      concept: "Farmacia",
+      entry_type: "expense",
+      expense_date: "2026-12-10",
+      total_ars: "1200.00",
+      category: null,
+      status: "confirmed",
+    };
+    server.use(
+      http.get("*/api/v1/dashboard/summary", () =>
+        HttpResponse.json({
+          period: { year: 2026, month: 12, view_mode: "accrual" },
+          totals: {
+            total_equivalent_ars: "1200.00",
+            ars_only_expenses_ars: "1200.00",
+            usd_capital_usd: "0.00",
+            usd_taxes_ars: "0.00",
+            usd_equivalent_ars: "0.00",
+            expense_count: 1,
+          },
+          previous_period_comparison: {
+            previous_total_equivalent_ars: "1000.00",
+            delta_ars: "200.00",
+            delta_percentage: "20.00",
+            until_day: 15,
+          },
+          by_category: [],
+          daily_evolution: [],
+          monthly_evolution: [],
+          recent_expenses: [expense],
+        }),
+      ),
+    );
+
+    renderDashboard();
+    fireEvent.change(screen.getByLabelText("Seleccionar período"), {
+      target: { value: "2026-12" },
+    });
+
+    expect(
+      await screen.findByText("20,00% vs. mes anterior (del 1 al 15)"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Farmacia/ })).toHaveAttribute(
+      "href",
+      `/expenses?month=2026-12&view=accrual&expense=${expense.id}`,
+    );
+    expect(screen.getByRole("link", { name: "Ver todos" })).toHaveAttribute(
+      "href",
+      "/expenses?month=2026-12&view=accrual",
+    );
+  });
+
+  it("explains each view in plain words", async () => {
+    const user = userEvent.setup();
+    renderDashboard();
+    expect(screen.getByText(/cada gasto cuenta en el mes en que lo hiciste/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Caja" }));
+    expect(screen.getByText(/cuenta en el mes en que vence el resumen/i)).toBeInTheDocument();
   });
 
   it("renders monthly balance and budget alerts when present", async () => {

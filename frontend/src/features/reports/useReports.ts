@@ -11,6 +11,8 @@ export interface ExportCsvFilters {
   currency?: "ARS" | "USD" | "";
   paymentMethod?: "cash" | "debit" | "transfer_wallet" | "credit_card" | "";
   expenseOrigin?: "local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt" | "";
+  usdSettlement?: "own_usd" | "ars_card" | "";
+  status?: "scheduled" | "pending_confirmation" | "confirmed" | "paid" | "cancelled" | "";
   cardId?: string;
   entryType?: "expense" | "refund" | "";
   search?: string;
@@ -72,6 +74,8 @@ export function useExportExpensesCsvMutation() {
             currency: filters.currency || undefined,
             payment_method: filters.paymentMethod || undefined,
             expense_origin: filters.expenseOrigin || undefined,
+            usd_settlement: filters.usdSettlement || undefined,
+            status: filters.status || undefined,
             card_id: filters.cardId || undefined,
             entry_type: filters.entryType || undefined,
             search: filters.search || undefined,

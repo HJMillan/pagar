@@ -41,6 +41,8 @@ import {
 } from "@/features/expenses/useExpenses";
 import { cn } from "@/lib/utils";
 import {
+  formatMonthAr,
+  getCurrentMonthAr,
   getTodayArIso,
   isValidPositiveDecimal,
   MAX_EXCHANGE_RATE,
@@ -323,7 +325,13 @@ export function ExpenseFormPanel({
         toast.success("Gasto actualizado correctamente.");
       } else {
         await createMutation.mutateAsync(payload);
-        toast.success("Gasto registrado correctamente.");
+        // The list opens on the current month, so an expense of another one is not in sight
+        const month = values.expense_date.slice(0, 7);
+        toast.success(
+          month === getCurrentMonthAr()
+            ? "Gasto registrado correctamente."
+            : `Gasto registrado en ${formatMonthAr(month)}.`,
+        );
       }
       onClose();
     } catch (err) {

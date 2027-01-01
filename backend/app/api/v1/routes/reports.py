@@ -9,7 +9,14 @@ from app.core.database import get_db
 from app.core.deps import enforce_rate_limit, get_current_user
 from app.models.user import User
 from app.schemas.analytics import ViewMode
-from app.schemas.expense import Currency, EntryType, ExpenseOrigin, PaymentMethod
+from app.schemas.expense import (
+    Currency,
+    EntryType,
+    ExpenseOrigin,
+    ExpenseStatus,
+    PaymentMethod,
+    UsdSettlement,
+)
 from app.services.report_service import ReportService
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -44,6 +51,8 @@ async def export_expenses_csv(
     currency: Annotated[Currency | None, Query()] = None,
     payment_method: Annotated[PaymentMethod | None, Query()] = None,
     expense_origin: Annotated[ExpenseOrigin | None, Query()] = None,
+    usd_settlement: Annotated[UsdSettlement | None, Query()] = None,
+    status_filter: Annotated[ExpenseStatus | None, Query(alias="status")] = None,
     card_id: Annotated[UUID | None, Query()] = None,
     entry_type: Annotated[EntryType | None, Query()] = None,
     search: Annotated[str | None, Query(max_length=160)] = None,
@@ -62,6 +71,8 @@ async def export_expenses_csv(
         currency=currency,
         payment_method=payment_method,
         expense_origin=expense_origin,
+        usd_settlement=usd_settlement,
+        status=status_filter,
         card_id=card_id,
         entry_type=entry_type,
         search=search,

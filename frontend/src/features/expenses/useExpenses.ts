@@ -23,9 +23,12 @@ export interface ExpenseFilters {
   entryType?: "expense" | "refund" | "";
   paymentMethod?: PaymentMethod | "";
   cardId?: string;
-  viewMode?: "accrual" | "cash";
-  year?: number;
-  month?: number;
+  expenseOrigin?: NonNullable<Expense["expense_origin"]> | "";
+  usdSettlement?: NonNullable<Expense["usd_settlement"]> | "";
+  status?: Expense["status"] | "";
+  viewMode: "accrual" | "cash";
+  dateFrom?: string;
+  dateTo?: string;
 }
 
 export const EXPENSE_QUERY_KEYS = {
@@ -105,9 +108,12 @@ export function useExpenses(filters: ExpenseFilters) {
             entry_type: filters.entryType || undefined,
             payment_method: filters.paymentMethod || undefined,
             card_id: filters.cardId || undefined,
-            view_mode: filters.viewMode || "accrual",
-            year: filters.year,
-            month: filters.month,
+            expense_origin: filters.expenseOrigin || undefined,
+            usd_settlement: filters.usdSettlement || undefined,
+            status: filters.status || undefined,
+            view_mode: filters.viewMode,
+            date_from: filters.dateFrom,
+            date_to: filters.dateTo,
           },
         },
       });

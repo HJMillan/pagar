@@ -311,7 +311,8 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
   "previous_period_comparison": {
     "previous_total_equivalent_ars": "580000.00",
     "delta_ars": "43000.00",
-    "delta_percentage": "7.41"
+    "delta_percentage": "7.41",
+    "until_day": null
   },
   "by_category": [],
   "daily_evolution": [],
@@ -319,3 +320,5 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
   "recent_expenses": []
 }
 ```
+
+`until_day` es el último día que se suma en los dos meses cuando el período pedido es el mes en curso; en ese caso la variación no usa `totals`, que incluye lo cargado para los días que faltan. Es `null` cuando se comparan meses completos.

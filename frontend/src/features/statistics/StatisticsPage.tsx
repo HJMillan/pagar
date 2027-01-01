@@ -32,6 +32,7 @@ import {
   EXPENSE_ORIGIN_LABELS,
   getColorDotClass,
   PAYMENT_METHOD_LABELS,
+  VIEW_MODE_HINTS,
   VIEW_MODE_TABS,
 } from "@/config/tokens";
 import { useCards } from "@/features/cards/useCards";
@@ -169,6 +170,7 @@ export function StatisticsPage() {
           <p className="text-sm text-muted-foreground">
             Análisis histórico, comparación interanual, alertas de aumento y exportación de informes.
           </p>
+          <p className="text-xs text-muted-foreground">{VIEW_MODE_HINTS[viewMode]}</p>
         </div>
 
         <TabList
@@ -185,7 +187,7 @@ export function StatisticsPage() {
           <CardTitle className="text-base">Informes y exportación</CardTitle>
           <CardDescription>
             Descargá tus gastos filtrados en CSV o el informe mensual completo en Excel (.xlsx) o
-            PDF respetando el modo {viewMode === "cash" ? "Caja" : "Devengado"}.
+            PDF, con la vista {viewMode === "cash" ? "Caja" : "Devengado"}.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end justify-between gap-3">
@@ -377,7 +379,7 @@ export function StatisticsPage() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>Total equivalente (ARS)</CardDescription>
+                <CardDescription>Total del período</CardDescription>
                 <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                   <NumberOdometer value={formatArs(stats.totals.total_equivalent_ars)} />
                 </CardTitle>
@@ -399,24 +401,25 @@ export function StatisticsPage() {
             </Card>
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>Capital USD</CardDescription>
+                <CardDescription>Gastos en dólares</CardDescription>
                 <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                   <NumberOdometer value={formatUsd(stats.totals.usd_capital_usd)} />
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                Impuestos ARS: {formatArs(stats.totals.usd_taxes_ars)}
+                En pesos: {formatArs(stats.totals.usd_equivalent_ars)}, con{" "}
+                {formatArs(stats.totals.usd_taxes_ars)} de impuestos
               </CardContent>
             </Card>
             <Card>
               <CardHeader className="pb-2">
-                <CardDescription>ARS puros</CardDescription>
+                <CardDescription>Gastos en pesos</CardDescription>
                 <CardTitle className="text-2xl xl:text-xl 2xl:text-2xl">
                   <NumberOdometer value={formatArs(stats.totals.ars_only_expenses_ars)} />
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                Equiv. USD: {formatArs(stats.totals.usd_equivalent_ars)}
+                Los que hiciste directamente en pesos
               </CardContent>
             </Card>
           </div>
@@ -521,7 +524,7 @@ export function StatisticsPage() {
             <Card className="xl:col-span-7">
               <CardHeader>
                 <CardTitle className="text-base">Evolución mensual</CardTitle>
-                <CardDescription>ARS puros vs. equivalente en USD por período.</CardDescription>
+                <CardDescription>Gastos en pesos y gastos en dólares pasados a pesos.</CardDescription>
               </CardHeader>
               <CardContent>
                 {monthlyData.length === 0 ? (
@@ -549,10 +552,10 @@ export function StatisticsPage() {
                           itemStyle={{ color: "var(--popover-foreground)" }}
                           labelStyle={{ color: "var(--muted-foreground)" }}
                         />
-                        <Bar dataKey="ars" name="ARS" stackId="a" fill="var(--category-2)" />
+                        <Bar dataKey="ars" name="En pesos" stackId="a" fill="var(--category-2)" />
                         <Bar
                           dataKey="usd"
-                          name="USD equiv."
+                          name="En dólares (pasados a pesos)"
                           stackId="a"
                           fill="var(--category-1)"
                           radius={[4, 4, 0, 0]}
@@ -604,7 +607,7 @@ export function StatisticsPage() {
                 </div>
 
                 <div className="flex flex-col gap-2 border-t border-border pt-4">
-                  <span className="text-xs font-medium text-muted-foreground">Origen fiscal USD</span>
+                  <span className="text-xs font-medium text-muted-foreground">Origen de los gastos en dólares</span>
                   {stats.by_origin.length === 0 ? (
                     <span className="text-xs text-muted-foreground">Sin gastos en USD.</span>
                   ) : (

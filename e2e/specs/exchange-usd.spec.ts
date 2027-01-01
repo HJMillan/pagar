@@ -32,7 +32,7 @@ test("exchange rates, USD expense preview, and historical immutability after rul
   await page.getByLabel("Concepto", { exact: true }).fill("Steam Digital E2E");
   await page.getByLabel("Monto (USD)").fill("100.00");
   await page.getByLabel("Origen del gasto USD").selectOption("foreign_digital_service");
-  await page.getByLabel("Liquidación").selectOption("own_usd");
+  await page.getByLabel("Liquidación", { exact: true }).selectOption("own_usd");
 
   await expect(page.getByText("USD 100,00")).toBeVisible();
   await expect(page.getByText("$ 23.000,00")).toBeVisible();

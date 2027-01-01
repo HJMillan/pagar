@@ -52,7 +52,8 @@ Cada caso debe probarse como test unitario parametrizado con `Decimal("100.00")`
 * Eliminar una cuota suelta devuelve `409` (`EXPENSE_PLAN_MANAGED`).
 * Dos consumos simultáneos en un período sin resumen comparten un único `card_statement`.
 * La importación CSV rechaza números ambiguos (`1.234`) e informa por fila los valores que no se pueden guardar.
-* `GET /reports/expenses.csv` respeta los mismos filtros que la pantalla `/expenses`, incluidos etiqueta y tipo.
+* `GET /reports/expenses.csv` respeta los mismos filtros que la pantalla `/expenses`, incluidos etiqueta, tipo, liquidación USD y estado.
+* En el mes en curso, `previous_period_comparison` suma los mismos días de los dos meses (`until_day`); en los terminados, los meses completos.
 * Montos, fechas y textos extremos devuelven `422` (`COMMON_VALIDATION_ERROR`), nunca `500`.
 * Anular plan cambia a `cancelled` únicamente las cuotas no pagadas, conservando intactas las cuotas `paid`.
 

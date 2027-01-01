@@ -55,7 +55,7 @@
   * Total en ARS puro (gastos en pesos + impuestos en ARS).
   * Total en USD (capital en USD mostrado **por separado** de los impuestos en ARS que genera, acompañado del total equivalente unificado en ARS).
   * Cantidad de movimientos del período.
-  * Variación porcentual y absoluta respecto del mes anterior.
+  * Variación porcentual y absoluta respecto del mes anterior. Mientras el mes está en curso, se comparan los mismos días de los dos meses (ej. del 1 al 15).
 * **RF-02.4 Visualizaciones:**
   * Desglose por categoría (gráfico + tabla/leyenda con tokens de color).
   * Evolución diaria dentro del mes seleccionado.
