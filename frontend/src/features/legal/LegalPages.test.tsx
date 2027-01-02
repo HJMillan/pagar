@@ -56,6 +56,11 @@ describe("legal pages", () => {
     ).toBeInTheDocument();
   });
 
+  it("says that it is free today and that nobody is charged without accepting it", async () => {
+    await renderPage("TermsPage");
+    expect(screen.getByText(/Hoy pag\.ar es gratis.*sin que lo aceptes\./)).toBeInTheDocument();
+  });
+
   it("names the error reports only when they are on", async () => {
     const { unmount } = await renderPage("PrivacyPage");
     expect(screen.queryByText(/Sentry/)).not.toBeInTheDocument();

@@ -47,6 +47,12 @@ export function TermsPage() {
         </li>
       </ul>
 
+      <h2>Precio</h2>
+      <p>
+        Hoy pag.ar es gratis. Si más adelante ofrecemos funciones pagas, te avisamos antes y nunca te
+        cobramos sin que lo aceptes.
+      </p>
+
       <h2>Qué no está permitido</h2>
       <ul>
         <li>Intentar entrar en cuentas ajenas o saltear las medidas de seguridad.</li>
