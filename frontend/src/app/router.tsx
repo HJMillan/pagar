@@ -8,12 +8,15 @@ import {
   DueDatesPage,
   ExchangeRatesPage,
   ExpensesPage,
+  ForgotPasswordPage,
   HomePage,
   IncomesPage,
   LoginPage,
   RegisterPage,
+  ResetPasswordPage,
   SettingsPage,
   StatisticsPage,
+  VerifyEmailPage,
 } from "@/app/pages";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { KpiGridSkeleton, PageSectionSkeleton } from "@/components/ui/skeleton";
@@ -37,6 +40,9 @@ export function AppRouter() {
         <Route path={ROUTES.home} element={<HomePage />} />
         <Route path={ROUTES.login} element={<LoginPage />} />
         <Route path={ROUTES.register} element={<RegisterPage />} />
+        <Route path={ROUTES.forgotPassword} element={<ForgotPasswordPage />} />
+        <Route path={ROUTES.resetPassword} element={<ResetPasswordPage />} />
+        <Route path={ROUTES.verifyEmail} element={<VerifyEmailPage />} />
         <Route
           path={ROUTES.dashboard}
           element={

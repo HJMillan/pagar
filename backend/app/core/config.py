@@ -54,6 +54,19 @@ class Settings(BaseSettings):
 
     sentry_dsn: str = ""
 
+    # Email: off until SMTP_HOST and EMAIL_FROM are set
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    email_from: str = ""
+    password_reset_expire_minutes: int = Field(default=60, ge=1)
+    email_verification_expire_hours: int = Field(default=48, ge=1)
+    rate_limit_account_email_max: int = Field(default=3, ge=1)
+    rate_limit_account_email_window_seconds: int = Field(default=3600, ge=1)
+    rate_limit_account_max: int = Field(default=10, ge=1)
+
     @field_validator("database_url", mode="before")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:
@@ -63,6 +76,10 @@ class Settings(BaseSettings):
             if value.startswith("postgresql://"):
                 return value.replace("postgresql://", "postgresql+psycopg://", 1)
         return value
+
+    @property
+    def email_enabled(self) -> bool:
+        return bool(self.smtp_host.strip() and self.email_from.strip())
 
     @property
     def is_cookie_secure(self) -> bool:
@@ -109,6 +126,9 @@ class Settings(BaseSettings):
                     "DATABASE_URL debe incluir sslmode=require, verify-ca o verify-full "
                     "cuando DATABASE_POOL_MODE=null_pool en producción."
                 )
+
+        if self.email_enabled and self.smtp_security == "none":
+            raise ValueError("SMTP_SECURITY debe ser starttls o ssl en producción.")
 
         if self.is_cookie_secure and not self.frontend_origin.strip().startswith("https://"):
             raise ValueError(

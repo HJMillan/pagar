@@ -280,8 +280,17 @@ open ──(confirmar cotización USD o cerrar)──▶ closed ──(marcar pa
    * **Dispositivos conocidos:** el navegador donde la persona ya ingresó guarda una cookie firmada (`known_device`, `HttpOnly`, 180 días) y no hace la espera por cuenta, aunque haya cerrado sesión. Esa cookie no da acceso por sí sola, y el bloqueo por `email` e IP también rige para esos dispositivos.
    * Un email sin cuenta responde igual que uno registrado.
    * Persistirlo en PostgreSQL garantiza funcionamiento idéntico en Vercel serverless y en VPS Docker.
-5. **Aislamiento multiusuario:** toda consulta en la capa de repositorios filtra obligatoriamente por `user_id` obtenido del token autenticado (nunca desde el payload del cliente). Se valida con tests automatizados usando dos usuarios distintos.
-6. **Compatibilidad móvil futura:** el backend acepta cookies `HttpOnly` para web y está diseñado para habilitar `Authorization: Bearer` sin cambiar las rutas de negocio.
+5. **Recuperar y cambiar la contraseña:**
+   * El enlace de recuperación vence a los **60 minutos** y sirve **una sola vez**. Está firmado y atado a la contraseña vigente: cambiarla por cualquier medio anula los enlaces anteriores. Por eso no se guarda en la base.
+   * El token viaja después de `#`, así no llega a ningún registro de accesos, y la pantalla lo quita de la barra de direcciones.
+   * Pedir el enlace responde igual, y tarda al menos 2,5 segundos, exista o no la cuenta y aunque falle el envío. Como máximo se envían **3 por hora** a un mismo email.
+   * Recuperarla cierra **todas** las sesiones, termina la espera por intentos fallidos y deja el email verificado. Cambiarla desde Ajustes pide la actual y cierra todas las sesiones **menos la que se está usando**.
+   * En una sesión cerrada a distancia rige la misma regla que en el cierre de sesión: el access token ya emitido puede servir hasta 15 minutos.
+6. **Verificación de email:** el enlace vence a las **48 horas**. No verificar no limita el uso de la app. Los mensajes nunca incluyen el nombre de la persona, porque lo elige quien se registra y podría usarlo para enviar texto propio a un email ajeno.
+7. **Eliminar la cuenta:** pide la contraseña y borra en el momento, sin vuelta atrás, todas las filas de la persona en todas las tablas. Es la única excepción a `RN-08`. Los backups anteriores conservan los datos hasta que vencen. La única persona `admin` activa no puede eliminar su cuenta (`AUTH_LAST_ADMIN`).
+8. **Descargar los datos:** incluye todo lo que la persona cargó, también lo eliminado con borrado lógico. No incluye la contraseña ni las sesiones.
+9. **Aislamiento multiusuario:** toda consulta en la capa de repositorios filtra obligatoriamente por `user_id` obtenido del token autenticado (nunca desde el payload del cliente). Se valida con tests automatizados usando dos usuarios distintos.
+10. **Compatibilidad móvil futura:** el backend acepta cookies `HttpOnly` para web y está diseñado para habilitar `Authorization: Bearer` sin cambiar las rutas de negocio.
 
 ---
 

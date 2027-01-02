@@ -12,13 +12,15 @@
 | --- | --- | --- |
 | `/` | Pública | Home comercial visual premium de **pag.ar** (CTAs según sesión y registro público). |
 | `/login` | Pública | Inicio de sesión (con mensaje claro ante bloqueo por rate-limit). |
+| `/forgot-password` | Pública | Pide el enlace para recuperar la contraseña. Se ofrece en `/login` solo si hay envío de emails. |
+| `/reset-password`, `/verify-email` | Pública | Destino de los enlaces enviados por email. |
 | `/register` | Condicional | Solo accesible si `ALLOW_PUBLIC_REGISTRATION=true`. |
 | `/dashboard` | Autenticado | Resumen general mensual, KPIs ARS/USD, gráficos y selector **Devengado vs. Caja**. |
 | `/expenses` | Autenticado | Listado paginado, búsqueda, filtros, alta/edición, plantillas, repetir gasto e importación CSV. |
 | `/cards` | Autenticado | Tarjetas de crédito, resúmenes mensuales (`card_statements`), confirmación USD, planes de cuotas y compromiso futuro. |
 | `/exchange-rates` | Autenticado | Panel BNA billete/divisa compra/venta, historial, gráfico y corrección manual (solo `admin`). |
 | `/statistics` | Autenticado | Análisis histórico, comparaciones mensuales y filtros combinables. |
-| `/settings` | Autenticado | Perfil, preferencias BNA/moneda/provincia/tema, categorías, etiquetas y reglas fiscales (`charge_rules`). |
+| `/settings` | Autenticado | Perfil, preferencias BNA/moneda/provincia/tema, categorías, etiquetas, reglas fiscales (`charge_rules`) y cuenta. |
 
 *(Toda ruta autenticada redirige a `/login` si la sesión expira y el servidor rechaza el refresh. Si el servidor no responde, la pantalla ofrece «Reintentar» sin cerrar la sesión.)*
 
@@ -86,6 +88,7 @@ Secciones ordenadas por pestañas:
 2. **Categorías:** CRUD con selector de `color_token` e icono (advierte que borrar solo oculta en futuros gastos).
 3. **Etiquetas:** CRUD con selector de `color_token` e icono opcional.
 4. **Reglas fiscales (`charge_rules`):** tabla editable de reglas propias (RG 5617, IVA Digital, IIBB Digital y reglas personalizadas como Sellos), con porcentaje, base de cálculo, origen/liquidación, vigencias y switch de activación.
+5. **Cuenta:** cambiar la contraseña, ver y cerrar sesiones, descargar los datos en JSON y eliminar la cuenta (pide la contraseña y una confirmación). Si hay envío de emails y el email no está verificado, muestra el mismo aviso que el Dashboard, con un botón para enviar el enlace.
 
 ---
 

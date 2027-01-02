@@ -71,6 +71,11 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | **AUTH** | `AUTH_RATE_LIMITED` | `429` | Login bloqueado 15 min tras 5 intentos fallidos desde la misma IP, o en espera creciente por intentos sobre la misma cuenta (`details.locked_until`). También, límite de solicitudes superado. |
 | **AUTH** | `AUTH_REGISTRATION_DISABLED` | `403` | `ALLOW_PUBLIC_REGISTRATION=false`. |
 | **AUTH** | `AUTH_INVALID_CRON_SECRET` | `401` | Header `X-Cron-Secret` ausente o incorrecto. |
+| **AUTH** | `AUTH_WRONG_PASSWORD` | `422` | La contraseña actual no es correcta (al cambiarla o eliminar la cuenta). |
+| **AUTH** | `AUTH_INVALID_LINK` | `400` | Enlace de recuperación o verificación vencido, usado o alterado. |
+| **AUTH** | `AUTH_EMAIL_DISABLED` | `503` | El envío de emails no está configurado. |
+| **AUTH** | `AUTH_EMAIL_FAILED` | `502` | El proveedor no aceptó el email de verificación. |
+| **AUTH** | `AUTH_LAST_ADMIN` | `409` | La única persona `admin` no puede eliminar su cuenta. |
 | **EXPENSE** | `EXPENSE_INVALID_USD_FIELDS` | `422` | Faltan `expense_origin` o `usd_settlement` en gasto `USD` (o vienen en `ARS`). |
 | **EXPENSE** | `EXPENSE_CARD_REQUIRED` | `422` | `payment_method = credit_card` sin `card_id`, o repetir un gasto cuya tarjeta fue eliminada. |
 | **EXPENSE** | `EXPENSE_STATEMENT_PAID` | `409` | Gasto bloqueado porque su resumen está en estado `paid`. |
@@ -100,15 +105,22 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 
 | Método | Ruta | Auth | Descripción |
 | --- | --- | --- | --- |
-| `GET` | `/auth/config` | Pública | Devuelve `{ "public_registration_enabled": false }` (derivado de `ALLOW_PUBLIC_REGISTRATION`) para que `/` y `/login` muestren u oculten «Crear cuenta». |
+| `GET` | `/auth/config` | Pública | Devuelve `{ "public_registration_enabled": false, "email_enabled": false }` (derivados de `ALLOW_PUBLIC_REGISTRATION` y de `SMTP_HOST` + `EMAIL_FROM`) para mostrar u ocultar «Crear cuenta» y «¿Olvidaste tu contraseña?». |
 | `POST` | `/auth/register` | Pública (si `ALLOW_PUBLIC_REGISTRATION=true`) | Crea cuenta `user`, `user_settings`, categorías base y `charge_rules`. |
 | `POST` | `/auth/login` | Pública | Valida credenciales (Argon2 + rate-limit), emite cookies `HttpOnly` + `csrf_token`. |
 | `POST` | `/auth/refresh` | Cookie `refresh_token` | Rota el refresh token y emite nuevo access token. Presentar un token ya renovado devuelve `401` y cierra solo la sesión de ese dispositivo. |
 | `POST` | `/auth/logout` | Autenticado | Revoca el refresh token activo en `refresh_tokens` y limpia cookies. |
-| `GET` | `/auth/me` | Autenticado | Devuelve datos básicos del usuario actual y su rol. |
-
-> [!NOTE]
-> `POST /auth/password-reset` está **postergado** fuera de v1.0 hasta habilitar el registro público e integrar un proveedor de email.
+| `GET` | `/auth/me` | Autenticado | Devuelve datos básicos del usuario actual, su rol y si verificó el email (`email_verified`). |
+| `POST` | `/auth/password-reset` | Pública | `{ email }`. Envía el enlace de recuperación. Siempre responde lo mismo, exista o no la cuenta (`RN-09`). |
+| `POST` | `/auth/password-reset/confirm` | Pública | `{ token, new_password }`. Cambia la contraseña y cierra todas las sesiones. |
+| `PUT` | `/auth/password` | Autenticado | `{ current_password, new_password }`. Cierra las demás sesiones. |
+| `POST` | `/auth/email-verification` | Autenticado | Envía el enlace de verificación (3 por hora). |
+| `POST` | `/auth/email-verification/confirm` | Pública | `{ token }`. Se puede repetir sin error. |
+| `GET` | `/auth/sessions` | Autenticado | Sesiones abiertas: dispositivo (`user_agent`), última actividad y si es la actual. |
+| `DELETE` | `/auth/sessions` | Autenticado | Cierra todas menos la actual. |
+| `DELETE` | `/auth/sessions/{id}` | Autenticado | Cierra una. |
+| `GET` | `/auth/account/export` | Autenticado | Descarga todos los datos de la persona en JSON. |
+| `POST` | `/auth/account/delete` | Autenticado | `{ password }`. Elimina la cuenta y todos sus datos, sin vuelta atrás. |
 
 ### 3.3 Ajustes (`Settings`)
 

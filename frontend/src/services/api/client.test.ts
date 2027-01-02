@@ -48,6 +48,21 @@ describe("apiClient automatic 401 refresh", () => {
     expect(receivedCsrfHeader).toBe("csrf-initial");
   });
 
+  it("renews the session for the account endpoints under /auth too", async () => {
+    let calls = 0;
+    server.use(
+      http.get("*/api/v1/auth/sessions", () => {
+        calls += 1;
+        return calls === 1 ? HttpResponse.json({}, { status: 401 }) : HttpResponse.json([]);
+      }),
+      http.post("*/api/v1/auth/refresh", () => {
+        document.cookie = "csrf_token=csrf-account; path=/";
+        return HttpResponse.json({ id: "u1" });
+      }),
+    );
+    expect((await apiClient.GET("/api/v1/auth/sessions")).data).toEqual([]);
+  });
+
   it("coalesces concurrent 401 responses into a single refresh request", async () => {
     let refreshCalls = 0;
     const seenCounts = new Map<string, number>();

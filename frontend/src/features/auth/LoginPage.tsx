@@ -60,6 +60,7 @@ export function LoginPage() {
     }
   };
 
+  const emailEnabled = authConfig.data?.email_enabled === true;
   const publicRegistrationEnabled = authConfig.data?.public_registration_enabled === true;
 
   return (
@@ -121,6 +122,14 @@ export function LoginPage() {
                   {...register("password")}
                 />
                 <FieldError fieldId="login-password" message={errors.password?.message} />
+                {emailEnabled ? (
+                  <Link
+                    to={ROUTES.forgotPassword}
+                    className="self-start py-1 text-sm text-foreground underline underline-offset-4"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </Link>
+                ) : null}
               </div>
             </CardContent>
             <CardFooter className="flex flex-col gap-3">

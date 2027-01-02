@@ -2,6 +2,9 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
 export const server = setupServer(
+  http.get("*/api/v1/auth/config", () =>
+    HttpResponse.json({ public_registration_enabled: false, email_enabled: false }),
+  ),
   http.get("*/api/v1/due-dates/alerts", () =>
     HttpResponse.json({
       alert_count: 0,

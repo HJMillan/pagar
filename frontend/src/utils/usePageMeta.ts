@@ -27,6 +27,21 @@ export const ROUTE_META: Record<string, PageMetaConfig> = {
     description: "Creá tu cuenta independiente en pag.ar y configurá tu provincia fiscal.",
     robots: "noindex, nofollow",
   },
+  [ROUTES.forgotPassword]: {
+    title: "Recuperar contraseña · pag.ar",
+    description: "Pedí un enlace para elegir una contraseña nueva en pag.ar.",
+    robots: "noindex, nofollow",
+  },
+  [ROUTES.resetPassword]: {
+    title: "Contraseña nueva · pag.ar",
+    description: "Elegí una contraseña nueva para tu cuenta de pag.ar.",
+    robots: "noindex, nofollow",
+  },
+  [ROUTES.verifyEmail]: {
+    title: "Verificar email · pag.ar",
+    description: "Confirmá que el email de tu cuenta de pag.ar es tuyo.",
+    robots: "noindex, nofollow",
+  },
   [ROUTES.dashboard]: {
     title: "Dashboard · pag.ar",
     description: "Resumen mensual de gastos en ARS y USD alternando entre devengado y caja.",

@@ -22,6 +22,7 @@ import { Select } from "@/components/ui/select";
 import { TabList, TabPanel } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { AUTH_QUERY_KEYS, useProvinces } from "@/features/auth/useAuth";
+import { AccountTab } from "@/features/settings/AccountTab";
 import { CategoriesTab } from "@/features/settings/CategoriesTab";
 import { ChargeRulesTab } from "@/features/settings/ChargeRulesTab";
 import { TagsTab } from "@/features/settings/TagsTab";
@@ -46,14 +47,14 @@ const SETTINGS_TABS = [
   { id: "categories", label: "Categorías" },
   { id: "tags", label: "Etiquetas" },
   { id: "charge-rules", label: "Reglas fiscales" },
+  { id: "account", label: "Cuenta" },
 ] as const;
 
 export function SettingsPage() {
   const queryClient = useQueryClient();
   const themeFieldRef = useRef<HTMLDivElement>(null);
-  const [activeTab, setActiveTab] = useState<
-    "preferences" | "categories" | "tags" | "charge-rules"
-  >("preferences");
+  const [activeTab, setActiveTab] =
+    useState<(typeof SETTINGS_TABS)[number]["id"]>("preferences");
 
   const settingsQuery = useQuery({
     queryKey: AUTH_QUERY_KEYS.settings,
@@ -132,7 +133,7 @@ export function SettingsPage() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Ajustes</h1>
         <p className="text-sm text-muted-foreground">
-          Configurá tus preferencias, categorías y etiquetas.
+          Configurá tus preferencias, categorías, etiquetas y tu cuenta.
         </p>
       </div>
 
@@ -152,6 +153,8 @@ export function SettingsPage() {
         <TagsTab />
       ) : activeTab === "charge-rules" ? (
         <ChargeRulesTab />
+      ) : activeTab === "account" ? (
+        <AccountTab />
       ) : (
       <Card className="max-w-2xl">
         <CardHeader>

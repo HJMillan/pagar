@@ -26,10 +26,15 @@ function readCookie(name: string): string | null {
   }
 }
 
-function isAuthEndpoint(url: string): boolean {
+/** They open, read or close the session: their 401 is an answer, not an expired access token. */
+const SESSION_ENDPOINTS = new Set(
+  ["login", "register", "refresh", "logout", "me"].map((name) => `/api/v1/auth/${name}`),
+);
+
+function isSessionEndpoint(url: string): boolean {
   try {
     const parsed = new URL(url, resolvedBaseUrl || "http://localhost");
-    return parsed.pathname.startsWith("/api/v1/auth/");
+    return SESSION_ENDPOINTS.has(parsed.pathname);
   } catch {
     return false;
   }
@@ -92,7 +97,7 @@ export function refreshSession(): Promise<SessionRefresh> {
 }
 
 async function fetchWithAuthRefresh(request: Request): Promise<Response> {
-  if (isAuthEndpoint(request.url)) {
+  if (isSessionEndpoint(request.url)) {
     return globalThis.fetch(request);
   }
 

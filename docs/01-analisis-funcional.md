@@ -44,7 +44,11 @@
   * un set de **categorías base editables** (ver `RF-04`);
   * su copia personal de **`charge_rules`** basada en la plantilla legal argentina y la provincia seleccionada (RG 5617 30%, IVA Servicios Digitales 21% e IIBB Digital provincial).
 * **RF-01.6 Ajustes de usuario:** Pantalla para editar nombre, provincia, moneda por defecto, preferencia de cotización (`quote_kind`: billete/divisa y `rate_side`: compra/venta), tema (claro/oscuro) y vista predeterminada del dashboard (devengado/caja).
-* **Fuera de v1.0:** la **recuperación de contraseña por email** (`POST /api/v1/auth/password-reset`) queda **postergada** hasta habilitar `ALLOW_PUBLIC_REGISTRATION=true`, momento en el que se integrará un proveedor SMTP/email transaccional.
+* **RF-01.7 Contraseña:** se cambia desde Ajustes con la contraseña actual, o se recupera con un enlace enviado por email.
+* **RF-01.8 Verificación de email:** al registrarse se envía un enlace. Sin verificar se puede usar toda la app; un aviso lo recuerda y permite reenviarlo.
+* **RF-01.9 Sesiones:** la persona ve sus sesiones abiertas y cierra una o todas las demás.
+* **RF-01.10 Mis datos:** descarga todo lo que cargó en un archivo JSON, o elimina su cuenta y sus datos en el momento, con su contraseña.
+* **Envío de emails:** funciona con cualquier proveedor que ofrezca SMTP. Mientras no se configure (`SMTP_HOST` y `EMAIL_FROM`), la app oculta la recuperación y la verificación; el resto funciona igual.
 
 ### RF-02 — Dashboard
 
@@ -129,7 +133,7 @@
 
 | Área | v1.0 (MVP) | v1.5 | v2.0 |
 | --- | --- | --- | --- |
-| **Cuenta** | Login, logout, refresh, ajustes, seed admin CLI, registro por flag | Recuperación de contraseña por email | Autenticación Bearer/refresh para app móvil |
+| **Cuenta** | Login, logout, refresh, ajustes, seed admin CLI, registro por flag | Cuenta: recuperación de contraseña, verificación de email, sesiones, descarga de datos y baja | Autenticación Bearer/refresh para app móvil |
 | **Dashboard** | KPIs ARS/USD separados + equiv., comparación mensual, categorías, evolución diaria/mensual, recientes, devengado vs. caja | Personalización de widgets | Resumen inteligente |
 | **Gastos** | CRUD, baja lógica, notas, etiquetas, búsqueda, vista previa backend, plantillas, repetir gasto | Recurrentes automáticos, adjuntos (R2), reintegros | Lectura de tickets (OCR) |
 | **Tarjetas y cuotas** | Tarjetas, resúmenes, confirmación USD, planes nuevos y en curso, anulación pendientes | Recordatorios de pago, confirmación mixta gasto por gasto | Proyección avanzada de límites |

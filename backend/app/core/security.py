@@ -12,6 +12,7 @@ from fastapi import Response
 
 from app.core.clock import utc_now
 from app.core.config import Settings
+from app.models.user import User
 
 ACCESS_COOKIE_NAME = "access_token"
 REFRESH_COOKIE_NAME = "refresh_token"
@@ -73,10 +74,11 @@ def verify_csrf_token(
 def _create_jwt(
     *,
     subject: UUID,
-    token_type: Literal["access", "refresh", "device"],
+    token_type: Literal["access", "refresh", "device", "password_reset", "email_verification"],
     expires_delta: timedelta,
     secret: str,
     role: str | None = None,
+    fingerprint: str | None = None,
 ) -> tuple[str, dict[str, Any]]:
     now = utc_now()
     expires_at = now + expires_delta
@@ -89,6 +91,8 @@ def _create_jwt(
     }
     if role is not None:
         payload["role"] = role
+    if fingerprint is not None:
+        payload["fp"] = fingerprint
     encoded = jwt.encode(payload, secret, algorithm=JWT_ALGORITHM)
     return encoded, {"expires_at": expires_at, "jti": payload["jti"]}
 
@@ -119,6 +123,34 @@ def create_device_token(user_id: UUID, settings: Settings) -> str:
         subject=user_id,
         token_type="device",  # noqa: S106
         expires_delta=timedelta(days=settings.known_device_expire_days),
+        secret=settings.jwt_secret,
+    )
+    return token
+
+
+def fingerprint_password(password_hash: str, settings: Settings) -> str:
+    """Identify a stored password, so that changing it cancels the links sent before."""
+    return hmac.new(
+        settings.jwt_secret.encode("utf-8"), password_hash.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+
+
+def create_password_reset_token(user: User, settings: Settings) -> str:
+    token, _ = _create_jwt(
+        subject=user.id,
+        token_type="password_reset",  # noqa: S106
+        expires_delta=timedelta(minutes=settings.password_reset_expire_minutes),
+        secret=settings.jwt_secret,
+        fingerprint=fingerprint_password(user.password_hash, settings),
+    )
+    return token
+
+
+def create_email_verification_token(user: User, settings: Settings) -> str:
+    token, _ = _create_jwt(
+        subject=user.id,
+        token_type="email_verification",  # noqa: S106
+        expires_delta=timedelta(hours=settings.email_verification_expire_hours),
         secret=settings.jwt_secret,
     )
     return token

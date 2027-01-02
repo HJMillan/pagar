@@ -38,6 +38,12 @@ def _scrub_event(event: dict[str, Any], _hint: dict[str, Any]) -> dict[str, Any]
                 key: ("[Filtered]" if _is_sensitive_key(str(key)) else val)
                 for key, val in headers.items()
             }
+        data = req.get("data")
+        if isinstance(data, dict):
+            req["data"] = {
+                key: ("[Filtered]" if _is_sensitive_key(str(key)) else val)
+                for key, val in data.items()
+            }
         if "cookies" in req:
             req["cookies"] = "[Filtered]"
     return event

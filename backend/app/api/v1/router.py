@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.routes import (
+    account,
     auth,
     budgets,
     card_statements,
@@ -27,6 +28,7 @@ from app.api.v1.routes import (
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(health.router)
 api_router.include_router(auth.router)
+api_router.include_router(account.router)
 api_router.include_router(settings.router)
 api_router.include_router(categories.router)
 api_router.include_router(tags.router)

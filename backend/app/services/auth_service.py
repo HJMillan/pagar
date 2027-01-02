@@ -31,6 +31,7 @@ from app.repositories.auth_repository import ACCOUNT_WIDE_IP, AuthRepository
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.charge_rule_repository import ChargeRuleRepository
 from app.repositories.user_repository import UserRepository
+from app.services.account_emails import AccountEmails
 
 
 def _describe_wait(wait: timedelta) -> str:
@@ -153,6 +154,7 @@ class AuthService:
         )
         tokens, _ = await self._issue_session(user, user_agent=user_agent)
         await self._db.commit()
+        await AccountEmails(self._settings).try_send_verification(user)
         return user, tokens
 
     async def create_admin_user(

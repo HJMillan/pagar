@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -53,6 +53,37 @@ class AuthRepository:
             .execution_options(synchronize_session=False)
         )
         await self._db.execute(stmt)
+
+    async def list_active_sessions(self, user_id: UUID, now: datetime) -> list[RefreshToken]:
+        stmt = select(RefreshToken).where(
+            RefreshToken.user_id == user_id,
+            RefreshToken.revoked_at.is_(None),
+            RefreshToken.expires_at > now,
+        )
+        return list((await self._db.execute(stmt)).scalars().all())
+
+    async def revoke_sessions(
+        self,
+        user_id: UUID,
+        now: datetime,
+        *,
+        only_id: UUID | None = None,
+        keep_hash: str | None = None,
+    ) -> int:
+        """Close the user's open sessions: all, only one, or all but the current one."""
+        stmt = update(RefreshToken).where(
+            RefreshToken.user_id == user_id,
+            RefreshToken.revoked_at.is_(None),
+            RefreshToken.expires_at > now,
+        )
+        if only_id is not None:
+            stmt = stmt.where(RefreshToken.id == only_id)
+        if keep_hash is not None:
+            stmt = stmt.where(RefreshToken.token_hash != keep_hash)
+        result = await self._db.execute(
+            stmt.values(revoked_at=now).execution_options(synchronize_session=False)
+        )
+        return int(result.rowcount or 0)
 
     async def get_login_attempt(self, email: str, ip_address: str) -> LoginAttempt | None:
         stmt = select(LoginAttempt).where(

@@ -63,6 +63,7 @@ Cuentas de usuario independientes.
 | `password_hash` | `VARCHAR(255)` | No | — | Hash Argon2 |
 | `role` | `VARCHAR(20)` | No | `'user'` | `CHECK (role IN ('user', 'admin'))` |
 | `is_active` | `BOOLEAN` | No | `true` | Permite deshabilitar una cuenta |
+| `email_verified_at` | `TIMESTAMPTZ` | Sí | `NULL` | Cuándo confirmó que el email es suyo (migración `0011`) |
 | `created_at` | `TIMESTAMPTZ` | No | `now()` | UTC |
 | `updated_at` | `TIMESTAMPTZ` | No | `now()` | UTC |
 
@@ -341,7 +342,7 @@ Plantillas de carga rápida definidas por cada usuario.
 
 Para mantener la v1.0 limpia y enfocada, estas tablas **no se crean** hasta su versión correspondiente:
 
-* **v1.5:** `recurring_expenses`, `attachments`, `budgets`, `incomes`, `savings_goals`, `reminders`, `password_reset_tokens`.
+* **v1.5:** `recurring_expenses`, `attachments`, `budgets`, `incomes`, `savings_goals`, `reminders`. La recuperación de contraseña no usa tabla: el enlace va firmado (`RN-09`).
 * **v2.0:** `usd_purchases`, `debts`, `assets`, `ipc_indices`.
 
 ---

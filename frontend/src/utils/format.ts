@@ -52,6 +52,21 @@ export function formatDateAr(isoDate: string): string {
   return `${day}/${month}/${year}`;
 }
 
+const arDateTimeFormatter = new Intl.DateTimeFormat("es-AR", {
+  timeZone: "America/Argentina/Buenos_Aires",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** Formats a UTC timestamp as "02/01/2027, 15:30" in Argentina. */
+export function formatDateTimeAr(timestamp: string): string {
+  return arDateTimeFormatter.format(new Date(timestamp));
+}
+
 const arMonthFormatter = new Intl.DateTimeFormat("es-AR", {
   timeZone: "UTC",
   month: "long",

@@ -135,6 +135,13 @@ Editá `.env.prod` (`nano .env.prod`) según cómo vayas a exponer la app:
 
 Dejá `ALLOW_PUBLIC_REGISTRATION=true` para mostrar **«Crear cuenta»** (con selector de provincia IIBB) en `/` y `/login`.
 
+Para recuperar contraseñas y verificar emails, completá `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD` y `EMAIL_FROM` con los datos de tu proveedor, volvé a ejecutar `up -d` y probá el envío:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T \
+  backend uv run --no-sync python -m app.jobs.send_test_email tu@email.com
+```
+
 ---
 
 ## 5. Levantar el stack y verificar
@@ -182,6 +189,12 @@ Probá abrir `/register` en el navegador: debería aparecer el formulario con el
 ```cron
 # Sincronización BNA: lunes a viernes 18:00 y 22:00 UTC (15:00 y 19:00 ART)
 0 18,22 * * 1-5 cd /home/ubuntu/pagar && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T backend uv run --no-sync python -m app.jobs.sync_rates >> /home/ubuntu/pagar-sync.log 2>&1
+
+# Gastos recurrentes automáticos: todos los días 12:00 UTC (09:00 ART)
+0 12 * * * cd /home/ubuntu/pagar && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T backend uv run --no-sync python -m app.jobs.process_recurring >> /home/ubuntu/pagar-recurring.log 2>&1
+
+# Limpieza de sesiones vencidas (domingos 04:30 UTC)
+30 4 * * 0 cd /home/ubuntu/pagar && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T backend uv run --no-sync python -m app.jobs.cleanup_auth >> /home/ubuntu/pagar-cleanup.log 2>&1
 
 # Backup semanal cifrado de PostgreSQL (domingos 04:00 UTC)
 0 4 * * 0 APP_DIR=/home/ubuntu/pagar BACKUP_DIR=/home/ubuntu/pagar-backups sh /home/ubuntu/pagar/scripts/vps_backup.sh >> /home/ubuntu/pagar-backup.log 2>&1 # pagar:weekly-backup

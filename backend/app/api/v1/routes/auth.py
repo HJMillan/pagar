@@ -52,6 +52,7 @@ async def get_auth_config() -> AuthConfigResponse:
     settings = get_settings()
     return AuthConfigResponse(
         public_registration_enabled=settings.allow_public_registration,
+        email_enabled=settings.email_enabled,
     )
 
 

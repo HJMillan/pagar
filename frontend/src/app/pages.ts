@@ -74,6 +74,21 @@ export const LoginPage = lazy(() =>
 export const RegisterPage = lazy(() =>
   loadPage(() => import("@/features/auth/RegisterPage").then((m) => ({ default: m.RegisterPage }))),
 );
+export const ForgotPasswordPage = lazy(() =>
+  loadPage(() =>
+    import("@/features/auth/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage })),
+  ),
+);
+export const ResetPasswordPage = lazy(() =>
+  loadPage(() =>
+    import("@/features/auth/ResetPasswordPage").then((m) => ({ default: m.ResetPasswordPage })),
+  ),
+);
+export const VerifyEmailPage = lazy(() =>
+  loadPage(() =>
+    import("@/features/auth/VerifyEmailPage").then((m) => ({ default: m.VerifyEmailPage })),
+  ),
+);
 export const DashboardPage = lazy(() => loadPage(loadDashboard));
 export const ExpensesPage = lazy(() => loadPage(loadExpenses));
 export const CardsPage = lazy(() => loadPage(loadCards));

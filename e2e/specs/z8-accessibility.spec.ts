@@ -6,7 +6,14 @@ const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || "E2eAdminPass123!";
 
 const WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
-const PUBLIC_PAGES = ["/", "/login", "/register"];
+const PUBLIC_PAGES = [
+  "/",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password#token=any",
+  "/verify-email",
+];
 const APP_PAGES = [
   "/dashboard",
   "/expenses",

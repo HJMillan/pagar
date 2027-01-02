@@ -104,13 +104,30 @@ E2E_BASE_URL=http://localhost:8088 npm --prefix e2e exec playwright -- test --co
    * `JWT_SECRET`, `CSRF_SECRET`, `CRON_SECRET` (mínimo 32 caracteres aleatorios; el backend **rechaza arrancar** en `production` con valores por defecto o cortos)
    * `ALLOW_PUBLIC_REGISTRATION=false`
    * `SENTRY_DSN` *(opcional)* y `VITE_SENTRY_DSN` *(opcional)*
+   * `SMTP_*` y `EMAIL_FROM` *(opcional, ver «Conectar el envío de emails»)*
 2. Ejecutar migraciones desde CI/CD o máquina local (nunca en arranque serverless):
    ```bash
    DATABASE_URL="<neon-direct-url>" uv run alembic upgrade head
    ```
+   Hacelo **antes** de subir a `main` un cambio que incluya una migración: Vercel publica `main` enseguida y el código nuevo falla sin sus columnas.
 3. Configurar en **GitHub Actions** (Settings → Secrets and variables):
    * Variable `APP_DOMAIN` (habilita `.github/workflows/sync-rates.yml` y `.github/workflows/process-recurring.yml`). El backup semanal (`backup-db.yml`) se habilita con la variable `BACKUP_S3_BUCKET`.
    * Secrets `CRON_SECRET`, `DATABASE_URL` y `BACKUP_ENCRYPTION_KEY` (32 caracteres o más).
+
+#### Conectar el envío de emails
+
+Sirve cualquier proveedor con SMTP; no hay que tocar código. Sin configurarlo, la app oculta la recuperación de contraseña y la verificación de email.
+
+1. En el proveedor, verificar el dominio remitente (registros SPF y DKIM en el DNS) y crear credenciales SMTP.
+2. Cargar las variables y volver a publicar:
+   * `SMTP_HOST`, `SMTP_PORT=587`, `SMTP_SECURITY=starttls` (o `465` y `ssl`)
+   * `SMTP_USERNAME`, `SMTP_PASSWORD`
+   * `EMAIL_FROM="pag.ar <no-responder@pag.ar>"`
+   * `FRONTEND_ORIGIN` tiene que ser la dirección real del sitio: con ella se arman los enlaces.
+3. Probar el envío desde `backend/`, con esas mismas variables:
+   ```bash
+   uv run python -m app.jobs.send_test_email tu@email.com
+   ```
 
 ### 4. Migración a producción VPS (Docker, cero vendor lock-in)
 
@@ -148,7 +165,7 @@ BACKUP_ENCRYPTION_KEY="<la misma clave>" sh scripts/restore_db.sh backups/pagar_
 
 ## Evolución planificada
 
-* **v1.5:** gastos recurrentes, adjuntos (Cloudflare R2 / `StorageProvider`), recordatorios de pago, presupuestos con alertas, ingresos/balance/ahorros, exportación Excel/PDF e informes mensuales, recuperación de contraseña por email al habilitar registro público.
+* **v1.5:** gastos recurrentes, adjuntos (Cloudflare R2 / `StorageProvider`), recordatorios de pago, presupuestos con alertas, ingresos/balance/ahorros, exportación Excel/PDF e informes mensuales.
 * **v2.0:** lectura automática de tickets (OCR), ajuste por IPC (gasto nominal vs. real), objetivos de ahorro, deudas y patrimonio, asistente de anomalías y sugerencias, app móvil nativa (React Native + Expo) sobre el mismo backend.
 
 ---

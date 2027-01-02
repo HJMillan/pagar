@@ -14,7 +14,7 @@ vi.mock("@sentry/react", async (importOriginal) => {
 });
 
 import { AppErrorBoundary } from "@/components/layout/AppErrorBoundary";
-import { initFrontendSentry, sanitizeBreadcrumb } from "@/config/observability";
+import { initFrontendSentry, sanitizeBreadcrumb, sanitizeEvent } from "@/config/observability";
 
 function Boom(): never {
   throw new Error("boom");
@@ -38,6 +38,7 @@ describe("frontend observability", () => {
       environment: "production",
       tracesSampleRate: 0,
       beforeBreadcrumb: sanitizeBreadcrumb,
+      beforeSend: sanitizeEvent,
       dataCollection: {
         userInfo: false,
         cookies: false,
@@ -67,6 +68,17 @@ describe("frontend observability", () => {
 
     const nav = { category: "navigation", message: "/dashboard" };
     expect(sanitizeBreadcrumb(nav)).toEqual(nav);
+  });
+
+  it("never reports the token of a link sent by email", () => {
+    const link = "https://pag.ar/reset-password#token=secreto";
+    const event = sanitizeEvent({ type: undefined, request: { url: link } });
+    const breadcrumb = sanitizeBreadcrumb({
+      category: "navigation",
+      data: { from: link, to: "/login" },
+    });
+    expect(event.request?.url).toBe("https://pag.ar/reset-password");
+    expect(breadcrumb.data).toEqual({ from: "https://pag.ar/reset-password", to: "/login" });
   });
 
   it("renders Spanish fallback UI when a child throws", () => {

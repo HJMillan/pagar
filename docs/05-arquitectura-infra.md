@@ -182,6 +182,11 @@ Aunque en la v1.0 no se construye app nativa, la arquitectura ya deja el camino 
 | `KNOWN_DEVICE_EXPIRE_DAYS` | Backend | `180` | Cuánto se recuerda un dispositivo donde ya se ingresó. |
 | `CSV_MAX_ROWS` | Backend | `1000` | Límite configurable de filas por importación CSV. |
 | `CSV_MAX_FILE_BYTES` | Backend | `2097152` | Límite configurable de tamaño CSV (2 MB). |
+| `SMTP_HOST` | Backend | vacío | Servidor SMTP del proveedor de email. Sin esta variable o sin `EMAIL_FROM`, el envío está apagado. |
+| `SMTP_PORT` | Backend | `587` | Puerto SMTP. El `25` suele estar bloqueado en Vercel y Oracle. |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | Backend | vacío | Credenciales SMTP. Son secretos. |
+| `SMTP_SECURITY` | Backend | `starttls` | `starttls` (587) o `ssl` (465). En producción se rechaza enviar sin cifrar. |
+| `EMAIL_FROM` | Backend | vacío | Remitente, por ejemplo `pag.ar <no-responder@pag.ar>`. El dominio tiene que estar verificado en el proveedor. |
 | `SENTRY_DSN` | Backend | *(opcional)* | Reporte de errores en producción. |
 | `VITE_API_URL` | Frontend | `/api/v1` | Ruta relativa para operar bajo el mismo dominio. |
 | `VITE_SENTRY_DSN` | Frontend | *(opcional)* | Reporte de errores del cliente web. |

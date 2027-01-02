@@ -49,6 +49,7 @@ import {
   VIEW_MODE_HINTS,
   VIEW_MODE_TABS,
 } from "@/config/tokens";
+import { VerifyEmailNotice } from "@/features/auth/VerifyEmailNotice";
 import { MonthRemainingCard } from "@/features/dashboard/MonthRemainingCard";
 import { useDashboardSummary } from "@/features/dashboard/useAnalytics";
 import { useViewMode } from "@/features/settings/useViewMode";
@@ -129,6 +130,8 @@ export function DashboardPage() {
           />
         </div>
       </div>
+
+      <VerifyEmailNotice />
 
       {summaryQuery.isPending ? (
         <div className="flex flex-col gap-6">
