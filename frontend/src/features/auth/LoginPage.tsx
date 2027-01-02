@@ -148,6 +148,12 @@ export function LoginPage() {
             </CardFooter>
           </form>
         </Card>
+        <Link
+          to={ROUTES.help}
+          className="self-center py-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        >
+          Ayuda
+        </Link>
       </motion.div>
     </main>
   );

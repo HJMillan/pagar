@@ -1,8 +1,8 @@
 # 01 — Análisis Funcional
 
 * **Proyecto:** **pag.ar**
-* **Versión objetivo de este análisis:** v1.0 (MVP)
-* **Última actualización:** 28 de diciembre de 2026
+* **Versión objetivo de este análisis:** v1.0 (MVP), con las novedades de cuenta de la v1.5. El resto de la v1.5 está en los documentos [09](09-v15-presupuestos-ingresos.md) a [12](12-v15-reintegros-confirmacion-mixta-pwa.md)
+* **Última actualización:** 2 de enero de 2027
 
 > [!NOTE]
 > Las reglas de cálculo exactas, estados, transiciones y restricciones de integridad se detallan en [02-reglas-de-negocio.md](02-reglas-de-negocio.md). Este documento describe **qué** hace el sistema y **para quién**.
@@ -27,7 +27,7 @@
 | --- | --- | --- |
 | **`user`** | Usuario estándar con cuenta propia. | Gestiona exclusivamente sus propios ajustes, categorías, etiquetas, plantillas, gastos, tarjetas, resúmenes, planes de cuotas y reglas fiscales (`charge_rules`). Consulta cotizaciones BNA. Puede ingresar una cotización manual **únicamente dentro de sus propios gastos**. |
 | **`admin`** | Administrador de la plataforma (creado inicialmente por CLI). | Todos los permisos de `user`, más la capacidad de **cargar o corregir manualmente cotizaciones oficiales del BNA** (`POST /api/v1/exchange-rates`). |
-| **`system/cron`** | Proceso automatizado desacoplado. | Sincroniza periódicamente cotizaciones BNA mediante `python -m app.jobs.sync_rates` o `POST /api/v1/internal/sync-rates` autenticado con el secreto `X-Cron-Secret`. |
+| **`system/cron`** | Proceso automatizado desacoplado. | Sincroniza periódicamente cotizaciones BNA (`python -m app.jobs.sync_rates` o `POST /api/v1/internal/sync-rates`) y registra los gastos recurrentes automáticos (`python -m app.jobs.process_recurring` o `POST /api/v1/internal/process-recurring`). Por HTTP se autentica con el secreto `X-Cron-Secret`. |
 
 ---
 
@@ -76,7 +76,7 @@
 * **RF-03.4 Listado, búsqueda y filtros:** Paginación en servidor, búsqueda por concepto y filtros combinables por rango de fechas, mes/año, categoría, etiqueta, moneda, medio de pago, origen USD, tarjeta, estado y modo temporal (devengado/caja).
 * **RF-03.5 Carga rápida mediante plantillas (`expense_templates`):** El usuario puede guardar gastos frecuentes como plantillas reutilizables (ej. suscripción mensual, alquiler, expensas). Al seleccionar una plantilla, se precarga el formulario de alta para revisar y confirmar. Las plantillas se crean y editan en ARS o USD, con cualquier medio de pago. El monto, la tarjeta y la categoría son opcionales.
 * **RF-03.6 Repetir gasto:** Desde cualquier gasto existente, la acción «Repetir» crea un nuevo gasto clonando los datos base con la **fecha de hoy** (`America/Argentina/Buenos_Aires`) y la cotización BNA vigente (si el gasto es en USD y no se fuerza un valor manual).
-* **Fuera de v1.0:** los **reintegros y descuentos diferidos** (`entry_type = refund`, `parent_expense_id`) quedan expresamente fuera de la v1.0 por no contarse aún con un mecanismo para rastrear el momento de acreditación del descuento.
+* **Reintegros y descuentos diferidos** (`entry_type = refund`, `parent_expense_id`): se agregaron en la v1.5 (`RF-18`, [documento 12](12-v15-reintegros-confirmacion-mixta-pwa.md)).
 
 ### RF-04 — Categorías y etiquetas
 
@@ -100,7 +100,7 @@
 * **RF-05.4 Pantalla dedicada de cuotas:** Muestra planes activos, cuota actual sobre total (ej. `5/12`), saldo pendiente por moneda y proyección del compromiso de los próximos meses por tarjeta y consolidado.
 * **Fuera de v1.0:**
   * Edición de monto o cantidad de cuotas sobre un plan ya activo (en v1.0 se anula el plan y se crea uno nuevo si hace falta).
-  * Confirmación mixta gasto por gasto dentro de un mismo resumen al confirmar la cotización oficial del banco.
+  * Confirmación mixta gasto por gasto dentro de un mismo resumen: se agregó en la v1.5 (`RF-19`, [documento 12](12-v15-reintegros-confirmacion-mixta-pwa.md)).
 
 ### RF-06 — Cambio e impuestos
 
@@ -127,6 +127,7 @@
 * **RF-09.1 Landing visual premium:** Página pública en `/` con estética oscura e identidad propia («el ticket», definida en `DESIGN.md`) que presenta el valor de **pag.ar** (ARS/USD conforme a la ley argentina, tarjetas/cuotas y devengado vs. caja) con animaciones fluidas mediante **GSAP (+ ScrollTrigger)** cargadas con *lazy-load*.
 * **RF-09.2 CTAs según sesión y configuración:** Muestra «Iniciar sesión» siempre; muestra «Crear cuenta» únicamente si `GET /api/v1/auth/config` indica `public_registration_enabled = true`; si el usuario ya tiene sesión activa, muestra «Ir al Dashboard» sin forzar redirección automática.
 * **RF-09.3 Entrega progresiva:** En **Etapa 1** se deja `/` conectado con estructura base y verificación contra `/health`. En **Etapa 7** (antes de publicar, con datos y vistas reales de la app) se construye la versión visual premium completa con GSAP (+ ScrollTrigger).
+* **RF-09.4 Ayuda pública (`/help`):** manual de usuario y preguntas frecuentes, con buscador, sin iniciar sesión. Describe lo que la app hace de verdad: **si cambia una pantalla, el nombre de un botón o una regla, se actualiza en el mismo cambio**.
 
 ---
 

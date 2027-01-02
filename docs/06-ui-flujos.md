@@ -2,11 +2,11 @@
 
 * **Proyecto:** **pag.ar**
 * **Idioma y formato:** Español (Argentina) — `\$ 1.234,56` y `DD/MM/YYYY`
-* **Última actualización:** 28 de diciembre de 2026
+* **Última actualización:** 2 de enero de 2027
 
 ---
 
-## 1. Sitemap y rutas del frontend (v1.0)
+## 1. Sitemap y rutas del frontend
 
 | Ruta | Acceso | Propósito |
 | --- | --- | --- |
@@ -15,12 +15,16 @@
 | `/forgot-password` | Pública | Pide el enlace para recuperar la contraseña. Se ofrece en `/login` solo si hay envío de emails. |
 | `/reset-password`, `/verify-email` | Pública | Destino de los enlaces enviados por email. |
 | `/terms`, `/privacy` | Pública | Términos y política de privacidad. Se enlazan desde `/` y `/register` cuando están completas. |
+| `/help` | Pública | Manual de usuario y preguntas frecuentes, con buscador. |
 | `/register` | Condicional | Solo accesible si `ALLOW_PUBLIC_REGISTRATION=true`. |
 | `/dashboard` | Autenticado | Resumen general mensual, KPIs ARS/USD, gráficos y selector **Devengado vs. Caja**. |
 | `/expenses` | Autenticado | Listado paginado, búsqueda, filtros, alta/edición, plantillas, repetir gasto e importación CSV. |
 | `/cards` | Autenticado | Tarjetas de crédito, resúmenes mensuales (`card_statements`), confirmación USD, planes de cuotas y compromiso futuro. |
+| `/budgets` | Autenticado | Presupuestos mensuales en ARS, general y por categoría, con alertas. |
+| `/incomes` | Autenticado | Ingresos en ARS y USD y balance mensual. |
+| `/due-dates` | Autenticado | Calendario de vencimientos, gastos recurrentes, suscripciones y recordatorios. |
 | `/exchange-rates` | Autenticado | Panel BNA billete/divisa compra/venta, historial, gráfico y corrección manual (solo `admin`). |
-| `/statistics` | Autenticado | Análisis histórico, comparaciones mensuales y filtros combinables. |
+| `/statistics` | Autenticado | Análisis histórico, comparaciones, filtros combinables y descarga de CSV, Excel y PDF. |
 | `/settings` | Autenticado | Perfil, preferencias BNA/moneda/provincia/tema, categorías, etiquetas, reglas fiscales (`charge_rules`) y cuenta. |
 
 *(Toda ruta autenticada redirige a `/login` si la sesión expira y el servidor rechaza el refresh. Si el servidor no responde, la pantalla ofrece «Reintentar» sin cerrar la sesión.)*
@@ -82,6 +86,8 @@ Organizada en tres pestañas claras:
 ### 2.5 Estadísticas (`/statistics`)
 * Filtros equivalentes al historial (fecha, mes, año, categoría, moneda, medio de pago, origen USD, tarjeta, concepto, Devengado/Caja).
 * Comparativa mensual con variación absoluta y porcentual, desglose por categoría y por origen fiscal USD.
+* Promedio diario, comparación interanual y aumentos inusuales por categoría (`RF-15`).
+* **Informes y exportación:** informe mensual en Excel o PDF, y los gastos filtrados en CSV.
 
 ### 2.6 Ajustes (`/settings`)
 Secciones ordenadas por pestañas:
@@ -90,6 +96,28 @@ Secciones ordenadas por pestañas:
 3. **Etiquetas:** CRUD con selector de `color_token` e icono opcional.
 4. **Reglas fiscales (`charge_rules`):** tabla editable de reglas propias (RG 5617, IVA Digital, IIBB Digital y reglas personalizadas como Sellos), con porcentaje, base de cálculo, origen/liquidación, vigencias y switch de activación.
 5. **Cuenta:** cambiar la contraseña, ver y cerrar sesiones, descargar los datos en JSON y eliminar la cuenta (pide la contraseña y una confirmación). Si hay envío de emails y el email no está verificado, muestra el mismo aviso que el Dashboard, con un botón para enviar el enlace.
+
+### 2.7 Ingresos (`/incomes`)
+* Selector de mes y vista Devengado / Caja, que cambia los gastos con los que se compara.
+* **Tarjetas:** ingresos del mes, gastos del mes, balance neto y tasa de ahorro. Sin ingresos, la tasa invita a cargarlos.
+* **Formulario:** concepto, tipo (sueldo, freelance, inversiones, alquiler, regalo u otros), fecha, moneda, monto y notas. En USD se elige la cotización (billete o divisa, compra o venta, o una manual) y «Calcular vista previa» muestra el total en pesos, sin impuestos.
+* **Listado** con búsqueda por concepto y filtro de moneda. Eliminar pide confirmación y no se puede deshacer.
+
+### 2.8 Presupuestos (`/budgets`)
+* Selector de mes y vista Devengado / Caja.
+* **Presupuesto general** (todos los gastos) y **por categoría**: límite en ARS, porcentaje de alerta (80 % por defecto) y notas. Cada uno muestra gastado, disponible, barra de progreso y estado (`En regla`, `Alerta`, `Excedido`).
+* **«Copiar mes anterior»** trae los presupuestos que falten, sin pisar los que ya existen.
+
+### 2.9 Vencimientos (`/due-dates`)
+Arriba, cuatro contadores: vencidos, vencen hoy, próximos en alerta y recurrentes activos. Tres pestañas:
+1. **Calendario:** vista mensual y agenda con recurrentes, suscripciones, cierres y vencimientos de tarjeta y recordatorios. Se filtra por tipo y, al tocar un día, por fecha. Desde cada fila se registra u omite un recurrente, o se completa un recordatorio.
+2. **Recurrentes y suscripciones:** reglas con importe, frecuencia, próximo vencimiento, fin opcional, días de aviso y «Cargar automáticamente en cada vencimiento». «Registrar» permite ajustar importe, fecha y cotización antes de crear el gasto. Avisa si cambió el precio (`RF-12.6`).
+3. **Recordatorios:** vencimientos puntuales, con importe opcional. Se completan y se reabren.
+
+### 2.10 Ayuda (`/help`)
+* Pública, con enlaces desde el Home, el inicio de sesión y el menú de la app. Contiene el **manual de usuario** y las **preguntas frecuentes**, en `frontend/src/features/help/`.
+* **Buscador** sobre títulos, textos y preguntas, sin distinguir acentos ni mayúsculas. Cada sección y cada tema tienen su propio enlace (`/help#cuotas`).
+* Las capturas usan datos inventados y solo aparecen donde el texto no alcanza.
 
 ---
 

@@ -13,6 +13,8 @@ const PUBLIC_PAGES = [
   "/forgot-password",
   "/reset-password#token=any",
   "/verify-email",
+  "/help",
+  "/help#gasto-en-dolares",
   "/terms",
   "/privacy",
 ];

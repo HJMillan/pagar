@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   CalendarClock,
+  CircleHelp,
   CreditCard,
   Download,
   LayoutDashboard,
@@ -79,7 +80,10 @@ const NAV_GROUPS: readonly NavGroup[] = [
   },
   {
     label: "Cuenta",
-    items: [{ to: ROUTES.settings, label: "Ajustes", icon: Settings }],
+    items: [
+      { to: ROUTES.settings, label: "Ajustes", icon: Settings },
+      { to: ROUTES.help, label: "Ayuda", icon: CircleHelp },
+    ],
   },
 ] as const;
 

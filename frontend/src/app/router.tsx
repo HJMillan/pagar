@@ -9,6 +9,7 @@ import {
   ExchangeRatesPage,
   ExpensesPage,
   ForgotPasswordPage,
+  HelpPage,
   HomePage,
   IncomesPage,
   LoginPage,
@@ -45,6 +46,7 @@ export function AppRouter() {
         <Route path={ROUTES.forgotPassword} element={<ForgotPasswordPage />} />
         <Route path={ROUTES.resetPassword} element={<ResetPasswordPage />} />
         <Route path={ROUTES.verifyEmail} element={<VerifyEmailPage />} />
+        <Route path={ROUTES.help} element={<HelpPage />} />
         <Route path={ROUTES.terms} element={<TermsPage />} />
         <Route path={ROUTES.privacy} element={<PrivacyPage />} />
         <Route

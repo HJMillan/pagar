@@ -2,7 +2,7 @@
 
 * **Proyecto:** **pag.ar** (`https://pag.ar`)
 * **Alcance:** Pirámide completa de pruebas (v1.0 MVP y base para v1.5 / v2.0)
-* **Última actualización:** 28 de diciembre de 2026
+* **Última actualización:** 2 de enero de 2027
 
 > [!IMPORTANT]
 > Ninguna etapa ni cambio funcional se considera cerrado sin los tests correspondientes a los niveles afectados. Las pruebas de integración del backend corren **siempre contra PostgreSQL real** — nunca contra SQLite — para validar tipos `NUMERIC`, `TIMESTAMPTZ`, `JSONB`, constraints e índices únicos parciales tal como funcionan en producción.
@@ -96,7 +96,7 @@ pag-ar/
 │       └── features/**/*.test.tsx  # Componentes, formularios USD, toggles, estados y errores CSV
 └── e2e/
     ├── playwright.config.ts
-    └── specs/                      # Nivel 5: los 5 flujos críticos E2E
+    └── specs/                      # Nivel 5: flujos E2E y accesibilidad
 ```
 
 ---

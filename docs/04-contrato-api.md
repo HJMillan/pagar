@@ -63,6 +63,7 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | **COMMON** | `COMMON_VALIDATION_ERROR` | `422` | Error de validación de esquema/tipos (Pydantic), o un valor que no se puede guardar: total mayor al máximo, fecha fuera de rango o texto con caracteres nulos. |
 | **COMMON** | `COMMON_NOT_FOUND` | `404` | Recurso inexistente o perteneciente a otro usuario. |
 | **COMMON** | `COMMON_CONFLICT` | `409` | Violación de unicidad (ej. nombre duplicado). |
+| **COMMON** | `COMMON_SERVICE_UNAVAILABLE` | `503` | No se pudo conectar con la base (`/health/database`). |
 | **COMMON** | `COMMON_INTERNAL_ERROR` | `500` | Error inesperado (registrado en Sentry). |
 | **AUTH** | `AUTH_INVALID_CREDENTIALS` | `401` | Email o contraseña incorrectos. |
 | **AUTH** | `AUTH_UNAUTHORIZED` | `401` | Falta token o es inválido/expirado. |
@@ -80,6 +81,7 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | **EXPENSE** | `EXPENSE_CARD_REQUIRED` | `422` | `payment_method = credit_card` sin `card_id`, o repetir un gasto cuya tarjeta fue eliminada. |
 | **EXPENSE** | `EXPENSE_STATEMENT_PAID` | `409` | Gasto bloqueado porque su resumen está en estado `paid`. |
 | **EXPENSE** | `EXPENSE_PLAN_MANAGED` | `409` | Acción no permitida directamente sobre una cuota gestionada por un plan. |
+| **EXPENSE** | `EXPENSE_INVALID_REFUND` | `422` | Vínculo de reintegro inválido: un gasto común con gasto original, o un gasto con reintegros que pasa a ser uno. |
 | **STATEMENT** | `STATEMENT_INVALID_TRANSITION` | `409` | Transición de estado inválida (ej. reabrir un resumen ya abierto). |
 | **STATEMENT** | `STATEMENT_RATE_REQUIRED` | `422` | Falta `official_exchange_rate` al confirmar un resumen USD. |
 | **INSTALLMENT** | `INSTALLMENT_INVALID_RANGE` | `422` | `starting_installment` fuera de `1..total_installments` o importe inválido. |
@@ -89,6 +91,9 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | **CHARGE_RULE** | `CHARGE_RULE_INVALID_DATES` | `422` | `valid_to < valid_from`. |
 | **CSV** | `CSV_INVALID_FORMAT` | `422` | Encabezados inválidos, codificación incorrecta, archivo ilegible o que excede límites. |
 | **CSV** | `CSV_VALIDATION_FAILED` | `422` | Una o más filas fallaron (validación todo-o-nada); `details.errors` lista cada línea. |
+| **RECURRING** | `RECURRING_ALREADY_GENERATED` | `409` | Ese vencimiento ya tiene un gasto registrado. |
+| **RECURRING** | `RECURRING_INACTIVE` | `409` | La regla está inactiva. |
+| **REMINDER** | `REMINDER_INVALID_TRANSITION` | `409` | Completar un recordatorio ya completado, o reabrir uno pendiente. |
 
 ---
 

@@ -163,6 +163,12 @@ export function HomePage() {
                 {section.label}
               </a>
             ))}
+            <Link
+              to={ROUTES.help}
+              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+            >
+              Ayuda
+            </Link>
           </nav>
 
           <nav aria-label="Acceso" className="flex items-center gap-2">
@@ -301,6 +307,9 @@ export function HomePage() {
       <footer className="mx-auto max-w-[75rem] px-5 sm:px-10">
         <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-dashed border-perforation py-8 text-muted-foreground">
           <span>pag.ar, finanzas personales en pesos y dólares</span>
+          <Link to={ROUTES.help} className="py-1 underline underline-offset-4">
+            Ayuda
+          </Link>
           <LegalLinks />
           <span>Hecho en Argentina</span>
         </div>

@@ -89,6 +89,9 @@ export const VerifyEmailPage = lazy(() =>
     import("@/features/auth/VerifyEmailPage").then((m) => ({ default: m.VerifyEmailPage })),
   ),
 );
+export const HelpPage = lazy(() =>
+  loadPage(() => import("@/features/help/HelpPage").then((m) => ({ default: m.HelpPage }))),
+);
 export const PrivacyPage = lazy(() =>
   loadPage(() => import("@/features/legal/PrivacyPage").then((m) => ({ default: m.PrivacyPage }))),
 );

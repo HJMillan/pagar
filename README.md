@@ -3,9 +3,9 @@
 **Gestor de gastos personales en ARS y USD para Argentina**
 
 * **Autor:** Jesús Millán
-* **Fecha:** 28 de diciembre de 2026
+* **Última actualización:** 2 de enero de 2027
 * **Dominio:** `pag.ar` *(URL temporal: `https://pagar-eight.vercel.app/`)*
-* **Estado:** **v1.0 MVP completo (Etapas 0–7)**
+* **Estado:** v1.0 completa y casi toda la v1.5 (ver [Hoja de ruta](#hoja-de-ruta)). En desarrollo, con el registro público cerrado.
 
 ---
 
@@ -26,7 +26,7 @@
 | Documento | Contenido principal |
 | --- | --- |
 | [01-analisis-funcional.md](docs/01-analisis-funcional.md) | Alcance por versión (v1.0 / v1.5 / v2.0), actores y roles, requisitos funcionales (`RF-01` a `RF-08`) y criterios de aceptación por etapa. |
-| [02-reglas-de-negocio.md](docs/02-reglas-de-negocio.md) | Reglas normativas (`RN-01` a `RN-10`): precisión y redondeo, matriz legal USD, padrón inicial de 24 jurisdicciones IIBB, cotizaciones BNA, tarjetas/resúmenes/cuotas, estados, devengado vs. caja, seguridad y CSV. |
+| [02-reglas-de-negocio.md](docs/02-reglas-de-negocio.md) | Reglas normativas (`RN-01` a `RN-10` y `RN-19`): precisión y redondeo, matriz legal USD, padrón inicial de 24 jurisdicciones IIBB, cotizaciones BNA, tarjetas/resúmenes/cuotas, estados, devengado vs. caja, seguridad y CSV. |
 | [03-modelo-de-datos.md](docs/03-modelo-de-datos.md) | Diagrama ER, definición completa de las tablas de la v1.0, constraints, índices críticos, tablas reservadas para v1.5/v2.0 y política de migraciones Alembic. |
 | [04-contrato-api.md](docs/04-contrato-api.md) | Convenciones de `/api/v1`, paginación, autenticación/CSRF, catálogo único de códigos de error y especificación de endpoints con ejemplos JSON. |
 | [05-arquitectura-infra.md](docs/05-arquitectura-infra.md) | Diagrama de arquitectura, stack, estructura del monorepo, reglas de centralización, portabilidad serverless ↔ VPS, variables de entorno, backups y monitoreo. |
@@ -37,6 +37,9 @@
 | [10-v15-recurrentes-vencimientos.md](docs/10-v15-recurrentes-vencimientos.md) | Especificación v1.5 (Etapa 9): gastos recurrentes y suscripciones ARS/USD, recordatorios puntuales y calendario unificado de vencimientos. |
 | [11-v15-reportes-estadisticas.md](docs/11-v15-reportes-estadisticas.md) | Especificación v1.5 (Etapa 10): exportación CSV/Excel/PDF, informe mensual y estadísticas avanzadas (promedio diario, top categorías, interanual y aumentos inusuales). |
 | [12-v15-reintegros-confirmacion-mixta-pwa.md](docs/12-v15-reintegros-confirmacion-mixta-pwa.md) | Especificación v1.5 (Etapa 11): reintegros y descuentos (`refund`), confirmación mixta USD en resúmenes y PWA instalable. |
+| [13-guia-administracion.md](docs/13-guia-administracion.md) | Guía para quien administra el sitio: registro, tareas automáticas, claves, copias de seguridad, publicación y qué revisar si algo falla. |
+
+El manual para quienes usan la app está en la propia app, en `/help` (código en `frontend/src/features/help/`).
 
 ---
 
@@ -98,7 +101,7 @@ E2E_BASE_URL=http://localhost:8088 npm --prefix e2e exec playwright -- test --co
 1. Configurar en **Vercel** las variables de entorno de [`.env.example`](.env.example):
    * `ENV=production`
    * `APP_DOMAIN=pag.ar` (o `pagar-eight.vercel.app`)
-   * `FRONTEND_ORIGIN=https://pag.ar`
+   * `FRONTEND_ORIGIN=https://pag.ar` (la dirección real del sitio; hoy, `https://pagar-eight.vercel.app`)
    * `DATABASE_URL=<neon-pooler-url>`
    * `DATABASE_POOL_MODE=null_pool`
    * `JWT_SECRET`, `CSRF_SECRET`, `CRON_SECRET` (mínimo 32 caracteres aleatorios; el backend **rechaza arrancar** en `production` con valores por defecto o cortos)
@@ -112,8 +115,9 @@ E2E_BASE_URL=http://localhost:8088 npm --prefix e2e exec playwright -- test --co
    ```
    Hacelo **antes** de subir a `main` un cambio que incluya una migración: Vercel publica `main` enseguida y el código nuevo falla sin sus columnas.
 3. Configurar en **GitHub Actions** (Settings → Secrets and variables):
-   * Variable `APP_DOMAIN` (habilita `.github/workflows/sync-rates.yml` y `.github/workflows/process-recurring.yml`). El backup semanal (`backup-db.yml`) se habilita con la variable `BACKUP_S3_BUCKET`.
-   * Secrets `CRON_SECRET`, `DATABASE_URL` y `BACKUP_ENCRYPTION_KEY` (32 caracteres o más).
+   * **Tareas automáticas** (`sync-rates.yml` y `process-recurring.yml`): secreto `CRON_SECRET`, con el mismo valor que en Vercel, y variable `APP_DOMAIN`, que las habilita.
+   * **Backup semanal** (`backup-db.yml`): secretos `DATABASE_URL`, `BACKUP_ENCRYPTION_KEY` (32 caracteres o más), `BACKUP_S3_ACCESS_KEY_ID` y `BACKUP_S3_SECRET_ACCESS_KEY`; variables `BACKUP_S3_BUCKET`, que lo habilita, `BACKUP_S3_ENDPOINT` y `BACKUP_S3_REGION`.
+   * El paso a paso está en la [guía de administración](docs/13-guia-administracion.md).
 
 #### Conectar el envío de emails
 
@@ -142,15 +146,14 @@ docker compose up -d --build
 # 3. Restaurar el backup en el Postgres de la VPS
 BACKUP_ENCRYPTION_KEY="<la misma clave>" sh scripts/restore_db.sh backups/pagar_YYYYMMDD_HHMMSSZ.dump.enc "postgresql://pagar:<pass>@<host>:5432/pagar"
 
-# 4. Programar en cron del host:
-#    - sync_rates: docker compose exec -T backend uv run --no-sync python -m app.jobs.sync_rates
-#    - backup semanal: DATABASE_URL=... sh /ruta/scripts/backup_db.sh
+# 4. Programar en cron del host las cotizaciones, los recurrentes, la limpieza y el backup:
+#    líneas exactas en docs/08-deploy-vps-oracle.md, sección 7
 # 5. Eliminar los adaptadores temporales vercel.json y api/index.py si ya no se usan.
 ```
 
 ---
 
-## Hoja de ruta (v1.0 MVP)
+## Hoja de ruta
 
 | Etapa | Entregable | Estado |
 | --- | --- | --- |
@@ -161,12 +164,17 @@ BACKUP_ENCRYPTION_KEY="<la misma clave>" sh scripts/restore_db.sh backups/pagar_
 | **5. Cuotas** | Tarjetas, `card_statements`, planes de cuotas (nuevos y en curso) y confirmación de resumen USD | Completada |
 | **6. Análisis** | Dashboard (devengado vs. caja), gráficos, estadísticas, filtros e importación CSV todo-o-nada | Completada |
 | **7. Publicación** | Home visual premium con GSAP (+ ScrollTrigger), headers de seguridad, PWA manifest, Sentry, backups semanales + prueba real `pg_dump`/`pg_restore`, CI E2E y runbook VPS | Completada |
+| **8. Presupuestos e ingresos** (v1.5) | Presupuestos con alertas, ingresos ARS/USD y balance mensual | Completada |
+| **9. Vencimientos** (v1.5) | Gastos recurrentes, suscripciones, recordatorios y calendario | Completada |
+| **10. Reportes** (v1.5) | Exportación CSV, Excel y PDF, estadísticas avanzadas | Completada |
+| **11. Reintegros y PWA** (v1.5) | Reintegros, confirmación USD gasto por gasto y app instalable | Completada |
+| **Cuenta** (v1.5) | Sesiones, cambio de contraseña, descarga de datos y baja. Recuperar la contraseña y verificar el email esperan un proveedor de email | Completada |
 
 ---
 
 ## Evolución planificada
 
-* **v1.5:** gastos recurrentes, adjuntos (Cloudflare R2 / `StorageProvider`), recordatorios de pago, presupuestos con alertas, ingresos/balance/ahorros, exportación Excel/PDF e informes mensuales.
+* **v1.5, lo que falta:** adjuntos (Cloudflare R2 / `StorageProvider`), alertas de variación del dólar y personalización del dashboard.
 * **v2.0:** lectura automática de tickets (OCR), ajuste por IPC (gasto nominal vs. real), objetivos de ahorro, deudas y patrimonio, asistente de anomalías y sugerencias, app móvil nativa (React Native + Expo) sobre el mismo backend.
 
 ---

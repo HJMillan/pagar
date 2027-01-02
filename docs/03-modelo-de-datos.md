@@ -3,8 +3,8 @@
 * **Proyecto:** **pag.ar**
 * **Motor:** PostgreSQL (`16-alpine` en local/VPS, Neon en Etapa 1 \$0)
 * **ORM / Migraciones:** SQLAlchemy 2 + Alembic
-* **Alcance de este diagrama:** v1.0 (MVP) — **15 tablas**
-* **Última actualización:** 28 de diciembre de 2026
+* **Alcance de este diagrama:** v1.0 (MVP) — **15 tablas**. La base tiene 20: `budgets` e `incomes` están en el [documento 09](09-v15-presupuestos-ingresos.md), `recurring_expenses` y `reminders` en el [10](10-v15-recurrentes-vencimientos.md), y `rate_limit_buckets` en la sección 2.16
+* **Última actualización:** 2 de enero de 2027
 
 ---
 
@@ -315,6 +315,17 @@ Plantillas de carga rápida definidas por cada usuario.
 | `updated_at` | `TIMESTAMPTZ` | No | `now()` | UTC |
 | `deleted_at` | `TIMESTAMPTZ` | Sí | `NULL` | Soft-delete |
 
+### 2.16 `rate_limit_buckets`
+Cuenta pedidos por ventana de tiempo para aplicar los límites de uso. No tiene `user_id`: la clave ya identifica la acción y a quién la hace.
+
+| Columna | Tipo PostgreSQL | Null | Default | Constraints / Descripción |
+| --- | --- | :---: | --- | --- |
+| `id` | `UUID` | No | — | `PK` |
+| `bucket_key` | `VARCHAR(255)` | No | — | `UNIQUE` |
+| `hit_count` | `INTEGER` | No | `0` | Pedidos en la ventana actual |
+| `window_started_at` | `TIMESTAMPTZ` | No | — | Inicio de la ventana; tiene índice para la limpieza |
+| `updated_at` | `TIMESTAMPTZ` | No | `now()` | UTC |
+
 ---
 
 ## 3. Índices críticos
@@ -338,12 +349,12 @@ Plantillas de carga rápida definidas por cada usuario.
 
 ---
 
-## 4. Tablas reservadas para v1.5 y v2.0 (fuera de v1.0)
+## 4. Tablas reservadas
 
-Para mantener la v1.0 limpia y enfocada, estas tablas **no se crean** hasta su versión correspondiente:
+Estas tablas **no se crean** hasta que se implemente su función:
 
-* **v1.5:** `recurring_expenses`, `attachments`, `budgets`, `incomes`, `savings_goals`, `reminders`. La recuperación de contraseña no usa tabla: el enlace va firmado (`RN-09`).
-* **v2.0:** `usd_purchases`, `debts`, `assets`, `ipc_indices`.
+* **v1.5:** `attachments`. La recuperación de contraseña no usa tabla: el enlace va firmado (`RN-09`).
+* **v2.0:** `savings_goals`, `usd_purchases`, `debts`, `assets`, `ipc_indices`.
 
 ---
 

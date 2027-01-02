@@ -2,7 +2,7 @@
 
 * **Proyecto:** **pag.ar** (`https://pag.ar`)
 * **Estrategia:** Arrancar en **\$0/mes** sin *vendor lock-in*, portable a **VPS con Docker**
-* **Última actualización:** 28 de diciembre de 2026
+* **Última actualización:** 2 de enero de 2027
 
 ---
 
@@ -30,13 +30,14 @@ flowchart LR
 | **Frontend + Backend** | **Vercel (Hobby)** bajo `pag.ar` (evita problemas de CORS y cookies `SameSite`). | **Nginx** (archivos estáticos React) + **FastAPI (`uv`)** detrás de proxy inverso HTTPS. |
 | **Base de datos** | **Neon (Free)**: PostgreSQL estándar con pooler, escala a cero sin vencimiento a 30 días. | Contenedor **`postgres:16-alpine`** (migración vía `pg_dump` / `pg_restore`). |
 | **Cron cotizaciones BNA** | **GitHub Actions** (`schedule`) llamando a `POST /api/v1/internal/sync-rates` con `X-Cron-Secret`. | `cron` del host o contenedor dedicado ejecutando `python -m app.jobs.sync_rates`. |
-| **Migraciones Alembic** | Paso explícito en CI/CD (GitHub Actions). **Nunca** al iniciar un request serverless. | Ejecutadas en `entrypoint.sh` del contenedor backend antes de levantar el servidor. |
+| **Gastos recurrentes automáticos** | **GitHub Actions** diario llamando a `POST /api/v1/internal/process-recurring`. También limpia sesiones vencidas. | `cron` del host: `python -m app.jobs.process_recurring` y `python -m app.jobs.cleanup_auth`. |
+| **Migraciones Alembic** | Paso manual antes de publicar (`uv run alembic upgrade head`); CI solo prueba que suban y bajen bien. **Nunca** al iniciar un request serverless. | Ejecutadas en `entrypoint.sh` del contenedor backend antes de levantar el servidor. |
 | **Backups** | **GitHub Action semanal** ejecutando `pg_dump` hacia almacenamiento privado. | Backup programado del contenedor PostgreSQL. |
 | **Adjuntos (v1.5)** | **Cloudflare R2** (10 GB/mes gratis, API S3). | Interfaz `StorageProvider` (`local` en disco o mantener Cloudflare R2). |
 | **Monitoreo** | **Sentry** (Free tier). | Sentry o stack self-hosted. |
 
 > [!WARNING]
-> **Límite de Vercel Hobby a considerar:** los bundles serverless tienen un límite aproximado de ~250 MB descomprimidos. Para la v1.0 (MVP) es más que suficiente; cuando en v1.5 (generación de PDF/Excel pesados) o v2.0 (OCR) las dependencias crezcan, ese será el punto natural para migrar el backend a VPS Docker (o Render/Railway).
+> **Límite de Vercel Hobby a considerar:** los bundles serverless tienen un límite aproximado de ~250 MB descomprimidos. Para la v1.0 (MVP) es más que suficiente; los PDF y Excel de la v1.5 entran sin problema. Cuando en v2.0 (OCR) las dependencias crezcan, ese será el punto natural para migrar el backend a VPS Docker (o Render/Railway).
 
 ---
 
@@ -64,17 +65,14 @@ pag-ar/
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml                  # Lint, tests (Pytest/Vitest/Playwright) y build en PRs
-│       ├── sync-rates.yml          # Cron diario BNA -> POST /api/v1/internal/sync-rates
+│       ├── sync-rates.yml          # Cotizaciones BNA, lunes a viernes -> POST /api/v1/internal/sync-rates
+│       ├── process-recurring.yml   # Recurrentes automáticos, todos los días -> POST /api/v1/internal/process-recurring
 │       └── backup-db.yml           # pg_dump semanal cifrado hacia almacenamiento privado
 ├── api/
 │   └── index.py                    # Adaptador temporal de Vercel (descartable al pasar a VPS Docker)
-├── docs/
-│   ├── 01-analisis-funcional.md
-│   ├── 02-reglas-de-negocio.md
-│   ├── 03-modelo-de-datos.md
-│   ├── 04-contrato-api.md
-│   ├── 05-arquitectura-infra.md
-│   └── 06-ui-flujos.md
+├── deploy/                         # Configuración de Caddy para el VPS
+├── docs/                           # Especificación y guías (índice en README.md)
+├── e2e/                            # Pruebas Playwright
 ├── frontend/
 │   ├── Dockerfile                  # Build estático + Nginx (local/VPS)
 │   ├── package.json
@@ -98,15 +96,20 @@ pag-ar/
 │   │   ├── schemas/                # Pydantic v2
 │   │   ├── services/               # Reglas de negocio (cálculo USD, cuotas, CSV, auth)
 │   │   ├── repositories/           # Acceso a datos (filtro obligatorio por user_id)
-│   │   ├── integrations/           # ProveedorCotizacion (BNA scraper + fallback), futuro OCR/IPC
+│   │   ├── integrations/           # ProveedorCotizacion (BNA scraper + fallback), envío de emails, futuro OCR/IPC
 │   │   ├── jobs/
-│   │   │   ├── sync_rates.py       # Sincronización CLI de cotizaciones BNA
-│   │   │   └── create_admin.py     # Seed CLI del primer usuario administrador
+│   │   │   ├── sync_rates.py       # Cotizaciones BNA
+│   │   │   ├── process_recurring.py # Gastos recurrentes automáticos
+│   │   │   ├── cleanup_auth.py     # Borra sesiones y contadores vencidos
+│   │   │   ├── create_admin.py     # Primer usuario administrador
+│   │   │   ├── send_test_email.py  # Prueba el envío de emails
+│   │   │   └── seed_demo_data.py   # Datos de ejemplo para desarrollo
 │   │   └── main.py
 │   ├── migrations/                 # Alembic
 │   └── tests/                      # Unitarios, integración y aislamiento multiusuario
-├── scripts/                        # Utilidades (ej. regeneración del cliente OpenAPI)
-├── docker-compose.yml              # Entorno local y base para VPS
+├── scripts/                        # Backup, restauración, instalación del VPS y esquema OpenAPI
+├── docker-compose.yml              # Entorno local
+├── docker-compose.prod.yml         # Producción en VPS, con Caddy
 ├── vercel.json                     # Adaptador temporal de Vercel (descartable al pasar a VPS Docker)
 └── README.md
 ```
@@ -156,7 +159,7 @@ Aunque en la v1.0 no se construye app nativa, la arquitectura ya deja el camino 
 * 100% de la lógica de negocio e integraciones externas en el backend.
 * Respuestas JSON puras, sin HTML ni formatos visuales acoplados a web.
 * Capa de auth preparada para sumar `Authorization: Bearer` + refresh token junto a las cookies `HttpOnly` de web.
-* Paso intermedio recomendado: **PWA instalable** en v1.5 antes de desarrollar **React Native + Expo** en v2.0 (reutilizando tipos OpenAPI y tokens de diseño).
+* La **PWA instalable** (v1.5) ya está disponible, como paso previo a desarrollar **React Native + Expo** en v2.0 (reutilizando tipos OpenAPI y tokens de diseño).
 
 ---
 
@@ -165,21 +168,25 @@ Aunque en la v1.0 no se construye app nativa, la arquitectura ya deja el camino 
 | Variable | Proyecto | Ejemplo / Default | Descripción |
 | --- | --- | --- | --- |
 | `ENV` | Backend | `development` | `development` \| `production` (activa `Secure` en cookies y ajustes prod). |
-| `APP_DOMAIN` | Backend | `pag.ar` | Dominio principal de la aplicación. |
+| `APP_DOMAIN` | Backend | `pag.ar` | Dominio principal de la aplicación. En GitHub Actions existe una variable con el mismo nombre, que habilita las tareas automáticas. |
 | `TIMEZONE` | Backend | `America/Argentina/Buenos_Aires` | Zona horaria de negocio. |
 | `DATABASE_URL` | Backend | `postgresql+psycopg://...` | Neon pooler en Vercel / Postgres contenedor en VPS. |
 | `DATABASE_POOL_MODE` | Backend | `queue_pool` | `null_pool` (serverless) \| `queue_pool` (VPS/local). |
 | `JWT_SECRET` | Backend | *(secreto)* | Firma de access y refresh tokens. |
 | `CSRF_SECRET` | Backend | *(secreto)* | Validación de tokens CSRF. |
-| `CRON_SECRET` | Backend | *(secreto)* | Protege `POST /api/v1/internal/sync-rates`. |
+| `CRON_SECRET` | Backend | *(secreto)* | Protege `POST /api/v1/internal/sync-rates` y `/process-recurring`. El mismo valor va como secreto en GitHub Actions. |
 | `ALLOW_PUBLIC_REGISTRATION` | Backend | `false` | Habilita o bloquea `POST /api/v1/auth/register`. |
 | `FRONTEND_ORIGIN` | Backend | `https://pag.ar` | Origen permitido para CORS/CSRF. |
+| `TRUSTED_PROXY_HOPS` | Backend | `1` | Cuántos proxies propios hay delante del backend, para reconocer la IP real. |
+| `COOKIE_SECURE` | Backend | vacío | Fuerza o quita `Secure` en las cookies. Vacío: solo en `production`. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Backend | `15` | Duración del access JWT. |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | Backend | `30` | Duración del refresh token. |
 | `LOGIN_MAX_ATTEMPTS` | Backend | `5` | Intentos fallidos antes de bloquear. |
 | `LOGIN_LOCK_MINUTES` | Backend | `15` | Duración del bloqueo de login y máximo de la espera por cuenta. |
 | `LOGIN_ACCOUNT_DELAY_SECONDS` | Backend | `30` | Primera espera por cuenta; se duplica con cada intento fallido. |
 | `KNOWN_DEVICE_EXPIRE_DAYS` | Backend | `180` | Cuánto se recuerda un dispositivo donde ya se ingresó. |
+| `PASSWORD_RESET_EXPIRE_MINUTES` | Backend | `60` | Vigencia del enlace para recuperar la contraseña. |
+| `EMAIL_VERIFICATION_EXPIRE_HOURS` | Backend | `48` | Vigencia del enlace para verificar el email. |
 | `CSV_MAX_ROWS` | Backend | `1000` | Límite configurable de filas por importación CSV. |
 | `CSV_MAX_FILE_BYTES` | Backend | `2097152` | Límite configurable de tamaño CSV (2 MB). |
 | `SMTP_HOST` | Backend | vacío | Servidor SMTP del proveedor de email. Sin esta variable o sin `EMAIL_FROM`, el envío está apagado. |
@@ -189,8 +196,20 @@ Aunque en la v1.0 no se construye app nativa, la arquitectura ya deja el camino 
 | `EMAIL_FROM` | Backend | vacío | Remitente, por ejemplo `pag.ar <no-responder@pag.ar>`. El dominio tiene que estar verificado en el proveedor. |
 | `SENTRY_DSN` | Backend | *(opcional)* | Reporte de errores en producción. |
 | `VITE_API_URL` | Frontend | `/api/v1` | Ruta relativa para operar bajo el mismo dominio. |
+| `VITE_SITE_URL` | Frontend | `https://pag.ar` | Dirección pública, para buscadores y para compartir enlaces. |
 | `VITE_SENTRY_DSN` | Frontend | *(opcional)* | Reporte de errores del cliente web. |
 | `VITE_LEGAL_NAME` / `VITE_LEGAL_ADDRESS` / `VITE_LEGAL_EMAIL` | Frontend | vacío | Quién responde por el servicio, para `/terms` y `/privacy`. Son públicos y se leen al compilar. |
+
+**Límites de uso.** Rara vez hace falta cambiarlos; si no se definen, rige el valor indicado. Las ventanas van en segundos.
+
+| Variables | Default | Qué limita |
+| --- | --- | --- |
+| `RATE_LIMIT_LOGIN_IP_MAX` / `RATE_LIMIT_LOGIN_IP_WINDOW_SECONDS` | `30` / `900` | Inicios de sesión por IP. |
+| `RATE_LIMIT_REGISTER_MAX` / `RATE_LIMIT_REGISTER_WINDOW_SECONDS` | `15` / `900` | Registros por IP. |
+| `RATE_LIMIT_ACCOUNT_EMAIL_MAX` / `RATE_LIMIT_ACCOUNT_EMAIL_WINDOW_SECONDS` | `3` / `3600` | Emails enviados a una misma dirección. |
+| `RATE_LIMIT_PREVIEW_MAX` / `RATE_LIMIT_PREVIEW_WINDOW_SECONDS` | `120` / `60` | Vistas previas de gastos e ingresos. |
+| `RATE_LIMIT_HEALTH_DB_MAX` / `RATE_LIMIT_HEALTH_DB_WINDOW_SECONDS` | `60` / `60` | Controles de la base de datos. |
+| `RATE_LIMIT_CSV_MAX`, `RATE_LIMIT_REPORTS_MAX`, `RATE_LIMIT_ACCOUNT_MAX` | `20`, `30`, `10` | Importaciones, reportes y acciones de la cuenta, en la ventana común `RATE_LIMIT_WINDOW_SECONDS` (`900`). |
 
 *(Las credenciales de `create_admin.py` solo se pasan por entorno o prompt interactivo al ejecutar el script CLI; no quedan persistidas en la app.)*
 
@@ -198,7 +217,7 @@ Aunque en la v1.0 no se construye app nativa, la arquitectura ya deja el camino 
 
 ## 8. Operación, monitoreo y backups
 
-* **CI (GitHub Actions en cada PR):** Ruff, ESLint, verificación de prohibición de colores literales, Pytest (incluyendo aislamiento entre 2 usuarios y casos legales USD), Vitest, build de frontend y flujo Playwright (login + carga de gasto).
+* **CI (GitHub Actions, en cada PR y en cada push a `main`):** Ruff, ESLint, verificación de prohibición de colores literales, Pytest (incluyendo aislamiento entre 2 usuarios y casos legales USD), Vitest, build de frontend y flujo Playwright (login + carga de gasto).
 * **Versiones fijas de Python:** `backend/uv.lock` fija cada paquete para Docker y CI. `requirements.txt` (lo usa Vercel) se genera desde ahí y CI falla si no coinciden. Para actualizar, desde `backend/`:
   ```bash
   uv lock --upgrade
