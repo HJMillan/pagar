@@ -5,6 +5,8 @@ export const ROUTES = {
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
   verifyEmail: "/verify-email",
+  terms: "/terms",
+  privacy: "/privacy",
   dashboard: "/dashboard",
   expenses: "/expenses",
   cards: "/cards",

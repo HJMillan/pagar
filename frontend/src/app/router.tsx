@@ -12,10 +12,12 @@ import {
   HomePage,
   IncomesPage,
   LoginPage,
+  PrivacyPage,
   RegisterPage,
   ResetPasswordPage,
   SettingsPage,
   StatisticsPage,
+  TermsPage,
   VerifyEmailPage,
 } from "@/app/pages";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
@@ -43,6 +45,8 @@ export function AppRouter() {
         <Route path={ROUTES.forgotPassword} element={<ForgotPasswordPage />} />
         <Route path={ROUTES.resetPassword} element={<ResetPasswordPage />} />
         <Route path={ROUTES.verifyEmail} element={<VerifyEmailPage />} />
+        <Route path={ROUTES.terms} element={<TermsPage />} />
+        <Route path={ROUTES.privacy} element={<PrivacyPage />} />
         <Route
           path={ROUTES.dashboard}
           element={

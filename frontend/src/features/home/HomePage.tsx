@@ -12,6 +12,7 @@ import { HOME_FAQ_ITEMS } from "@/features/home/faqData";
 import { HomeTicket } from "@/features/home/HomeTicket";
 import { TicketHeading } from "@/features/home/TicketParts";
 import { useHomeAnimations } from "@/features/home/useHomeAnimations";
+import { LegalLinks } from "@/features/legal/LegalLinks";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/services/api/client";
 import { applyHomeTheme, applyThemeWithWipe, isHomeDark, type ThemePreference } from "@/utils/theme";
@@ -300,6 +301,7 @@ export function HomePage() {
       <footer className="mx-auto max-w-[75rem] px-5 sm:px-10">
         <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-dashed border-perforation py-8 text-muted-foreground">
           <span>pag.ar, finanzas personales en pesos y dólares</span>
+          <LegalLinks />
           <span>Hecho en Argentina</span>
         </div>
       </footer>

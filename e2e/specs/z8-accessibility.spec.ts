@@ -13,6 +13,8 @@ const PUBLIC_PAGES = [
   "/forgot-password",
   "/reset-password#token=any",
   "/verify-email",
+  "/terms",
+  "/privacy",
 ];
 const APP_PAGES = [
   "/dashboard",

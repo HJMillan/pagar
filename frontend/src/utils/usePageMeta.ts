@@ -42,6 +42,16 @@ export const ROUTE_META: Record<string, PageMetaConfig> = {
     description: "Confirmá que el email de tu cuenta de pag.ar es tuyo.",
     robots: "noindex, nofollow",
   },
+  [ROUTES.terms]: {
+    title: "Términos y condiciones · pag.ar",
+    description: "Las reglas para usar pag.ar.",
+    robots: "noindex, nofollow",
+  },
+  [ROUTES.privacy]: {
+    title: "Política de privacidad · pag.ar",
+    description: "Qué datos guarda pag.ar, para qué los usa y cómo borrarlos.",
+    robots: "noindex, nofollow",
+  },
   [ROUTES.dashboard]: {
     title: "Dashboard · pag.ar",
     description: "Resumen mensual de gastos en ARS y USD alternando entre devengado y caja.",

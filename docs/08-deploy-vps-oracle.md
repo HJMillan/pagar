@@ -135,6 +135,11 @@ Editá `.env.prod` (`nano .env.prod`) según cómo vayas a exponer la app:
 
 Dejá `ALLOW_PUBLIC_REGISTRATION=true` para mostrar **«Crear cuenta»** (con selector de provincia IIBB) en `/` y `/login`.
 
+Completá `VITE_LEGAL_NAME`, `VITE_LEGAL_ADDRESS` y `VITE_LEGAL_EMAIL` para habilitar los términos y la política de privacidad.
+
+> [!IMPORTANT]
+> La política de privacidad dice que el sitio está en Vercel y Neon, en Brasil. Al pasar a este servidor, actualizá esa parte en `frontend/src/features/legal/PrivacyPage.tsx`.
+
 Para recuperar contraseñas y verificar emails, completá `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD` y `EMAIL_FROM` con los datos de tu proveedor, volvé a ejecutar `up -d` y probá el envío:
 
 ```bash

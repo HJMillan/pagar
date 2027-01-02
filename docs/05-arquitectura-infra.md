@@ -190,6 +190,7 @@ Aunque en la v1.0 no se construye app nativa, la arquitectura ya deja el camino 
 | `SENTRY_DSN` | Backend | *(opcional)* | Reporte de errores en producción. |
 | `VITE_API_URL` | Frontend | `/api/v1` | Ruta relativa para operar bajo el mismo dominio. |
 | `VITE_SENTRY_DSN` | Frontend | *(opcional)* | Reporte de errores del cliente web. |
+| `VITE_LEGAL_NAME` / `VITE_LEGAL_ADDRESS` / `VITE_LEGAL_EMAIL` | Frontend | vacío | Quién responde por el servicio, para `/terms` y `/privacy`. Son públicos y se leen al compilar. |
 
 *(Las credenciales de `create_admin.py` solo se pasan por entorno o prompt interactivo al ejecutar el script CLI; no quedan persistidas en la app.)*
 

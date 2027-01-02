@@ -48,6 +48,7 @@
 * **RF-01.8 Verificación de email:** al registrarse se envía un enlace. Sin verificar se puede usar toda la app; un aviso lo recuerda y permite reenviarlo.
 * **RF-01.9 Sesiones:** la persona ve sus sesiones abiertas y cierra una o todas las demás.
 * **RF-01.10 Mis datos:** descarga todo lo que cargó en un archivo JSON, o elimina su cuenta y sus datos en el momento, con su contraseña.
+* **RF-01.11 Términos y privacidad:** `/terms` y `/privacy` son públicas y el registro las enlaza. Describen lo que la app guarda de verdad: **si cambia qué datos se guardan, quién los recibe o cuánto duran, se actualizan en el mismo cambio**. Mientras falten los datos de quien responde por el servicio (`VITE_LEGAL_*`), muestran «Borrador» y nada las enlaza.
 * **Envío de emails:** funciona con cualquier proveedor que ofrezca SMTP. Mientras no se configure (`SMTP_HOST` y `EMAIL_FROM`), la app oculta la recuperación y la verificación; el resto funciona igual.
 
 ### RF-02 — Dashboard

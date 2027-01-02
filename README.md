@@ -104,6 +104,7 @@ E2E_BASE_URL=http://localhost:8088 npm --prefix e2e exec playwright -- test --co
    * `JWT_SECRET`, `CSRF_SECRET`, `CRON_SECRET` (mínimo 32 caracteres aleatorios; el backend **rechaza arrancar** en `production` con valores por defecto o cortos)
    * `ALLOW_PUBLIC_REGISTRATION=false`
    * `SENTRY_DSN` *(opcional)* y `VITE_SENTRY_DSN` *(opcional)*
+   * `VITE_LEGAL_NAME`, `VITE_LEGAL_ADDRESS` y `VITE_LEGAL_EMAIL`: quién responde por el servicio. Son públicos y habilitan los enlaces a `/terms` y `/privacy`
    * `SMTP_*` y `EMAIL_FROM` *(opcional, ver «Conectar el envío de emails»)*
 2. Ejecutar migraciones desde CI/CD o máquina local (nunca en arranque serverless):
    ```bash

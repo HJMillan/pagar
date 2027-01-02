@@ -27,6 +27,7 @@ import {
   useProvinces,
   useRegisterMutation,
 } from "@/features/auth/useAuth";
+import { LegalAcceptance } from "@/features/legal/LegalLinks";
 import { formatPercentAr } from "@/utils/format";
 
 const registerSchema = z.object({
@@ -194,6 +195,7 @@ export function RegisterPage() {
                 </div>
               </CardContent>
               <CardFooter className="flex flex-col gap-3">
+                <LegalAcceptance />
                 <Button type="submit" className="w-full" disabled={registerMutation.isPending}>
                   {registerMutation.isPending ? "Creando cuenta..." : "Crear cuenta"}
                   <ArrowRight data-icon="inline-end" />

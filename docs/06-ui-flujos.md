@@ -14,6 +14,7 @@
 | `/login` | Pública | Inicio de sesión (con mensaje claro ante bloqueo por rate-limit). |
 | `/forgot-password` | Pública | Pide el enlace para recuperar la contraseña. Se ofrece en `/login` solo si hay envío de emails. |
 | `/reset-password`, `/verify-email` | Pública | Destino de los enlaces enviados por email. |
+| `/terms`, `/privacy` | Pública | Términos y política de privacidad. Se enlazan desde `/` y `/register` cuando están completas. |
 | `/register` | Condicional | Solo accesible si `ALLOW_PUBLIC_REGISTRATION=true`. |
 | `/dashboard` | Autenticado | Resumen general mensual, KPIs ARS/USD, gráficos y selector **Devengado vs. Caja**. |
 | `/expenses` | Autenticado | Listado paginado, búsqueda, filtros, alta/edición, plantillas, repetir gasto e importación CSV. |

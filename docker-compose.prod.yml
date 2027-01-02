@@ -91,6 +91,9 @@ services:
         VITE_API_URL: /api/v1
         VITE_SITE_URL: ${VITE_SITE_URL:-${FRONTEND_ORIGIN:-https://pag.ar}}
         VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+        VITE_LEGAL_NAME: ${VITE_LEGAL_NAME:-}
+        VITE_LEGAL_ADDRESS: ${VITE_LEGAL_ADDRESS:-}
+        VITE_LEGAL_EMAIL: ${VITE_LEGAL_EMAIL:-}
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
