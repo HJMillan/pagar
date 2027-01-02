@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router-dom";
@@ -79,6 +79,11 @@ describe("ExchangeRatesPage", () => {
     expect(await screen.findByText("Última hábil")).toBeInTheDocument();
     expect(screen.getAllByText("$ 1.000,00").length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText("Carga manual de cotización oficial")).not.toBeInTheDocument();
+
+    // Wider than a phone: the keyboard has to be able to reach it to scroll it
+    const history = await screen.findByRole("region", { name: "Historial de cotizaciones" });
+    expect(within(history).getByRole("table")).toBeInTheDocument();
+    expect(history).toHaveAttribute("tabindex", "0");
   });
 
   it("shows manual rate form for admin and submits with X-CSRF-Token", async () => {

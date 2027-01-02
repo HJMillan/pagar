@@ -25,6 +25,7 @@ import {
 import { FieldError, fieldErrorProps } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { Select } from "@/components/ui/select";
 import { PageSectionSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
@@ -335,7 +336,7 @@ export function ExchangeRatesPage() {
               No hay cotizaciones registradas todavía.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <ScrollableTable label="Historial de cotizaciones">
               <table className="w-full border-collapse text-xs sm:text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs font-medium text-muted-foreground">
@@ -371,7 +372,7 @@ export function ExchangeRatesPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollableTable>
           )}
 
           {totalPages > 1 ? (

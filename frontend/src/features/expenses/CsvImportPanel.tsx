@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { toast } from "@/components/ui/toast";
 import { env } from "@/config/env";
 import {
@@ -129,7 +130,10 @@ export function CsvImportPanel({ onClose }: CsvImportPanelProps) {
           ) : null}
 
           {rowErrors.length > 0 ? (
-            <div className="overflow-x-auto rounded-lg border border-destructive/40">
+            <ScrollableTable
+              label="Errores del archivo"
+              className="rounded-lg border border-destructive/40"
+            >
               <table className="w-full border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-border bg-destructive/10 text-left font-medium">
@@ -151,7 +155,7 @@ export function CsvImportPanel({ onClose }: CsvImportPanelProps) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollableTable>
           ) : null}
         </CardContent>
 

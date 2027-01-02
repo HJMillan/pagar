@@ -44,6 +44,7 @@ describe("SettingsPage", () => {
           },
         ]),
       ),
+      http.get("*/api/v1/charge-rules", () => HttpResponse.json([])),
       http.patch("*/api/v1/settings", async ({ request }) => {
         capturedCsrf = request.headers.get("X-CSRF-Token");
         capturedBody = (await request.json()) as Record<string, unknown>;
@@ -82,17 +83,26 @@ describe("SettingsPage", () => {
     });
 
     await user.selectOptions(currencySelect, "USD");
+    const taxNotice = /no cambia el porcentaje de Ingresos Brutos/;
+    expect(screen.queryByText(taxNotice)).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Provincia (referencia IIBB)"), "AR-S");
+    expect(screen.getByText(taxNotice)).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Vista del dashboard"), "cash");
     await user.click(screen.getByRole("button", { name: /guardar cambios/i }));
 
-    expect(await screen.findByText("Ajustes guardados correctamente.")).toBeInTheDocument();
+    expect(await screen.findByText(/^Ajustes guardados\. Revisá/)).toBeInTheDocument();
     expect(capturedCsrf).toBe("test-csrf-token-123");
     expect(capturedBody).toMatchObject({
       default_currency: "USD",
       province_code: "AR-S",
       default_dashboard_view: "cash",
     });
+
+    await user.click(screen.getByRole("button", { name: "Ver reglas" }));
+    expect(screen.getByRole("tab", { name: "Reglas fiscales" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   it("allows creating a category from the Categories tab", async () => {

@@ -239,7 +239,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
             "La excepción son los consumos en dólares con tarjeta que siguen como **Estimado**: usan los porcentajes vigentes el día en que confirmás la cotización del resumen.",
           ),
           text(
-            "Cambiar la provincia en **Preferencias** no cambia el porcentaje de Ingresos Brutos: editalo también en su regla.",
+            "Cambiar la provincia en **Preferencias** no cambia el porcentaje de Ingresos Brutos: editalo también en su regla. Al guardar, **Ver reglas** te lleva directo.",
           ),
         ],
       },

@@ -91,7 +91,7 @@ Organizada en tres pestañas claras:
 
 ### 2.6 Ajustes (`/settings`)
 Secciones ordenadas por pestañas:
-1. **Preferencias y perfil:** nombre, moneda por defecto, preferencia BNA (`billete`/`divisa` y `buy`/`sell`), provincia (selector de 24 jurisdicciones), tema (`light` / `dark` / `system`) y vista predeterminada del dashboard (`accrual` / `cash`).
+1. **Preferencias y perfil:** nombre, moneda por defecto, preferencia BNA (`billete`/`divisa` y `buy`/`sell`), provincia (selector de 24 jurisdicciones), tema (`light` / `dark` / `system`) y vista predeterminada del dashboard (`accrual` / `cash`). Cambiar la provincia **no modifica** las reglas fiscales: la pantalla lo aclara al elegir otra y, al guardar, ofrece ir a **Reglas fiscales**.
 2. **Categorías:** CRUD con selector de `color_token` e icono (advierte que borrar solo oculta en futuros gastos).
 3. **Etiquetas:** CRUD con selector de `color_token` e icono opcional.
 4. **Reglas fiscales (`charge_rules`):** tabla editable de reglas propias (RG 5617, IVA Digital, IIBB Digital y reglas personalizadas como Sellos), con porcentaje, base de cálculo, origen/liquidación, vigencias y switch de activación.

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Save } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -71,6 +71,7 @@ export function SettingsPage() {
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors },
@@ -86,6 +87,10 @@ export function SettingsPage() {
       default_dashboard_view: "accrual",
     },
   });
+
+  const provinceCode = useWatch({ control, name: "province_code" });
+  const isProvinceChanged =
+    settingsQuery.data !== undefined && provinceCode !== settingsQuery.data.province_code;
 
   useEffect(() => {
     if (settingsQuery.data) {
@@ -110,10 +115,18 @@ export function SettingsPage() {
       return data;
     },
     onSuccess: (updated) => {
+      const previousProvince = settingsQuery.data?.province_code;
       queryClient.setQueryData(AUTH_QUERY_KEYS.settings, updated);
       void queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEYS.me });
       applyThemeWithWipe(updated.theme, themeFieldRef.current);
-      toast.success("Ajustes guardados correctamente.");
+      if (previousProvince === updated.province_code) {
+        toast.success("Ajustes guardados correctamente.");
+      } else {
+        toast.success("Ajustes guardados. Revisá tu porcentaje de Ingresos Brutos.", {
+          label: "Ver reglas",
+          onClick: () => setActiveTab("charge-rules"),
+        });
+      }
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "No se pudieron guardar los cambios.");
@@ -209,6 +222,12 @@ export function SettingsPage() {
                     </option>
                   ))}
                 </Select>
+                {isProvinceChanged ? (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Esto no cambia el porcentaje de Ingresos Brutos que se aplica a tus gastos.
+                    Editalo en Reglas fiscales.
+                  </p>
+                ) : null}
               </div>
 
               <div className="flex flex-col gap-2">
