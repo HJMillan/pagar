@@ -215,7 +215,7 @@ Registro central de gastos (simples y cuotas materializadas).
 | `amount` | `NUMERIC(14, 2)` | No | — | `CHECK (amount > 0)` (capital en `currency`) |
 | `currency` | `VARCHAR(3)` | No | — | `CHECK (currency IN ('ARS', 'USD'))` |
 | `payment_method` | `VARCHAR(20)` | No | — | `CHECK (payment_method IN ('cash', 'debit', 'transfer_wallet', 'credit_card'))` |
-| `expense_origin` | `VARCHAR(30)` | Sí | `NULL` | `CHECK (expense_origin IS NULL OR expense_origin IN ('local_usd', 'foreign_goods_travel', 'foreign_digital_service', 'exempt'))` |
+| `expense_origin` | `VARCHAR(30)` | Sí | `NULL` | `CHECK (expense_origin IS NULL OR expense_origin IN ('local_usd', 'foreign_goods_travel', 'foreign_digital_service', 'foreign_game', 'exempt'))` (`foreign_game`: migración `0012`) |
 | `usd_settlement` | `VARCHAR(20)` | Sí | `NULL` | `CHECK (usd_settlement IS NULL OR usd_settlement IN ('own_usd', 'ars_card'))` |
 | `expense_date` | `DATE` | No | — | Fecha del gasto o de imputación de la cuota |
 | `exchange_rate` | `NUMERIC(14, 4)` | Sí | `NULL` | Cotización **base sin impuestos** (solo `USD`) |

@@ -157,6 +157,11 @@ def test_provinces_registry_has_24_jurisdictions_with_decimal_rates() -> None:
     assert get_province("AR-S").default_iibb_percentage == Decimal("3.00")  # type: ignore[union-attr]
     assert get_province("AR-H").default_iibb_percentage == Decimal("5.50")  # type: ignore[union-attr]
     assert get_province("AR-R").default_iibb_percentage == Decimal("5.00")  # type: ignore[union-attr]
+    # Checked against the provincial rules in force in January 2027 (RN-04)
+    assert get_province("AR-X").default_iibb_percentage == Decimal("3.00")  # type: ignore[union-attr]
+    assert get_province("AR-Q").default_iibb_percentage == Decimal("4.00")  # type: ignore[union-attr]
+    assert get_province("AR-J").default_iibb_percentage == Decimal("3.00")  # type: ignore[union-attr]
+    assert get_province("AR-M").default_iibb_percentage == Decimal("0.00")  # type: ignore[union-attr]
 
 
 def test_initial_seed_builds_10_categories_and_3_legal_charge_rules() -> None:

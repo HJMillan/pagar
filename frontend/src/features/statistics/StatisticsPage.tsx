@@ -56,7 +56,12 @@ export function StatisticsPage() {
     "cash" | "debit" | "transfer_wallet" | "credit_card" | ""
   >("");
   const [expenseOrigin, setExpenseOrigin] = useState<
-    "local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt" | ""
+    | "local_usd"
+    | "foreign_goods_travel"
+    | "foreign_digital_service"
+    | "foreign_game"
+    | "exempt"
+    | ""
   >("");
   const [cardId, setCardId] = useState("");
   const [search, setSearch] = useState("");
@@ -314,6 +319,7 @@ export function StatisticsPage() {
                     | "local_usd"
                     | "foreign_goods_travel"
                     | "foreign_digital_service"
+                    | "foreign_game"
                     | "exempt"
                     | "",
                 )

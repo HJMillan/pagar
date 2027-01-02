@@ -79,7 +79,8 @@ class Expense(Base):
         ),
         CheckConstraint(
             "expense_origin IS NULL OR expense_origin IN "
-            "('local_usd', 'foreign_goods_travel', 'foreign_digital_service', 'exempt')",
+            "('local_usd', 'foreign_goods_travel', 'foreign_digital_service', 'foreign_game', "
+            "'exempt')",
             name="ck_expenses_origin",
         ),
         CheckConstraint(

@@ -20,7 +20,13 @@ export interface StatisticsFilters {
   categoryId?: string;
   currency?: "ARS" | "USD" | "";
   paymentMethod?: "cash" | "debit" | "transfer_wallet" | "credit_card" | "";
-  expenseOrigin?: "local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt" | "";
+  expenseOrigin?:
+    | "local_usd"
+    | "foreign_goods_travel"
+    | "foreign_digital_service"
+    | "foreign_game"
+    | "exempt"
+    | "";
   cardId?: string;
   search?: string;
   viewMode: ViewMode;

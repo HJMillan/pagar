@@ -293,3 +293,92 @@ async def test_usd_expense_auto_rate_toggle_repeat_and_historical_immutability(
     assert repeated["base_amount_ars"] == "120000.00"
     assert repeated["charges_ars"] == "31200.00"
     assert repeated["total_ars"] == "151200.00"
+
+
+async def test_foreign_game_is_saved_filtered_exported_and_repeated(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    csrf = await _create_user_and_login(
+        client, db_session, email="gamer@pag.ar", role="user", province_code="AR-C"
+    )
+    headers = {"X-CSRF-Token": csrf}
+    usd = {
+        "concept": "Juego",
+        "amount": "100.00",
+        "currency": "USD",
+        "expense_origin": "foreign_game",
+        "usd_settlement": "ars_card",
+    }
+    card = await client.post(
+        "/api/v1/cards",
+        headers=headers,
+        json={"name": "Visa", "issuer": "Galicia", "closing_day": 20, "due_day": 5},
+    )
+    assert card.status_code == 201, card.text
+    on_card = {"payment_method": "credit_card", "card_id": card.json()["id"]}
+
+    created = await client.post(
+        "/api/v1/expenses",
+        headers=headers,
+        json=usd
+        | {
+            "payment_method": "debit",
+            "expense_date": "2026-12-22",
+            "manual_exchange_rate": "1000.0000",
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["charges_ars"] == "23000.00"
+    assert created.json()["total_ars"] == "123000.00"
+
+    template = await client.post(
+        "/api/v1/expense-templates",
+        headers=headers,
+        json=usd | {"name": "Juego", "payment_method": "debit"},
+    )
+    assert template.status_code == 201, template.text
+    recurring = await client.post(
+        "/api/v1/recurring-expenses",
+        headers=headers,
+        json=usd | on_card | {"start_date": "2027-02-10", "day_of_month": 10},
+    )
+    assert recurring.status_code == 201, recurring.text
+    plan = await client.post(
+        "/api/v1/installment-plans",
+        headers=headers,
+        json=usd
+        | {
+            "card_id": card.json()["id"],
+            "total_amount": "100.00",
+            "total_installments": 3,
+            "first_statement_year": 2027,
+            "first_statement_month": 1,
+            "purchase_date": "2026-12-22",
+            "manual_exchange_rate": "1000.0000",
+        },
+    )
+    assert plan.status_code == 201, plan.text
+
+    filtered = (await client.get("/api/v1/expenses?expense_origin=foreign_game")).json()
+    assert created.json()["id"] in {item["id"] for item in filtered["items"]}
+    stats = (await client.get("/api/v1/statistics?expense_origin=foreign_game")).json()
+    assert [row["expense_origin"] for row in stats["by_origin"]] == ["foreign_game"]
+
+    # The export names it in Spanish, and importing that name brings the same origin back
+    exported = await client.get("/api/v1/reports/expenses.csv")
+    assert "Juegos exterior" in exported.content.decode("utf-8-sig")
+    row = (
+        "fecha_gasto,concepto,monto_original,moneda,medio_pago,categoria,etiquetas,tarjeta,"
+        "origen_usd,liquidacion_usd,cotizacion_base,notas\n"
+        "2026-12-23,Juego CSV,100.00,USD,Débito,Entretenimiento,,,"
+        "Juegos exterior,Dólar tarjeta,1000.0000,\n"
+    )
+    imported = await client.post(
+        "/api/v1/expenses/import/csv",
+        headers=headers,
+        files={"file": ("juegos.csv", row.encode(), "text/csv")},
+    )
+    assert imported.status_code in (200, 201), imported.text
+    found = (await client.get("/api/v1/expenses?search=Juego%20CSV")).json()["items"][0]
+    assert found["expense_origin"] == "foreign_game"
+    assert found["charges_ars"] == "23000.00"

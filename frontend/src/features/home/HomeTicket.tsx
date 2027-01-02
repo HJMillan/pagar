@@ -38,6 +38,7 @@ const ORIGINS: { name: string; taxes: Record<SettlementMode, string> }[] = [
   { name: "USD local", taxes: { own_usd: "ninguno", ars_card: "ninguno" } },
   { name: "Bienes y viajes", taxes: { own_usd: "ninguno", ars_card: "30%" } },
   { name: "Servicio digital", taxes: { own_usd: "IVA + IIBB", ars_card: "30% + IVA + IIBB" } },
+  { name: "Juegos", taxes: { own_usd: "IVA + IIBB", ars_card: "IVA + IIBB" } },
   { name: "Exento legal", taxes: { own_usd: "ninguno", ars_card: "ninguno" } },
 ];
 

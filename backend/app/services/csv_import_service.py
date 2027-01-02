@@ -115,7 +115,7 @@ def build_template_csv() -> str:
             "Entretenimiento",
             "",
             "",
-            ORIGIN_LABELS["foreign_digital_service"],
+            ORIGIN_LABELS["foreign_game"],
             SETTLEMENT_LABELS["own_usd"],
             "1000,0000",
             "Ejemplo en dólares con cotización manual",

@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from app.core.seed_data import build_initial_charge_rules
 from app.services.tax_calculator import calculate_expense_taxes, merge_saved_charges
 
 
@@ -166,6 +167,23 @@ def test_rn03_usd_legal_matrix(
     assert result.total_ars == expected_total_ars
     assert [c.code for c in result.charges] == expected_codes
     assert all(c.enabled for c in result.charges)
+
+
+@pytest.mark.parametrize("settlement", ["ars_card", "own_usd"])
+def test_foreign_games_never_pay_the_30_percent(settlement: str) -> None:
+    # RG ARCA 5677/2025 leaves game platforms out of the RG 5617 perception
+    result = calculate_expense_taxes(
+        amount=Decimal("100.00"),
+        currency="USD",
+        expense_date=date(2026, 12, 28),
+        rules=build_initial_charge_rules(uuid4(), "AR-C"),
+        exchange_rate=Decimal("1000.0000"),
+        expense_origin="foreign_game",
+        usd_settlement=settlement,
+    )
+    assert [c.code for c in result.charges] == ["IVA_DIGITAL", "IIBB_DIGITAL"]
+    assert result.charges_ars == Decimal("23000.00")
+    assert result.total_ars == Decimal("123000.00")
 
 
 def test_round_half_up_commercial_rounding() -> None:

@@ -85,6 +85,7 @@ export const EXPENSE_ORIGIN_LABELS: Record<string, string> = {
   local_usd: "USD local (Argentina)",
   foreign_goods_travel: "Bienes o viajes en el exterior",
   foreign_digital_service: "Servicio digital del exterior",
+  foreign_game: "Juegos del exterior",
   exempt: "Exento legal",
 };
 

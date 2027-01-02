@@ -10,7 +10,13 @@ export interface ExportCsvFilters {
   tagId?: string;
   currency?: "ARS" | "USD" | "";
   paymentMethod?: "cash" | "debit" | "transfer_wallet" | "credit_card" | "";
-  expenseOrigin?: "local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt" | "";
+  expenseOrigin?:
+    | "local_usd"
+    | "foreign_goods_travel"
+    | "foreign_digital_service"
+    | "foreign_game"
+    | "exempt"
+    | "";
   usdSettlement?: "own_usd" | "ars_card" | "";
   status?: "scheduled" | "pending_confirmation" | "confirmed" | "paid" | "cancelled" | "";
   cardId?: string;

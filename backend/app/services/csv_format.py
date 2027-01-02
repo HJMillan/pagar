@@ -44,6 +44,7 @@ ORIGIN_LABELS = {
     "local_usd": "USD local",
     "foreign_goods_travel": "Bienes/viajes exterior",
     "foreign_digital_service": "Servicio digital exterior",
+    "foreign_game": "Juegos exterior",
     "exempt": "Exento legal",
 }
 

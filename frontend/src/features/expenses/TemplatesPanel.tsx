@@ -58,6 +58,7 @@ const templateSchema = z.object({
     "local_usd",
     "foreign_goods_travel",
     "foreign_digital_service",
+    "foreign_game",
     "exempt",
   ]),
   usd_settlement: z.enum(["own_usd", "ars_card"]),

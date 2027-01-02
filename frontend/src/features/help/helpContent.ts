@@ -207,7 +207,8 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
           list(
             "**USD local (Argentina):** un comercio argentino que cobra en dólares. Sin impuestos.",
             "**Bienes o viajes en el exterior:** compras en tiendas de afuera, pasajes, hoteles. Con dólar tarjeta, suma la percepción del 30 %.",
-            "**Servicio digital del exterior:** suscripciones, juegos, programas. Con dólar tarjeta, suma la percepción del 30 %, IVA del 21 % e Ingresos Brutos de tu provincia. Con dólares propios, solo IVA e Ingresos Brutos.",
+            "**Servicio digital del exterior:** suscripciones, programas, inteligencia artificial. Con dólar tarjeta, suma la percepción del 30 %, IVA del 21 % e Ingresos Brutos de tu provincia. Con dólares propios, solo IVA e Ingresos Brutos.",
+            "**Juegos del exterior:** Steam, PlayStation, Epic Games y las demás de la lista de ARCA. Suma IVA del 21 % e Ingresos Brutos de tu provincia, nunca la percepción del 30 %.",
             "**Exento legal:** lo que no paga ningún impuesto.",
           ),
           text(

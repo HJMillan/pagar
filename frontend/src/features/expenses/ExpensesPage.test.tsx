@@ -699,6 +699,13 @@ describe("ExpensesPage", () => {
 
     expect((await screen.findAllByText("$ 102.000,00")).length).toBeGreaterThanOrEqual(1);
     expect(previewBodies[1]?.enabled_charge_rule_ids).toEqual([iibbId]);
+
+    // Games have their own origin, because they do not pay the 30 %
+    await user.selectOptions(
+      screen.getByLabelText("Origen del gasto USD"),
+      "Juegos del exterior",
+    );
+    await waitFor(() => expect(previewBodies.at(-1)?.expense_origin).toBe("foreign_game"));
   });
 
   it("previews an edit against the saved expense and its card", async () => {

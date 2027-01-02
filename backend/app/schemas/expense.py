@@ -14,6 +14,7 @@ ExpenseOrigin = Literal[
     "local_usd",
     "foreign_goods_travel",
     "foreign_digital_service",
+    "foreign_game",
     "exempt",
 ]
 UsdSettlement = Literal["own_usd", "ars_card"]

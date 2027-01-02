@@ -1702,7 +1702,7 @@ export interface components {
              */
             applies_to_currency: "ARS" | "USD";
             /** Applies To Origins */
-            applies_to_origins?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt")[];
+            applies_to_origins?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt")[];
             /** Applies To Settlements */
             applies_to_settlements?: ("own_usd" | "ars_card")[];
             /** Valid From */
@@ -1744,7 +1744,7 @@ export interface components {
              */
             applies_to_currency: "ARS" | "USD";
             /** Applies To Origins */
-            applies_to_origins: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt")[];
+            applies_to_origins: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt")[];
             /** Applies To Settlements */
             applies_to_settlements: ("own_usd" | "ars_card")[];
             /** Valid From */
@@ -1777,7 +1777,7 @@ export interface components {
             /** Applies To Currency */
             applies_to_currency?: ("ARS" | "USD") | null;
             /** Applies To Origins */
-            applies_to_origins?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt")[] | null;
+            applies_to_origins?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt")[] | null;
             /** Applies To Settlements */
             applies_to_settlements?: ("own_usd" | "ars_card")[] | null;
             /** Valid From */
@@ -2102,7 +2102,7 @@ export interface components {
             /** Tag Ids */
             tag_ids?: string[];
             /** Expense Origin */
-            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
             /** Usd Settlement */
             usd_settlement?: ("own_usd" | "ars_card") | null;
             /**
@@ -2136,7 +2136,7 @@ export interface components {
              */
             payment_method: "cash" | "debit" | "transfer_wallet" | "credit_card";
             /** Expense Origin */
-            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
             /** Usd Settlement */
             usd_settlement?: ("own_usd" | "ars_card") | null;
             /**
@@ -2236,7 +2236,7 @@ export interface components {
             /** Recurring Expense Id */
             recurring_expense_id?: string | null;
             /** Expense Origin */
-            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
             /** Usd Settlement */
             usd_settlement: ("own_usd" | "ars_card") | null;
             /**
@@ -2335,7 +2335,7 @@ export interface components {
              */
             payment_method: "cash" | "debit" | "transfer_wallet" | "credit_card";
             /** Expense Origin */
-            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
             /** Usd Settlement */
             usd_settlement?: ("own_usd" | "ars_card") | null;
             /** Tag Ids */
@@ -2371,7 +2371,7 @@ export interface components {
              */
             payment_method: "cash" | "debit" | "transfer_wallet" | "credit_card";
             /** Expense Origin */
-            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
             /** Usd Settlement */
             usd_settlement: ("own_usd" | "ars_card") | null;
             /** Tag Ids */
@@ -2406,7 +2406,7 @@ export interface components {
             /** Payment Method */
             payment_method?: ("cash" | "debit" | "transfer_wallet" | "credit_card") | null;
             /** Expense Origin */
-            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
             /** Usd Settlement */
             usd_settlement?: ("own_usd" | "ars_card") | null;
             /** Tag Ids */
@@ -2446,7 +2446,7 @@ export interface components {
             /** Tag Ids */
             tag_ids?: string[];
             /** Expense Origin */
-            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
             /** Usd Settlement */
             usd_settlement?: ("own_usd" | "ars_card") | null;
             /**
@@ -2694,7 +2694,7 @@ export interface components {
             /** First Statement Month */
             first_statement_month: number;
             /** Expense Origin */
-            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
             /** Usd Settlement */
             usd_settlement?: ("own_usd" | "ars_card") | null;
             /** Manual Exchange Rate */
@@ -2743,7 +2743,7 @@ export interface components {
             /** First Statement Month */
             first_statement_month: number;
             /** Expense Origin */
-            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
             /** Usd Settlement */
             usd_settlement: ("own_usd" | "ars_card") | null;
             /**
@@ -2815,7 +2815,7 @@ export interface components {
             /** First Statement Month */
             first_statement_month: number;
             /** Expense Origin */
-            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
             /** Usd Settlement */
             usd_settlement: ("own_usd" | "ars_card") | null;
             /**
@@ -3020,7 +3020,7 @@ export interface components {
              * Expense Origin
              * @enum {string}
              */
-            expense_origin: "local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt";
+            expense_origin: "local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt";
             /** Total Usd Capital */
             total_usd_capital: string;
             /** Total Taxes Ars */
@@ -3177,7 +3177,7 @@ export interface components {
             /** Card Id */
             card_id?: string | null;
             /** Expense Origin */
-            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
             /** Usd Settlement */
             usd_settlement?: ("own_usd" | "ars_card") | null;
             /**
@@ -3249,7 +3249,7 @@ export interface components {
             /** Card Name */
             card_name: string | null;
             /** Expense Origin */
-            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            expense_origin: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
             /** Usd Settlement */
             usd_settlement: ("own_usd" | "ars_card") | null;
             /**
@@ -3328,7 +3328,7 @@ export interface components {
             /** Card Id */
             card_id?: string | null;
             /** Expense Origin */
-            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+            expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
             /** Usd Settlement */
             usd_settlement?: ("own_usd" | "ars_card") | null;
             /**
@@ -5079,7 +5079,7 @@ export interface operations {
                 tag_id?: string | null;
                 currency?: ("ARS" | "USD") | null;
                 payment_method?: ("cash" | "debit" | "transfer_wallet" | "credit_card") | null;
-                expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+                expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
                 usd_settlement?: ("own_usd" | "ars_card") | null;
                 card_id?: string | null;
                 statement_id?: string | null;
@@ -6639,7 +6639,7 @@ export interface operations {
                 category_id?: string | null;
                 currency?: ("ARS" | "USD") | null;
                 payment_method?: ("cash" | "debit" | "transfer_wallet" | "credit_card") | null;
-                expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+                expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
                 card_id?: string | null;
                 search?: string | null;
                 view_mode?: ("accrual" | "cash") | null;
@@ -6679,7 +6679,7 @@ export interface operations {
                 tag_id?: string | null;
                 currency?: ("ARS" | "USD") | null;
                 payment_method?: ("cash" | "debit" | "transfer_wallet" | "credit_card") | null;
-                expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt") | null;
+                expense_origin?: ("local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "foreign_game" | "exempt") | null;
                 usd_settlement?: ("own_usd" | "ars_card") | null;
                 status?: ("scheduled" | "pending_confirmation" | "confirmed" | "paid" | "cancelled") | null;
                 card_id?: string | null;

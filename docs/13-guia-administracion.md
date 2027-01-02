@@ -123,7 +123,7 @@ BACKUP_ENCRYPTION_KEY="<la clave>" sh scripts/restore_db.sh pagar_AAAAMMDD_HHMMS
 
 ## 7. Publicar cambios
 
-1. **Si el cambio incluye una migración** (un archivo nuevo en `backend/migrations/versions/`), aplicala antes, desde `backend/`:
+1. **Si el cambio incluye una migración** (un archivo nuevo en `backend/migrations/versions/`), aplicala antes, salvo que el propio archivo pida publicar primero (como `0012`), desde `backend/`:
    ```bash
    DATABASE_URL="<dirección directa de Neon>" uv run alembic upgrade head
    ```

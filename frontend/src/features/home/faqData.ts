@@ -12,7 +12,7 @@ export const HOME_FAQ_ITEMS: readonly HomeFaqItem[] = [
     id: "faq-usd-taxes",
     question: "¿Cómo calcula pag.ar los impuestos en compras en dólares?",
     answer:
-      "pag.ar aplica las reglas legales según el origen del consumo (USD local, bienes y viajes, servicio digital del exterior o exento) y la forma de pago (dólares propios o dólar tarjeta en pesos). La percepción RG 5617 (30%), el IVA digital (21%) y el IIBB provincial se calculan siempre al centavo sobre la cotización sin impuestos, para no contarlos dos veces.",
+      "pag.ar aplica las reglas legales según el origen del consumo (USD local, bienes y viajes, servicio digital del exterior, juegos o exento) y la forma de pago (dólares propios o dólar tarjeta en pesos). La percepción RG 5617 (30%), el IVA digital (21%) y el IIBB provincial se calculan siempre al centavo sobre la cotización sin impuestos, para no contarlos dos veces.",
   },
   {
     id: "faq-bna-rates",

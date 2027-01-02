@@ -60,7 +60,11 @@ export function InstallmentsTab() {
   const [firstMonth, setFirstMonth] = useState(String(Number(currentMonthAr.slice(5, 7))));
   const [purchaseDate, setPurchaseDate] = useState(getTodayArIso);
   const [expenseOrigin, setExpenseOrigin] = useState<
-    "local_usd" | "foreign_goods_travel" | "foreign_digital_service" | "exempt"
+    | "local_usd"
+    | "foreign_goods_travel"
+    | "foreign_digital_service"
+    | "foreign_game"
+    | "exempt"
   >("foreign_digital_service");
   const [usdSettlement, setUsdSettlement] = useState<"own_usd" | "ars_card">("ars_card");
 
@@ -301,6 +305,7 @@ export function InstallmentsTab() {
                             | "local_usd"
                             | "foreign_goods_travel"
                             | "foreign_digital_service"
+                            | "foreign_game"
                             | "exempt",
                         )
                       }

@@ -74,6 +74,7 @@ const expenseFormSchema = z
       "local_usd",
       "foreign_goods_travel",
       "foreign_digital_service",
+      "foreign_game",
       "exempt",
     ]),
     usd_settlement: z.enum(["own_usd", "ars_card"]),
@@ -444,7 +445,7 @@ export function ExpenseFormPanel({
               <Input
                 id="expense-concept"
                 placeholder={
-                  currentCurrency === "USD" ? "Ej. Steam / Spotify" : "Ej. Supermercado Día"
+                  currentCurrency === "USD" ? "Ej. Spotify / Netflix" : "Ej. Supermercado Día"
                 }
                 {...fieldErrorProps("expense-concept", errors.concept)}
                 {...register("concept")}

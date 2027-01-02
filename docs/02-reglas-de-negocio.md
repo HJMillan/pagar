@@ -54,7 +54,8 @@
 1. **Origen legal (`expense_origin`):**
    * `local_usd`: operación en USD dentro de Argentina.
    * `foreign_goods_travel`: bienes físicos o viajes/alojamientos/consumos en el exterior (no digitales).
-   * `foreign_digital_service`: servicios digitales prestados por sujetos del exterior (ej. streaming, nube, software, videojuegos).
+   * `foreign_digital_service`: servicios digitales prestados por sujetos del exterior (ej. streaming, nube, software).
+   * `foreign_game`: compras en las plataformas de juegos que la RG ARCA 5677/2025 excluye de la RG 5617 (ej. Steam, PlayStation Network, Epic Games). Pagan IVA e IIBB digital, nunca el 30%. La app no identifica la plataforma: la persona elige el origen.
    * `exempt`: consumos del exterior alcanzados por exención legal (ej. libros, educación, salud).
 2. **Liquidación (`usd_settlement`):**
    * `ars_card`: liquidado en pesos al tipo de cambio oficial + percepciones aplicables (dólar tarjeta).
@@ -72,6 +73,8 @@ Ejemplo ilustrativo con **USD 100,00** y cotización base **BNA Billete Venta = 
 | `foreign_goods_travel` | `own_usd` | No | No | No | USD 100,00 | \$ 0,00 | \$ 100.000,00 |
 | `foreign_digital_service` | `ars_card` | **Sí** | **Sí** | **Sí** | \$ 100.000,00 | \$ 53.000,00 | \$ 153.000,00 |
 | `foreign_digital_service` | `own_usd` | No | **Sí** | **Sí** | USD 100,00 | \$ 23.000,00 | \$ 123.000,00 |
+| `foreign_game` | `ars_card` | No | **Sí** | **Sí** | \$ 100.000,00 | \$ 23.000,00 | \$ 123.000,00 |
+| `foreign_game` | `own_usd` | No | **Sí** | **Sí** | USD 100,00 | \$ 23.000,00 | \$ 123.000,00 |
 | `exempt` | `ars_card` o `own_usd` | No | No | No | USD 100,00 o \$ 100.000,00 | \$ 0,00 | \$ 100.000,00 |
 
 * El usuario puede **activar o desactivar individualmente** cualquier regla sugerida antes de guardar el gasto.
@@ -112,25 +115,25 @@ Ejemplo ilustrativo con **USD 100,00** y cotización base **BNA Billete Venta = 
 
 1. **Propiedad por usuario:** Cada fila de `charge_rules` pertenece a un `user_id`. Ningún usuario puede leer ni alterar las reglas de otro.
 2. **Clonación inicial:** Al crearse un usuario, el backend siembra sus reglas iniciales según su `user_settings.province`:
-   * **RG 5617 (Percepción Ganancias):** `30.00%`, `currency = USD`, `calculation_base = BASE_AMOUNT`, aplica a `foreign_goods_travel` y `foreign_digital_service` con `usd_settlement = ars_card`.
-   * **IVA Servicios Digitales (Ley 27.430 / RG 4240):** `21.00%`, `currency = USD`, `calculation_base = BASE_AMOUNT`, aplica a `foreign_digital_service` con `ars_card` y `own_usd`.
-   * **IIBB Servicios Digitales (Provincial):** alícuota inicial según la tabla de 24 jurisdicciones de abajo, `currency = USD`, `calculation_base = BASE_AMOUNT`, aplica a `foreign_digital_service` con `ars_card` y `own_usd`.
+   * **RG 5617 (Percepción Ganancias):** `30.00%`, `currency = USD`, `calculation_base = BASE_AMOUNT`, aplica a `foreign_goods_travel` y `foreign_digital_service` (no a `foreign_game`) con `usd_settlement = ars_card`.
+   * **IVA Servicios Digitales (Ley 27.430 / RG 4240):** `21.00%`, `currency = USD`, `calculation_base = BASE_AMOUNT`, aplica a `foreign_digital_service` y `foreign_game` con `ars_card` y `own_usd`.
+   * **IIBB Servicios Digitales (Provincial):** alícuota inicial según la tabla de 24 jurisdicciones de abajo, `currency = USD`, `calculation_base = BASE_AMOUNT`, aplica a `foreign_digital_service` y `foreign_game` con `ars_card` y `own_usd`.
 3. **Personalización libre:** El usuario puede cambiar el porcentaje de su IIBB, crear nuevas reglas (ej. Impuesto de Sellos aplicable a `credit_card`), fijar rangos de vigencia (`valid_from`, `valid_to`) o desactivar reglas existentes.
 
 ### Padrón inicial de referencia de IIBB para servicios digitales (24 jurisdicciones)
 
 > [!NOTE]
-> Los porcentajes siguientes son **valores iniciales de referencia** para el *seed* del sistema. En Argentina cada provincia actualiza sus alícuotas en su Ley Impositiva anual y mediante padrones dinámicos (por ejemplo, Santa Fe diferencia 3,00% para plataformas audiovisuales y 4,50% para otros servicios digitales). Cada usuario puede **editar libremente su porcentaje en `charge_rules`**, y el seed puede actualizarse sin afectar gastos históricos.
+> Los porcentajes siguientes son **valores iniciales de referencia** para el *seed* del sistema. En Argentina cada provincia actualiza sus alícuotas en su Ley Impositiva anual y mediante padrones dinámicos (por ejemplo, Santa Fe diferencia 3,00% para plataformas audiovisuales y 4,50% para otros servicios digitales). Cada usuario puede **editar libremente su porcentaje en `charge_rules`**, y el seed puede actualizarse sin afectar gastos históricos ni las reglas de las cuentas que ya existen.
 
 | Código | Jurisdicción | Alícuota inicial de referencia (%) | Observación |
 | --- | --- | :---: | --- |
 | `AR-C` | Ciudad Autónoma de Buenos Aires (CABA) | `2.00` | Régimen AGIP servicios digitales |
 | `AR-B` | Buenos Aires (PBA) | `2.00` | Régimen ARBA servicios digitales |
-| `AR-X` | Córdoba | `2.00` | Régimen Rentas Córdoba |
+| `AR-X` | Córdoba | `3.00` | Decreto 2445/2023, art. 361 |
 | `AR-S` | Santa Fe | `3.00` | Referencia audiovisual API (otros servicios: hasta 4,50%, editable) |
-| `AR-M` | Mendoza | `2.00` | Referencia régimen digital / responsable sustituto |
+| `AR-M` | Mendoza | `0.00` | Sin régimen de percepción en tarjetas conocido (enero de 2027); editable |
 | `AR-A` | Salta | `3.60` | Referencia régimen digital provincial |
-| `AR-Q` | Neuquén | `3.00` | Referencia régimen digital provincial |
+| `AR-Q` | Neuquén | `4.00` | Ley 3541 (impositiva 2026), art. 9 |
 | `AR-R` | Río Negro | `5.00` | Referencia régimen digital provincial |
 | `AR-L` | La Pampa | `1.00` | Referencia régimen digital provincial |
 | `AR-H` | Chaco | `5.50` | Referencia régimen digital provincial |
@@ -143,7 +146,7 @@ Ejemplo ilustrativo con **USD 100,00** y cotización base **BNA Billete Venta = 
 | `AR-Y` | Jujuy | `0.00` | Editable por usuario según padrón |
 | `AR-F` | La Rioja | `0.00` | Editable por usuario según padrón |
 | `AR-N` | Misiones | `0.00` | Editable por usuario según padrón |
-| `AR-J` | San Juan | `0.00` | Editable por usuario según padrón |
+| `AR-J` | San Juan | `3.00` | Resoluciones DGR 755/2025 y 894/2025 |
 | `AR-D` | San Luis | `0.00` | Editable por usuario según padrón |
 | `AR-Z` | Santa Cruz | `0.00` | Editable por usuario según padrón |
 | `AR-G` | Santiago del Estero | `0.00` | Editable por usuario según padrón |
