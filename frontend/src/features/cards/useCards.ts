@@ -7,6 +7,7 @@ import type { components } from "@/services/api/schema";
 export type CreditCard = components["schemas"]["CardResponse"];
 export type CardCreatePayload = components["schemas"]["CardCreateRequest"];
 export type CardStatement = components["schemas"]["CardStatementResponse"];
+export type CardStatementForDate = components["schemas"]["CardStatementForDateResponse"];
 export type CardStatementDetail = components["schemas"]["CardStatementDetailResponse"];
 export type StatementStatus = components["schemas"]["CardStatementResponse"]["status"];
 export type InstallmentPlan = components["schemas"]["InstallmentPlanResponse"];
@@ -17,6 +18,8 @@ export type MonthlyCommitment = components["schemas"]["MonthlyCommitmentResponse
 export const CARDS_QUERY_KEYS = {
   cards: ["cards"] as const,
   statements: ["card-statements"] as const,
+  statementForDate: (cardId: string, date: string) =>
+    ["card-statements", "for-date", cardId, date] as const,
   statementDetail: (id: string) => ["card-statements", "detail", id] as const,
   plans: ["installment-plans"] as const,
   commitments: ["installment-plans", "commitments"] as const,
@@ -29,6 +32,23 @@ export function useCards() {
       const { data, error } = await apiClient.GET("/api/v1/cards");
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, "No se pudieron cargar las tarjetas."));
+      }
+      return data;
+    },
+  });
+}
+
+/** Statement that a purchase on that date goes to. Without a card it does not ask. */
+export function useStatementForDate(cardId: string, expenseDate: string) {
+  return useQuery({
+    queryKey: CARDS_QUERY_KEYS.statementForDate(cardId, expenseDate),
+    enabled: cardId !== "" && expenseDate.length === 10,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/cards/{card_id}/statement-for-date", {
+        params: { path: { card_id: cardId }, query: { expense_date: expenseDate } },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "No se pudo calcular el resumen."));
       }
       return data;
     },

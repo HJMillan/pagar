@@ -49,6 +49,7 @@ import {
   VIEW_MODE_HINTS,
   VIEW_MODE_TABS,
 } from "@/config/tokens";
+import { MonthRemainingCard } from "@/features/dashboard/MonthRemainingCard";
 import { useDashboardSummary } from "@/features/dashboard/useAnalytics";
 import { useViewMode } from "@/features/settings/useViewMode";
 import { cn } from "@/lib/utils";
@@ -144,6 +145,10 @@ export function DashboardPage() {
           label="Actualizando resumen..."
           className="flex flex-col gap-6"
         >
+          {summary.month_remaining ? (
+            <MonthRemainingCard remaining={summary.month_remaining} />
+          ) : null}
+
           {/* KPIs */}
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Card>

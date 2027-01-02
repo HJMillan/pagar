@@ -216,14 +216,14 @@ async def test_recent_expenses_keep_tags_and_charges(
     export = await client.get(
         "/api/v1/reports/expenses.csv?date_from=2026-12-01&date_to=2026-12-31&view_mode=accrual"
     )
-    rows = list(csv.DictReader(io.StringIO(export.content.decode("utf-8-sig"))))
+    rows = list(csv.DictReader(io.StringIO(export.content.decode("utf-8-sig")), delimiter=";"))
     assert [row["etiquetas"] for row in rows] == ["Viaje"] * 10
 
 
 @pytest.mark.parametrize(
     ("path", "max_queries"),
     [
-        ("/dashboard/summary?view_mode=accrual", 12),
+        ("/dashboard/summary?view_mode=accrual", 15),
         ("/due-dates/alerts", 6),
         ("/card-statements", 3),
         ("/statistics?view_mode=accrual", 4),

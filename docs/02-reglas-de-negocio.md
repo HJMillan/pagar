@@ -5,7 +5,7 @@
 * **Última actualización:** 28 de diciembre de 2026
 
 > [!IMPORTANT]
-> Toda regla numerada (`RN-01` a `RN-10`) es **normativa**. El backend es el único responsable de aplicarlas; el frontend nunca replica cálculos impositivos, conversiones ni prorrateos de cuotas.
+> Toda regla numerada (`RN-01` a `RN-10` y `RN-19`) es **normativa**. El backend es el único responsable de aplicarlas; el frontend nunca replica cálculos impositivos, conversiones ni prorrateos de cuotas.
 
 ---
 
@@ -295,9 +295,32 @@ open ──(confirmar cotización USD o cerrar)──▶ closed ──(marcar pa
    * conserva el tipo (`entry_type`) y, si sigue existiendo, el gasto original de un reintegro;
    * si su tarjeta fue eliminada, hay que elegir otra (`EXPENSE_CARD_REQUIRED`).
 3. **Importación CSV (Etapa 6):**
-   * Solo acepta el formato de la **plantilla CSV propia** descargable desde `GET /api/v1/expenses/import/template`.
-   * Solo admite **gastos simples** en `ARS` o `USD` (no planes de cuotas).
+   * Acepta la **plantilla CSV propia** (`GET /api/v1/expenses/import/template`) y el archivo que exporta la app (`GET /api/v1/reports/expenses.csv`).
+   * **Formato argentino:** separador `;`, encabezados y valores en español, fechas `DD/MM/AAAA` y coma decimal. También lee el formato anterior: separador `,`, encabezados y códigos en inglés y fechas `AAAA-MM-DD`. Mayúsculas, acentos y espacios de los encabezados y valores fijos no importan. Las etiquetas se separan con `|`.
+   * Solo admite **gastos simples** en `ARS` o `USD` (no planes de cuotas). Una cuota exportada entra como un gasto suelto, sin su plan; una anulada (`estado`) se rechaza, porque volvería a sumar.
+   * **Columnas opcionales**, presentes en lo exportado: `tipo` (`Gasto` por defecto, o `Reintegro`, que queda sin vincular a su gasto original) e `impuestos_ars`. Las demás columnas del archivo se ignoran.
+   * **Impuestos:** siempre los calcula el backend. Con `impuestos_ars` en `0` el gasto no lleva impuestos; vacío, lleva los vigentes; con otro valor, debe coincidir con el calculado o la fila se informa como error.
+   * `cotizacion_base` se guarda como cotización manual, sin impuestos (`RN-03`).
+   * No detecta repetidos: importar dos veces el mismo archivo duplica los gastos.
    * **Atomicidad todo-o-nada:** se validan todas las filas antes de insertar; si una sola fila tiene error, la transacción completa se aborta y se retorna la lista de errores por línea y campo.
-   * **Números:** acepta `1234`, `1234.56`, `1234,56`, `1.234,56` y `1.234.567`. Un número como `1.234` o `1,234` se rechaza por ambiguo (podría ser 1234 o 1,23), igual que en los formularios. Si el valor lleva coma, la celda va entre comillas.
-   * Una fila con más celdas que columnas se informa como error: suele ser un texto o un número con coma sin comillas.
+   * **Números:** acepta `1234`, `1234.56`, `1234,56`, `1.234,56` y `1.234.567`. Un número como `1.234` o `1,234` se rechaza por ambiguo (podría ser 1234 o 1,23), igual que en los formularios. Si el archivo está separado por comas, el valor con coma va entre comillas.
+   * Una fila con más celdas que columnas se informa como error: suele ser un texto que contiene el separador, sin comillas.
    * El límite máximo de filas y tamaño de archivo se configura mediante variables de entorno (`CSV_MAX_ROWS`, `CSV_MAX_FILE_BYTES`).
+4. **Sugerencia por concepto:** en un gasto nuevo y vacío, la app propone la categoría, el medio de pago y la tarjeta del **último gasto** (por fecha) con el mismo concepto, sin distinguir mayúsculas. No cuenta reintegros, anulados ni eliminados, y no propone una categoría o tarjeta eliminada. Nunca reemplaza lo que la persona ya eligió.
+
+---
+
+## RN-19 — Cuánto me queda este mes
+
+*(Las reglas `RN-11` a `RN-18` están en los documentos 09 a 12.)*
+
+`queda = ingresos − pagado sin tarjeta − resúmenes que vencen − recurrentes pendientes`
+
+Se calcula en el backend, en ARS, solo para el **mes en curso**. No depende de la vista Devengado/Caja.
+
+1. **Ingresos:** los que tienen fecha en el mes.
+2. **Pagado sin tarjeta:** gastos con fecha en el mes y medio de pago distinto de `credit_card`. Los reintegros restan; los anulados y eliminados no cuentan.
+3. **Resúmenes que vencen:** total de cada `card_statement` con `due_date` en el mes, **pagado o no**. Uno con saldo a favor cuenta como `0`.
+4. **Recurrentes pendientes:** ciclos de reglas activas que todavía no se registraron y que se pagan en el mes. Sin tarjeta, la fecha de pago es la del ciclo; con tarjeta, el vencimiento del resumen en el que caería. Así, registrar un recurrente lo cambia de línea y **no cambia el resultado**.
+5. **Recurrentes en USD:** se valúan con la última cotización guardada, según las preferencias del usuario, más sus impuestos vigentes. Si no hay cotización, no se suman y se avisa cuántos faltan.
+6. Un resumen o recurrente vencido de un mes anterior no se suma: figura como vencido en Vencimientos.

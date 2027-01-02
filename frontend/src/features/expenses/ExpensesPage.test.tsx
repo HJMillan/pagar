@@ -119,6 +119,11 @@ async function openMoreOptions(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: /más opciones/i }));
 }
 
+async function chooseAction(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(await screen.findByRole("button", { name: "Más acciones" }));
+  await user.click(await screen.findByRole("menuitem", { name }));
+}
+
 describe("ExpensesPage", () => {
   beforeEach(() => {
     server.use(
@@ -250,7 +255,7 @@ describe("ExpensesPage", () => {
     await user.selectOptions(screen.getByLabelText("Filtrar por etiqueta"), SAMPLE_TAG.id);
     await user.selectOptions(screen.getByLabelText("Filtrar por tipo de movimiento"), "refund");
     await waitFor(() => expect(listQuery.get("entry_type")).toBe("refund"));
-    await user.click(screen.getByRole("button", { name: /Exportar CSV/ }));
+    await chooseAction(user, "Exportar CSV");
 
     await waitFor(() => expect(exportQuery.get("entry_type")).toBe("refund"));
     expect(exportQuery.get("tag_id")).toBe(SAMPLE_TAG.id);
@@ -348,7 +353,7 @@ describe("ExpensesPage", () => {
         screen.getByText("1 gasto encontrado del 05/11/2026 al 20/12/2026"),
       ).toBeInTheDocument();
 
-      await user.click(screen.getByRole("button", { name: /Exportar CSV/ }));
+      await chooseAction(user, "Exportar CSV");
       await waitFor(() => expect(Object.fromEntries(exportQuery)).toMatchObject(expected));
     });
 
@@ -544,7 +549,7 @@ describe("ExpensesPage", () => {
     const user = userEvent.setup();
     renderExpenses();
 
-    await user.click(await screen.findByRole("button", { name: /plantillas/i }));
+    await chooseAction(user, "Plantillas");
     await user.click(await screen.findByRole("button", { name: /^usar$/i }));
 
     expect(await screen.findByLabelText("Concepto")).toHaveValue("Café espresso");
@@ -585,7 +590,7 @@ describe("ExpensesPage", () => {
 
     const user = userEvent.setup();
     renderExpenses();
-    await user.click(await screen.findByRole("button", { name: /plantillas/i }));
+    await chooseAction(user, "Plantillas");
     await user.click(await screen.findByRole("button", { name: "Editar plantilla Música" }));
     expect(screen.getByLabelText("Nombre")).toHaveFocus();
     expect(screen.getByLabelText("Concepto")).toHaveValue("Spotify");
@@ -913,7 +918,7 @@ describe("ExpensesPage", () => {
     const user = userEvent.setup();
     renderExpenses();
 
-    await user.click(await screen.findByRole("button", { name: /importar csv/i }));
+    await chooseAction(user, "Importar CSV");
     const fileInput = screen.getByLabelText("Archivo CSV");
     const badFile = new File(
       ["expense_date,concept,amount\n2026-12-01,Test,100"],
@@ -928,6 +933,110 @@ describe("ExpensesPage", () => {
     expect(screen.getByText("Motivo")).toBeInTheDocument();
     expect(screen.getByText("category_name")).toBeInTheDocument();
     expect(screen.getByText("La categoría 'Viajes' no existe.")).toBeInTheDocument();
+  });
+
+  describe("new expense form", () => {
+    const searches: string[] = [];
+
+    beforeEach(() => {
+      searches.length = 0;
+      server.use(
+        http.get("*/api/v1/categories", () => HttpResponse.json([SAMPLE_CATEGORY])),
+        http.get("*/api/v1/tags", () => HttpResponse.json([])),
+        http.get("*/api/v1/cards", () => HttpResponse.json([REPEAT_CARD])),
+        http.get("*/api/v1/expense-templates", () => HttpResponse.json([])),
+        http.get("*/api/v1/expenses", () =>
+          HttpResponse.json({
+            items: [SAMPLE_EXPENSE],
+            page: 1,
+            page_size: 10,
+            total: 1,
+            total_pages: 1,
+          }),
+        ),
+        http.get("*/api/v1/expenses/suggestion", ({ request }) => {
+          const concept = new URL(request.url).searchParams.get("concept") ?? "";
+          searches.push(concept);
+          return HttpResponse.json(
+            concept === "Super"
+              ? {
+                  category_id: SAMPLE_CATEGORY.id,
+                  payment_method: "credit_card",
+                  card_id: REPEAT_CARD.id,
+                }
+              : null,
+          );
+        }),
+        http.get("*/api/v1/cards/:cardId/statement-for-date", ({ request }) => {
+          const isPaid = new URL(request.url).searchParams.get("expense_date") === "2020-01-01";
+          return HttpResponse.json({
+            statement_year: 2027,
+            statement_month: 1,
+            closing_date: "2027-01-25",
+            due_date: "2027-02-05",
+            status: isPaid ? "paid" : "open",
+          });
+        }),
+      );
+    });
+
+    it("suggests category and payment of the last equal expense, until they are chosen", async () => {
+      const user = userEvent.setup();
+      renderExpenses("/expenses?new=1");
+      const concept = await screen.findByLabelText("Concepto");
+      await screen.findByRole("option", { name: "Sin categoría" });
+
+      await user.type(concept, "Super");
+      expect(await screen.findByText(/Como en tu último «Super»/)).toHaveTextContent(
+        "Como en tu último «Super»: Alimentación y Tarjeta de crédito. Podés cambiarlo.",
+      );
+      expect(screen.getByLabelText("Categoría")).toHaveValue(SAMPLE_CATEGORY.id);
+      expect(screen.getByRole("radio", { name: "Tarjeta de crédito" })).toBeChecked();
+      expect(screen.getByLabelText("Tarjeta")).toHaveValue(REPEAT_CARD.id);
+
+      // Another concept without a match goes back to the usual values
+      await user.type(concept, "visión");
+      await waitFor(() => expect(screen.getByRole("radio", { name: "Débito" })).toBeChecked());
+      expect(screen.getByLabelText("Categoría")).toHaveValue("");
+
+      await user.click(screen.getByRole("radio", { name: "Efectivo" }));
+      await user.clear(concept);
+      await user.type(concept, "Super");
+      await waitFor(() =>
+        expect(screen.getByLabelText("Categoría")).toHaveValue(SAMPLE_CATEGORY.id),
+      );
+      expect(screen.getByRole("radio", { name: "Efectivo" })).toBeChecked();
+    });
+
+    it("does not suggest anything when editing", async () => {
+      const user = userEvent.setup();
+      renderExpenses();
+      await user.click(
+        (await screen.findAllByRole("button", { name: /editar supermercado/i }))[0]!,
+      );
+      await screen.findByLabelText("Concepto");
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(searches).toEqual([]);
+    });
+
+    it("tells which statement a card purchase goes to", async () => {
+      const user = userEvent.setup();
+      renderExpenses("/expenses?new=1");
+      await user.click(await screen.findByRole("radio", { name: "Tarjeta de crédito" }));
+      await screen.findAllByRole("option", { name: REPEAT_CARD.name });
+      await user.selectOptions(screen.getByLabelText("Tarjeta"), REPEAT_CARD.id);
+      expect(
+        await screen.findByText(
+          "Entra en el resumen de enero de 2027: cierra el 25/01/2027 y vence el 05/02/2027.",
+        ),
+      ).toBeInTheDocument();
+
+      await openMoreOptions(user);
+      fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "2020-01-01" } });
+      expect(
+        await screen.findByText(/El resumen de enero de 2027 ya está pagado/),
+      ).toBeInTheDocument();
+    });
   });
 
   it("creates an ARS refund and renders the Reintegro badge", async () => {

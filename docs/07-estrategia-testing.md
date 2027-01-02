@@ -52,6 +52,8 @@ Cada caso debe probarse como test unitario parametrizado con `Decimal("100.00")`
 * Eliminar una cuota suelta devuelve `409` (`EXPENSE_PLAN_MANAGED`).
 * Dos consumos simultáneos en un período sin resumen comparten un único `card_statement`.
 * La importación CSV rechaza números ambiguos (`1.234`) e informa por fila los valores que no se pueden guardar.
+* Un CSV exportado se importa sin cambios y, al exportarlo de nuevo, es idéntico (gasto en ARS y USD, con y sin impuestos, tarjeta, etiquetas, notas y reintegro).
+* «Te queda este mes» (`RN-19`) no cambia al registrar un recurrente pendiente, y no mezcla datos de otro usuario ni de otro mes.
 * `GET /reports/expenses.csv` respeta los mismos filtros que la pantalla `/expenses`, incluidos etiqueta, tipo, liquidación USD y estado.
 * En el mes en curso, `previous_period_comparison` suma los mismos días de los dos meses (`until_day`); en los terminados, los meses completos.
 * Montos, fechas y textos extremos devuelven `422` (`COMMON_VALIDATION_ERROR`), nunca `500`.

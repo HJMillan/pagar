@@ -176,18 +176,22 @@ async def test_reports_csv_xlsx_pdf_auth_view_mode_and_user_isolation(
     assert "text/csv" in csv_accrual.headers["content-type"]
     assert "attachment;" in csv_accrual.headers["content-disposition"]
     assert csv_accrual.headers["cache-control"] == "no-store"
-    rows_acc = list(csv.DictReader(io.StringIO(csv_accrual.content.decode("utf-8-sig"))))
+    rows_acc = list(
+        csv.DictReader(io.StringIO(csv_accrual.content.decode("utf-8-sig")), delimiter=";")
+    )
     assert len(rows_acc) == 1
     assert rows_acc[0]["concepto"] == "Secreto Usuario A"
-    assert rows_acc[0]["monto_original"] == "100.00"
-    assert rows_acc[0]["impuestos_ars"] == "53000.00"
-    assert rows_acc[0]["total_ars"] == "153000.00"
+    assert rows_acc[0]["monto_original"] == "100,00"
+    assert rows_acc[0]["impuestos_ars"] == "53000,00"
+    assert rows_acc[0]["total_ars"] == "153000,00"
 
     # CSV cash for Dec 2026 is empty (card due is Jan 2027)
     csv_cash = await client.get(
         "/api/v1/reports/expenses.csv?date_from=2026-12-01&date_to=2026-12-31&view_mode=cash"
     )
-    rows_cash = list(csv.DictReader(io.StringIO(csv_cash.content.decode("utf-8-sig"))))
+    rows_cash = list(
+        csv.DictReader(io.StringIO(csv_cash.content.decode("utf-8-sig")), delimiter=";")
+    )
     assert len(rows_cash) == 0
 
     # Excel report parses cleanly with 4 sheets
@@ -211,7 +215,7 @@ async def test_reports_csv_xlsx_pdf_auth_view_mode_and_user_isolation(
     # User B receives zero rows from User A
     await _create_and_login(client, db_session, email="rep_b@pag.ar")
     csv_b = await client.get("/api/v1/reports/expenses.csv?view_mode=accrual")
-    rows_b = list(csv.DictReader(io.StringIO(csv_b.content.decode("utf-8-sig"))))
+    rows_b = list(csv.DictReader(io.StringIO(csv_b.content.decode("utf-8-sig")), delimiter=";"))
     assert rows_b == []
 
     xlsx_b = await client.get("/api/v1/reports/monthly.xlsx?year=2026&month=12&view_mode=accrual")

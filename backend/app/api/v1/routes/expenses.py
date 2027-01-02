@@ -21,6 +21,7 @@ from app.schemas.expense import (
     ExpensePreviewResponse,
     ExpenseResponse,
     ExpenseStatus,
+    ExpenseSuggestionResponse,
     ExpenseUpdateRequest,
     PaginatedExpensesResponse,
     PaymentMethod,
@@ -92,11 +93,25 @@ async def list_expenses(
     )
 
 
+@router.get(
+    "/suggestion",
+    response_model=ExpenseSuggestionResponse | None,
+    operation_id="suggestExpenseFields",
+)
+async def suggest_expense_fields(
+    concept: Annotated[str, Query(min_length=1, max_length=160)],
+    current_user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+) -> ExpenseSuggestionResponse | None:
+    return await ExpenseService(db).suggest_from_concept(current_user.id, concept)
+
+
 @router.get("/import/template", operation_id="downloadExpensesCsvTemplate")
 async def download_expenses_csv_template(
     _current_user: User = Depends(get_current_user),  # noqa: B008
 ) -> Response:
-    content = build_template_csv()
+    # The mark tells a spreadsheet that the accents are UTF-8
+    content = build_template_csv().encode("utf-8-sig")
     return Response(
         content=content,
         media_type="text/csv; charset=utf-8",

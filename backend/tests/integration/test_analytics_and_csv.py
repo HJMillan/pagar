@@ -203,7 +203,7 @@ async def test_csv_template_and_all_or_nothing_import(
     tpl_resp = await client.get("/api/v1/expenses/import/template")
     assert tpl_resp.status_code == 200
     assert "text/csv" in tpl_resp.headers["content-type"]
-    assert "expense_date,concept,amount" in tpl_resp.text
+    assert tpl_resp.content.decode("utf-8-sig").startswith("fecha_gasto;concepto;monto_original;")
 
     # Invalid CSV (row 4 has unknown category 'Inexistente') -> rollback ALL rows
     invalid_csv = (

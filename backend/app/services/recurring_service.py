@@ -1,4 +1,6 @@
+from collections.abc import Sequence
 from datetime import date
+from decimal import Decimal
 from uuid import UUID
 
 from fastapi import status
@@ -6,11 +8,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_now
 from app.core.errors import AppError, ErrorCode
-from app.core.money import MONEY_QUANT, format_decimal_str, round_money, today_ar
+from app.core.money import (
+    MONEY_QUANT,
+    PERCENTAGE_QUANT,
+    format_decimal_str,
+    round_money,
+    today_ar,
+)
 from app.core.observability import capture_exception
 from app.models.recurring_expense import RecurringExpense
 from app.repositories.card_repository import CardRepository
 from app.repositories.category_repository import CategoryRepository
+from app.repositories.expense_repository import ExpenseRepository, RecurringCycle
 from app.repositories.recurring_repository import RecurringRepository
 from app.schemas.expense import ExpenseCategorySummary, ExpenseCreateRequest
 from app.schemas.recurring import (
@@ -21,6 +30,7 @@ from app.schemas.recurring import (
     RecurringExpenseUpdateRequest,
     RecurringGenerateRequest,
     RecurringGenerateResponse,
+    RecurringPriceChange,
 )
 from app.services.expense_service import ExpenseService, _validate_currency_fields
 from app.services.recurring_calculator import (
@@ -42,10 +52,26 @@ def _to_category_summary(recurring: RecurringExpense) -> ExpenseCategorySummary 
     )
 
 
+def _to_price_change(cycles: Sequence[RecurringCycle]) -> RecurringPriceChange | None:
+    """Compare the last two cycles, latest first."""
+    if len(cycles) < 2:
+        return None
+    current, previous = cycles
+    if current.currency != previous.currency or current.amount == previous.amount:
+        return None
+    change = (current.amount - previous.amount) / previous.amount * Decimal("100")
+    return RecurringPriceChange(
+        previous_amount=format_decimal_str(previous.amount),
+        current_amount=format_decimal_str(current.amount),
+        change_percentage=format_decimal_str(change, PERCENTAGE_QUANT),
+        due_date=current.due_date,
+    )
+
+
 def _to_recurring_response(
-    recurring: RecurringExpense, *, reference_today: date | None = None
+    recurring: RecurringExpense, *, cycles: Sequence[RecurringCycle]
 ) -> RecurringExpenseResponse:
-    today = reference_today or today_ar()
+    today = today_ar()
     days_until = compute_days_until(recurring.next_due_date, today)
     due_status = evaluate_due_status(
         due_date=recurring.next_due_date,
@@ -77,6 +103,7 @@ def _to_recurring_response(
         last_generated_date=recurring.last_generated_date,
         due_status=due_status,
         days_until_due=days_until,
+        price_change=_to_price_change(cycles),
         notes=recurring.notes,
         created_at=recurring.created_at,
         updated_at=recurring.updated_at,
@@ -87,6 +114,7 @@ class RecurringService:
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
         self._recurring = RecurringRepository(db)
+        self._expenses = ExpenseRepository(db)
         self._categories = CategoryRepository(db)
         self._cards = CardRepository(db)
 
@@ -161,8 +189,12 @@ class RecurringService:
         items = await self._recurring.list_by_user(
             user_id, active=active, kind=kind, currency=currency
         )
-        today = today_ar()
-        return [_to_recurring_response(item, reference_today=today) for item in items]
+        cycles = await self._expenses.list_last_two_cycles([item.id for item in items], user_id)
+        return [_to_recurring_response(item, cycles=cycles.get(item.id, [])) for item in items]
+
+    async def _respond(self, recurring: RecurringExpense) -> RecurringExpenseResponse:
+        cycles = await self._expenses.list_last_two_cycles([recurring.id], recurring.user_id)
+        return _to_recurring_response(recurring, cycles=cycles.get(recurring.id, []))
 
     async def create_recurring(
         self, user_id: UUID, payload: RecurringExpenseCreateRequest
@@ -227,7 +259,7 @@ class RecurringService:
                 message="No se pudo recargar el gasto recurrente.",
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
-        return _to_recurring_response(loaded)
+        return await self._respond(loaded)
 
     async def update_recurring(
         self,
@@ -301,7 +333,7 @@ class RecurringService:
                 message="No se pudo recargar el gasto recurrente.",
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
-        return _to_recurring_response(loaded)
+        return await self._respond(loaded)
 
     async def delete_recurring(self, user_id: UUID, recurring_id: UUID) -> None:
         recurring = await self._recurring.get_by_id_for_user(recurring_id, user_id)
@@ -389,7 +421,7 @@ class RecurringService:
             )
         return RecurringGenerateResponse(
             expense=expense_response,
-            recurring=_to_recurring_response(loaded),
+            recurring=await self._respond(loaded),
         )
 
     async def generate_expense(
@@ -437,7 +469,7 @@ class RecurringService:
                 message="No se pudo recargar el gasto recurrente.",
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
-        return _to_recurring_response(loaded)
+        return await self._respond(loaded)
 
     async def process_due_auto_recurring(
         self, *, as_of: date | None = None, max_cycles_per_rule: int = 12

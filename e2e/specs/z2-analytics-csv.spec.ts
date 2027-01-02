@@ -27,7 +27,8 @@ test("dashboard accrual vs cash and atomic CSV import", async ({ page }) => {
   await page.getByRole("link", { name: /gastos/i }).first().click();
   await expect(page).toHaveURL(/\/expenses$/);
 
-  await page.getByRole("button", { name: /importar csv/i }).click();
+  await page.getByRole("button", { name: "Más acciones" }).click();
+  await page.getByRole("menuitem", { name: "Importar CSV" }).click();
   const invalidCsv = [
     "expense_date,concept,amount,currency,payment_method,category_name,tag_names,card_name,expense_origin,usd_settlement,manual_exchange_rate,notes",
     "2026-12-01,CSV OK 1,1500.00,ARS,cash,Alimentación,,,,,,",

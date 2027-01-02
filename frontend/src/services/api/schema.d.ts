@@ -249,6 +249,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cards/{card_id}/statement-for-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Card Statement For Date */
+        get: operations["getCardStatementForDate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cards/{card_id}": {
         parameters: {
             query?: never;
@@ -450,6 +467,23 @@ export interface paths {
         put?: never;
         /** Create Expense */
         post: operations["createExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggest Expense Fields */
+        get: operations["suggestExpenseFields"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1318,6 +1352,31 @@ export interface components {
             /** Expenses */
             expenses: components["schemas"]["ExpenseResponse"][];
         };
+        /**
+         * CardStatementForDateResponse
+         * @description The statement that a purchase made on a date belongs to.
+         */
+        CardStatementForDateResponse: {
+            /** Statement Year */
+            statement_year: number;
+            /** Statement Month */
+            statement_month: number;
+            /**
+             * Closing Date
+             * Format: date
+             */
+            closing_date: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed" | "paid";
+        };
         /** CardStatementResponse */
         CardStatementResponse: {
             /**
@@ -1629,6 +1688,8 @@ export interface components {
             /** Recent Expenses */
             recent_expenses: components["schemas"]["ExpenseResponse"][];
             balance?: components["schemas"]["MonthlyBalanceSummary"] | null;
+            /** @description Only for the current month. */
+            month_remaining?: components["schemas"]["MonthRemainingSummary"] | null;
             /** Budget Alerts */
             budget_alerts?: components["schemas"]["BudgetStatusResponse"][];
             /** Upcoming Due Dates */
@@ -2042,6 +2103,21 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * ExpenseSuggestionResponse
+         * @description Values of the last expense with the same concept. The person can change them.
+         */
+        ExpenseSuggestionResponse: {
+            /** Category Id */
+            category_id: string | null;
+            /**
+             * Payment Method
+             * @enum {string}
+             */
+            payment_method: "cash" | "debit" | "transfer_wallet" | "credit_card";
+            /** Card Id */
+            card_id: string | null;
         };
         /** ExpenseTagSummary */
         ExpenseTagSummary: {
@@ -2668,6 +2744,27 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * MonthRemainingSummary
+         * @description What is left of this month's income. It does not depend on the view mode.
+         */
+        MonthRemainingSummary: {
+            /** Income Ars */
+            income_ars: string;
+            /** Paid Without Card Ars */
+            paid_without_card_ars: string;
+            /** Card Statements Ars */
+            card_statements_ars: string;
+            /** Pending Recurring Ars */
+            pending_recurring_ars: string;
+            /** Remaining Ars */
+            remaining_ars: string;
+            /**
+             * Recurring Without Rate Count
+             * @description Pending recurring expenses in USD left out because there is no stored rate.
+             */
+            recurring_without_rate_count: number;
+        };
         /** MonthlyBalanceResponse */
         MonthlyBalanceResponse: {
             /** Period Year */
@@ -2996,6 +3093,7 @@ export interface components {
             due_status: "completed" | "overdue" | "due_today" | "due_soon" | "upcoming";
             /** Days Until Due */
             days_until_due: number;
+            price_change: components["schemas"]["RecurringPriceChange"] | null;
             /** Notes */
             notes: string | null;
             /**
@@ -3093,6 +3191,23 @@ export interface components {
         RecurringGenerateResponse: {
             expense: components["schemas"]["ExpenseResponse"];
             recurring: components["schemas"]["RecurringExpenseResponse"];
+        };
+        /**
+         * RecurringPriceChange
+         * @description The last registered cycle costs something else than the one before, in the same currency.
+         */
+        RecurringPriceChange: {
+            /** Previous Amount */
+            previous_amount: string;
+            /** Current Amount */
+            current_amount: string;
+            /** Change Percentage */
+            change_percentage: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
         };
         /** RegisterRequest */
         RegisterRequest: {
@@ -4012,6 +4127,39 @@ export interface operations {
             };
         };
     };
+    getCardStatementForDate: {
+        parameters: {
+            query: {
+                expense_date: string;
+            };
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardStatementForDateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     updateCard: {
         parameters: {
             query?: never;
@@ -4500,6 +4648,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggestExpenseFields: {
+        parameters: {
+            query: {
+                concept: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseSuggestionResponse"] | null;
                 };
             };
             /** @description Validation Error */

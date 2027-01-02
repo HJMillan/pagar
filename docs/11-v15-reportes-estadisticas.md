@@ -23,6 +23,8 @@
 ### RF-16 — Exportación CSV de gastos filtrados
 
 * Descarga en UTF-8 con BOM (`utf-8-sig`) compatible con Excel/LibreOffice/Google Sheets.
+* **Formato argentino:** separador `;`, fechas `DD/MM/AAAA`, coma decimal sin separador de miles y valores en español (`Débito`, `Reintegro`, `Confirmado`). Etiquetas separadas con `|`.
+* El mismo archivo se puede importar (`RN-10`).
 * Aplica exactamente los mismos filtros y `view_mode` que `GET /api/v1/statistics` y, además, etiqueta (`tag_id`), tipo de movimiento (`entry_type`), liquidación USD (`usd_settlement`) y estado (`status`), para que el archivo respete todos los filtros de `/expenses`. Las cuotas anuladas solo se incluyen si se pide `status=cancelled`.
 * Desglosa siempre `moneda`, `monto_original`, `cotizacion_base`, `base_ars`, `impuestos_ars` y `total_ars`.
 * Sanitiza celdas de texto libre para prevenir *CSV formula injection* (`=`, `+`, `-`, `@`, `\t`, `\r`).

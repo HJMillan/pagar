@@ -2,6 +2,7 @@
 
 import csv
 import io
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -85,7 +86,7 @@ async def test_export_applies_tag_and_type_filters(
     async def exported(**params: str) -> list[str]:
         resp = await client.get("/api/v1/reports/expenses.csv", params=params)
         assert resp.status_code == 200, resp.text
-        reader = csv.DictReader(io.StringIO(resp.content.decode("utf-8-sig")))
+        reader = csv.DictReader(io.StringIO(resp.content.decode("utf-8-sig")), delimiter=";")
         return sorted(row["concepto"] for row in reader)
 
     assert await exported() == ["Con", "Devuelto", "Sin"]
@@ -118,7 +119,7 @@ async def test_export_applies_settlement_and_status_filters(
     ):
         listed = (await client.get("/api/v1/expenses", params=params)).json()["items"]
         resp = await client.get("/api/v1/reports/expenses.csv", params=params)
-        rows = csv.DictReader(io.StringIO(resp.content.decode("utf-8-sig")))
+        rows = csv.DictReader(io.StringIO(resp.content.decode("utf-8-sig")), delimiter=";")
         assert sorted(row["concepto"] for row in rows) == sorted(i["concept"] for i in listed), (
             params
         )
@@ -151,7 +152,8 @@ async def test_export_includes_cancelled_installments_only_when_asked(
 
     async def exported_rows(**params: str) -> int:
         resp = await client.get("/api/v1/reports/expenses.csv", params=params)
-        return len(list(csv.DictReader(io.StringIO(resp.content.decode("utf-8-sig")))))
+        text = io.StringIO(resp.content.decode("utf-8-sig"))
+        return len(list(csv.DictReader(text, delimiter=";")))
 
     assert await exported_rows() == 0
     assert await exported_rows(status="cancelled") == 3
@@ -284,3 +286,67 @@ async def test_extreme_dates_and_plans_are_validation_errors(
         resp = await client.get(f"/api/v1{query}")
         assert resp.status_code == 422, f"{query}: {resp.text}"
         assert resp.json()["error"]["code"] == "COMMON_VALIDATION_ERROR"
+
+
+async def test_an_exported_file_can_be_imported_again(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    headers = await _login(client, db_session, email="csv-round-trip@pag.ar")
+    card = await _post(
+        client, headers, "/cards", {"name": "Visa", "closing_day": 20, "due_day": 5}
+    )
+    for name in ("Casa", "Viaje"):
+        await _post(client, headers, "/tags", {"name": name, "color_token": "category-1"})
+    tags = (await client.get("/api/v1/tags")).json()
+    categories = (await client.get("/api/v1/categories")).json()
+    notes = {"notes": "-10% con cupón; \"martes\"", "category_id": categories[0]["id"]}
+    for body in (
+        {**ARS, **notes, "amount": "1234567.89", "tag_ids": [tag["id"] for tag in tags]},
+        {**ARS, "concept": "=Café", "payment_method": "credit_card", "card_id": card["id"]},
+        {**ARS, "concept": "Devolución", "amount": "40.00", "entry_type": "refund"},
+        {**USD, "concept": "Con impuestos", "payment_method": "transfer_wallet"},
+        {**USD, "concept": "Sin impuestos", "enabled_charge_rule_ids": []},
+    ):
+        await _post(client, headers, "/expenses", body)
+
+    async def export() -> tuple[bytes, list[dict[str, str]]]:
+        resp = await client.get("/api/v1/reports/expenses.csv", params={"view_mode": "accrual"})
+        text = io.StringIO(resp.content.decode("utf-8-sig"))
+        return resp.content, sorted(
+            csv.DictReader(text, delimiter=";"), key=lambda row: row["concepto"]
+        )
+
+    content, before = await export()
+    for expense in (await client.get("/api/v1/expenses")).json()["items"]:
+        await client.delete(f"/api/v1/expenses/{expense['id']}", headers=headers)
+    resp = await client.post(
+        "/api/v1/expenses/import/csv",
+        headers=headers,
+        files={"file": ("gastos.csv", content, "text/csv")},
+    )
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["imported_count"] == 5
+    _, after = await export()
+    assert after == before
+
+
+async def test_import_warns_when_taxes_are_not_those_of_the_file(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    headers = await _login(client, db_session, email="csv-taxes@pag.ar")
+    header = CSV_HEADER.strip() + ",impuestos_ars\n"
+    usd = "2026-12-10,Steam,10,USD,debit,,,,foreign_digital_service,ars_card,1000,"
+
+    async def send(charges: str) -> Any:
+        return await client.post(
+            "/api/v1/expenses/import/csv",
+            headers=headers,
+            files={"file": ("gastos.csv", f"{header}{usd},{charges}\n".encode(), "text/csv")},
+        )
+
+    wrong = await send("1")
+    assert wrong.status_code == 422
+    errors = wrong.json()["error"]["details"]["errors"]
+    assert [(err["row"], err["column"]) for err in errors] == [(2, "impuestos_ars")]
+    assert (await send("0")).json()["total_ars"] == "10000.00"
+    assert Decimal((await send("")).json()["total_ars"]) > Decimal("10000.00")

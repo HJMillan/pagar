@@ -1,5 +1,9 @@
-import { type DueSourceType, type DueStatus } from "@/features/due-dates/useDueDates";
-import { formatArs, formatUsd } from "@/utils/format";
+import {
+  type DueSourceType,
+  type DueStatus,
+  type RecurringExpenseResponse,
+} from "@/features/due-dates/useDueDates";
+import { formatArs, formatPercentAr, formatUsd } from "@/utils/format";
 
 export interface CalendarFilters {
   monthValue: string;
@@ -35,6 +39,19 @@ export function getDueDotClass(status: DueStatus) {
 export function formatMoney(amount: string | null, currency: "ARS" | "USD" | null): string | null {
   if (!amount || !currency) return null;
   return currency === "USD" ? formatUsd(amount) : formatArs(amount);
+}
+
+/** Tells how the price changed in the last registered cycle, or null if it did not. */
+export function describePriceChange({
+  price_change: change,
+  currency,
+}: RecurringExpenseResponse): string | null {
+  if (!change) return null;
+  const isRise = !change.change_percentage.startsWith("-");
+  const percentage = formatPercentAr(change.change_percentage.replace("-", ""));
+  const previous = formatMoney(change.previous_amount, currency);
+  const current = formatMoney(change.current_amount, currency);
+  return `${isRise ? "Aumentó" : "Bajó"} ${percentage}: antes ${previous}, ahora ${current}`;
 }
 
 export function formatDaysLabel(daysUntil: number, status: DueStatus): string {

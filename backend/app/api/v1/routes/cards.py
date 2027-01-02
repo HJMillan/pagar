@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response, status
@@ -7,6 +8,7 @@ from app.core.database import get_db
 from app.core.deps import get_current_user, verify_csrf
 from app.models.user import User
 from app.schemas.card import CardCreateRequest, CardResponse, CardUpdateRequest
+from app.schemas.card_statement import CardStatementForDateResponse
 from app.services.card_service import CardService
 
 router = APIRouter(prefix="/cards", tags=["cards"])
@@ -35,6 +37,20 @@ async def create_card(
 ) -> CardResponse:
     service = CardService(db)
     return await service.create_card(current_user.id, payload)
+
+
+@router.get(
+    "/{card_id}/statement-for-date",
+    response_model=CardStatementForDateResponse,
+    operation_id="getCardStatementForDate",
+)
+async def get_card_statement_for_date(
+    card_id: UUID,
+    expense_date: date,
+    current_user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+) -> CardStatementForDateResponse:
+    return await CardService(db).get_statement_for_date(card_id, current_user.id, expense_date)
 
 
 @router.put(

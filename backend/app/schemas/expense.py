@@ -38,6 +38,14 @@ Concept = Annotated[
 ]
 
 
+class ExpenseSuggestionResponse(BaseModel):
+    """Values of the last expense with the same concept. The person can change them."""
+
+    category_id: UUID | None
+    payment_method: PaymentMethod
+    card_id: UUID | None
+
+
 class ExpenseCategorySummary(BaseModel):
     id: UUID
     name: str

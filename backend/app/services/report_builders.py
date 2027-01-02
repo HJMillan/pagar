@@ -26,39 +26,23 @@ from app.schemas.analytics import (
 )
 from app.schemas.budget import BudgetStatusResponse
 from app.schemas.income import IncomeResponse
-
-_FORMULA_PREFIXES = ("=", "+", "-", "@", "|")
+from app.services.csv_format import (
+    CSV_DELIMITER,
+    ENTRY_TYPE_LABELS,
+    NO_CATEGORY,
+    ORIGIN_LABELS,
+    PAYMENT_LABELS,
+    SETTLEMENT_LABELS,
+    STATUS_LABELS,
+    TAG_SEPARATOR,
+    format_csv_date,
+    format_csv_decimal,
+    sanitize_csv_cell,
+)
 
 _VIEW_MODE_LABELS = {
     "accrual": "Devengado",
     "cash": "Caja",
-}
-
-_PAYMENT_LABELS = {
-    "cash": "Efectivo",
-    "debit": "Debito",
-    "transfer_wallet": "Transferencia / Billetera",
-    "credit_card": "Tarjeta de credito",
-}
-
-_ORIGIN_LABELS = {
-    "local_usd": "USD local",
-    "foreign_goods_travel": "Bienes/viajes exterior",
-    "foreign_digital_service": "Servicio digital exterior",
-    "exempt": "Exento legal",
-}
-
-_SETTLEMENT_LABELS = {
-    "own_usd": "Dolares propios",
-    "ars_card": "Dolar tarjeta",
-}
-
-_STATUS_LABELS = {
-    "scheduled": "Programada",
-    "pending_confirmation": "Estimado",
-    "confirmed": "Confirmado",
-    "paid": "Pagado",
-    "cancelled": "Anulado",
 }
 
 _BUDGET_STATUS_LABELS = {
@@ -106,19 +90,6 @@ class MonthlyReportData:
     budgets: list[BudgetStatusResponse]
 
 
-def sanitize_csv_cell(value: str | None) -> str:
-    """Prevent CSV/Excel formula injection on user-supplied text fields."""
-    if value is None:
-        return ""
-    text = str(value)
-    stripped = text.lstrip(" \t\r\n")
-    if text and (
-        text[0] in ("\t", "\r", "\n") or (stripped and stripped[0] in _FORMULA_PREFIXES)
-    ):
-        return "'" + text
-    return text
-
-
 def _format_ar_decimal(value: Decimal | str | None, *, decimals: int = 2) -> str:
     if value is None:
         return ""
@@ -156,9 +127,9 @@ def build_expenses_csv(
     view_mode: ViewMode,
     card_names: dict[UUID, str] | None = None,
 ) -> bytes:
-    """Build UTF-8 with BOM CSV containing filtered expenses."""
+    """Build UTF-8 with BOM CSV containing filtered expenses. `CsvImportService` can read it."""
     buffer = io.StringIO()
-    writer = csv.writer(buffer)
+    writer = csv.writer(buffer, delimiter=CSV_DELIMITER)
     writer.writerow(
         [
             "fecha_gasto",
@@ -184,35 +155,35 @@ def build_expenses_csv(
     )
 
     for exp, eff_date in rows:
-        category_name = exp.category.name if exp.category is not None else "Sin categoría"
-        tags_str = ", ".join(sorted(tag.name for tag in exp.tags))
+        category_name = exp.category.name if exp.category is not None else NO_CATEGORY
+        tags_str = f" {TAG_SEPARATOR} ".join(sorted(tag.name for tag in exp.tags))
         card_name = (
             (card_names or {}).get(exp.card_id, "") if exp.card_id is not None else ""
         )
         writer.writerow(
             [
-                exp.expense_date.isoformat(),
-                eff_date.isoformat(),
-                view_mode,
-                "Reintegro" if exp.entry_type == "refund" else "Gasto",
+                format_csv_date(exp.expense_date),
+                format_csv_date(eff_date),
+                _VIEW_MODE_LABELS[view_mode],
+                ENTRY_TYPE_LABELS[exp.entry_type or "expense"],
                 sanitize_csv_cell(exp.concept),
                 sanitize_csv_cell(category_name),
                 sanitize_csv_cell(tags_str),
-                exp.payment_method,
+                PAYMENT_LABELS[exp.payment_method],
                 sanitize_csv_cell(card_name),
                 exp.currency,
-                format_decimal_str(exp.amount, MONEY_QUANT),
-                exp.expense_origin or "",
-                exp.usd_settlement or "",
+                format_csv_decimal(exp.amount),
+                ORIGIN_LABELS.get(exp.expense_origin or "", ""),
+                SETTLEMENT_LABELS.get(exp.usd_settlement or "", ""),
                 (
-                    format_decimal_str(exp.exchange_rate, RATE_QUANT)
+                    format_csv_decimal(exp.exchange_rate, RATE_QUANT)
                     if exp.exchange_rate is not None
                     else ""
                 ),
-                format_decimal_str(exp.base_amount_ars, MONEY_QUANT),
-                format_decimal_str(exp.charges_ars, MONEY_QUANT),
-                format_decimal_str(exp.total_ars, MONEY_QUANT),
-                exp.status,
+                format_csv_decimal(exp.base_amount_ars),
+                format_csv_decimal(exp.charges_ars),
+                format_csv_decimal(exp.total_ars),
+                STATUS_LABELS[exp.status],
                 sanitize_csv_cell(exp.notes),
             ]
         )
@@ -346,11 +317,11 @@ def build_monthly_excel(report: MonthlyReportData) -> bytes:
                 "Reintegro" if exp.entry_type == "refund" else "Gasto",
                 sanitize_csv_cell(exp.concept),
                 sanitize_csv_cell(cat_name),
-                _PAYMENT_LABELS.get(exp.payment_method, exp.payment_method),
+                PAYMENT_LABELS.get(exp.payment_method, exp.payment_method),
                 exp.currency,
                 format_decimal_str(exp.amount, MONEY_QUANT),
-                _ORIGIN_LABELS.get(exp.expense_origin, "") if exp.expense_origin else "",
-                _SETTLEMENT_LABELS.get(exp.usd_settlement, "") if exp.usd_settlement else "",
+                ORIGIN_LABELS.get(exp.expense_origin, "") if exp.expense_origin else "",
+                SETTLEMENT_LABELS.get(exp.usd_settlement, "") if exp.usd_settlement else "",
                 (
                     format_decimal_str(exp.exchange_rate, RATE_QUANT)
                     if exp.exchange_rate is not None
@@ -359,7 +330,7 @@ def build_monthly_excel(report: MonthlyReportData) -> bytes:
                 format_decimal_str(exp.base_amount_ars, MONEY_QUANT),
                 format_decimal_str(exp.charges_ars, MONEY_QUANT),
                 format_decimal_str(exp.total_ars, MONEY_QUANT),
-                _STATUS_LABELS.get(exp.status, exp.status),
+                STATUS_LABELS.get(exp.status, exp.status),
                 sanitize_csv_cell(exp.notes),
             ]
         )

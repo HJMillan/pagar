@@ -74,6 +74,15 @@ class CardStatementRepository:
             ],
         )
 
+    async def list_ids_due_between(
+        self, user_id: UUID, date_from: date, date_to: date
+    ) -> list[UUID]:
+        stmt = select(CardStatement.id).where(
+            CardStatement.user_id == user_id,
+            CardStatement.due_date.between(date_from, date_to),
+        )
+        return list((await self._db.execute(stmt)).scalars().all())
+
     async def list_for_user(
         self,
         *,

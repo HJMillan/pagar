@@ -19,6 +19,7 @@ import { AnimatePresence } from "motion/react";
 
 import { DeleteCollapseItem } from "@/components/motion/DeleteCollapseItem";
 import { SwipeActionRow } from "@/components/motion/SwipeActionRow";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -289,44 +290,40 @@ export function ExpensesPage() {
             Registrá, filtrá, repetí o cargá gastos frecuentes con plantillas.
           </p>
         </div>
-        <div className="grid w-full grid-cols-3 gap-2 max-sm:[&>button]:px-2 max-[22rem]:[&>button]:text-xs sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-          <Button
-            variant="outline"
-            disabled={exportCsvMutation.isPending}
-            onClick={handleExportCsv}
-          >
-            <Download data-icon="inline-start" className="max-sm:hidden" />
-            Exportar CSV
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setShowCsvImport((prev) => !prev);
-              setShowTemplates(false);
-              setShowForm(false);
-            }}
-          >
-            <Upload data-icon="inline-start" className="max-sm:hidden" />
-            Importar CSV
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setShowTemplates((prev) => !prev);
-              setShowCsvImport(false);
-              setShowForm(false);
-            }}
-          >
-            <Bookmark data-icon="inline-start" className="max-sm:hidden" />
-            Plantillas
-          </Button>
-          <Button
-            className="col-span-3"
-            onClick={openNewForm}
-          >
+        <div className="flex w-full items-center gap-2 sm:w-auto sm:flex-row-reverse">
+          <Button className="flex-1" onClick={openNewForm}>
             <Plus data-icon="inline-start" />
             Nuevo gasto
           </Button>
+          <ActionMenu
+            label="Más acciones"
+            items={[
+              {
+                label: "Plantillas",
+                icon: <Bookmark />,
+                onSelect: () => {
+                  setShowTemplates(true);
+                  setShowCsvImport(false);
+                  setShowForm(false);
+                },
+              },
+              {
+                label: "Importar CSV",
+                icon: <Upload />,
+                onSelect: () => {
+                  setShowCsvImport(true);
+                  setShowTemplates(false);
+                  setShowForm(false);
+                },
+              },
+              {
+                label: "Exportar CSV",
+                icon: <Download />,
+                onSelect: handleExportCsv,
+                disabled: exportCsvMutation.isPending,
+              },
+            ]}
+          />
         </div>
       </div>
 

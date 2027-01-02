@@ -18,6 +18,7 @@ from app.core.periods import period_bounds
 from app.repositories.budget_repository import BudgetRepository
 from app.repositories.expense_repository import AnalyticsFilters, ExpenseGroup, ExpenseRepository
 from app.repositories.income_repository import IncomeRepository
+from app.repositories.recurring_repository import RecurringRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.analytics import (
     CategoryBreakdownItem,
@@ -40,6 +41,7 @@ from app.services.budget_service import _to_budget_status_response
 from app.services.card_calculator import add_months
 from app.services.due_calendar_service import DueCalendarService
 from app.services.expense_service import _to_expense_response
+from app.services.month_remaining_service import MonthRemainingService
 from app.services.statistics_calculator import (
     CategoryCurrentMetric,
     compute_active_days,
@@ -214,6 +216,7 @@ class AnalyticsService:
         self._users = UserRepository(db)
         self._budgets = BudgetRepository(db)
         self._incomes = IncomeRepository(db)
+        self._recurring = RecurringRepository(db)
 
     async def _resolve_view_mode(self, user_id: UUID, view_mode: ViewMode | None) -> ViewMode:
         if view_mode is not None:
@@ -318,6 +321,18 @@ class AnalyticsService:
             income_count=len(incomes),
         )
 
+        active_recurring = await self._recurring.list_by_user(user_id, active=True)
+        month_remaining = (
+            await MonthRemainingService(self._db).get_summary(
+                user_id=user_id,
+                today=today,
+                income_ars=total_income_ars,
+                active_recurring=active_recurring,
+            )
+            if month_start <= today <= month_end
+            else None
+        )
+
         # Active budget alerts (warning / exceeded)
         budgets = await self._budgets.list_for_period(
             user_id=user_id,
@@ -340,7 +355,7 @@ class AnalyticsService:
         budget_alerts.sort(key=lambda item: Decimal(item.spent_pct), reverse=True)
 
         due_alerts = await DueCalendarService(self._db).get_alerts_summary(
-            user_id=user_id, limit=5
+            user_id=user_id, limit=5, active_recurring=active_recurring
         )
 
         return DashboardSummaryResponse(
@@ -354,6 +369,7 @@ class AnalyticsService:
             monthly_evolution=monthly_evolution,
             recent_expenses=recent,
             balance=balance_summary,
+            month_remaining=month_remaining,
             budget_alerts=budget_alerts,
             upcoming_due_dates=due_alerts.items,
             due_alerts_count=due_alerts.alert_count,

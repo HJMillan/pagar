@@ -1,4 +1,4 @@
-import { Pencil, Repeat, Trash2, X } from "lucide-react";
+import { Pencil, Repeat, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 
 import { DeleteCollapseItem } from "@/components/motion/DeleteCollapseItem";
@@ -23,7 +23,11 @@ import {
   getColorBadgeClass,
 } from "@/config/tokens";
 import { useCards } from "@/features/cards/useCards";
-import { getDueBadgeVariant, type GenerateTarget } from "@/features/due-dates/dueDateHelpers";
+import {
+  describePriceChange,
+  getDueBadgeVariant,
+  type GenerateTarget,
+} from "@/features/due-dates/dueDateHelpers";
 import { type DueActions } from "@/features/due-dates/useDueActions";
 import {
   useDeleteRecurringMutation,
@@ -400,6 +404,16 @@ export function RecurringTab({ editor, onGenerate, actions }: RecurringTabProps)
                             </Badge>
                           ) : null}
                         </div>
+                        {rec.price_change ? (
+                          <p className="flex items-center gap-1.5 text-xs font-medium">
+                            {rec.price_change.change_percentage.startsWith("-") ? (
+                              <TrendingDown className="size-3.5 shrink-0 text-success" />
+                            ) : (
+                              <TrendingUp className="size-3.5 shrink-0 text-destructive" />
+                            )}
+                            {describePriceChange(rec)}
+                          </p>
+                        ) : null}
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-sm font-medium max-sm:w-full">

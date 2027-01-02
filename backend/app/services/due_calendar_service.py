@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.money import MONEY_QUANT, format_decimal_str, today_ar
 from app.models.card import CardStatement
+from app.models.recurring_expense import RecurringExpense
 from app.repositories.card_repository import CardRepository
 from app.repositories.card_statement_repository import CardStatementRepository
 from app.repositories.expense_repository import ExpenseRepository
@@ -55,11 +56,16 @@ class DueCalendarService:
         range_end: date,
         include_completed: bool,
         today: date,
+        active_recurring: list[RecurringExpense] | None = None,
     ) -> list[DueCalendarItem]:
         items: list[DueCalendarItem] = []
 
         # 1. Active recurring expenses & subscriptions
-        recurring_list = await self._recurring.list_by_user(user_id, active=True)
+        recurring_list = (
+            await self._recurring.list_by_user(user_id, active=True)
+            if active_recurring is None
+            else active_recurring
+        )
         for rec in recurring_list:
             occurrences = project_occurrences_in_range(
                 next_due_date=rec.next_due_date,
@@ -372,8 +378,13 @@ class DueCalendarService:
         )
 
     async def get_alerts_summary(
-        self, *, user_id: UUID, limit: int = 6
+        self,
+        *,
+        user_id: UUID,
+        limit: int = 6,
+        active_recurring: list[RecurringExpense] | None = None,
     ) -> DueAlertsSummaryResponse:
+        """Pass `active_recurring` when it is already loaded, so it is not queried again."""
         today = today_ar()
         range_start = date(today.year, today.month, 1)
         # Look ahead 60 days so early next-month items within remind_days_before are never missed
@@ -384,6 +395,7 @@ class DueCalendarService:
             range_end=range_end,
             include_completed=False,
             today=today,
+            active_recurring=active_recurring,
         )
         alert_items = [
             it for it in items if it.due_status in ("overdue", "due_today", "due_soon")

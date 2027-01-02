@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
-import { type GenerateTarget } from "@/features/due-dates/dueDateHelpers";
+import { describePriceChange, type GenerateTarget } from "@/features/due-dates/dueDateHelpers";
 import { useGenerateRecurringMutation } from "@/features/due-dates/useDueDates";
 import {
   formatArs,
@@ -52,8 +52,10 @@ export function GenerateExpensePanel({ target, onClose, onSaved }: GenerateExpen
           manual_exchange_rate: normalizedRate,
         },
       });
+      const priceChange = describePriceChange(result.recurring);
       toast.success(
-        `Gasto "${result.expense.concept}" registrado (${formatArs(result.expense.total_ars)}).`,
+        `Gasto "${result.expense.concept}" registrado (${formatArs(result.expense.total_ars)}).` +
+          (priceChange ? ` ${priceChange}.` : ""),
       );
       onClose();
       onSaved();

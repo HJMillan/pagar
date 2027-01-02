@@ -22,6 +22,7 @@
   * `auto_create = true`: generación automática mediante el cron diario (`python -m app.jobs.process_recurring` o `POST /api/v1/internal/process-recurring` con `X-Cron-Secret`) cuando `next_due_date <= hoy` (hora `America/Argentina/Buenos_Aires`).
 * **RF-12.4 Omitir ciclo (`skip`):** permite avanzar `next_due_date` al próximo período sin crear un gasto (si supera `end_date`, la regla se desactiva automáticamente).
 * **RF-12.5 Baja lógica:** eliminar una regla marca `deleted_at` y conserva intactos los gastos históricos ya generados (`ON DELETE SET NULL`).
+* **RF-12.6 Aviso de cambio de precio:** la lista avisa si el último ciclo registrado costó distinto que el anterior, en la moneda de la regla («Aumentó 25,00%: antes…, ahora…»). También lo dice la notificación al registrarlo. Compara los importes reales de los gastos; si cambió la moneda no compara. El aviso se va cuando un ciclo repite el importe del anterior.
 
 ### RF-13 — Recordatorios puntuales (`reminders`)
 
@@ -90,7 +91,7 @@
 
 | Recurso | Método y ruta | Descripción |
 | --- | --- | --- |
-| Recurrentes | `GET /recurring-expenses` | Lista reglas activas/inactivas con estado y días restantes |
+| Recurrentes | `GET /recurring-expenses` | Lista reglas activas/inactivas con estado, días restantes y `price_change` (RF-12.6) |
 | Recurrentes | `POST /recurring-expenses` | Crea regla ARS/USD (`CSRF`) |
 | Recurrentes | `PUT /recurring-expenses/{recurring_id}` | Actualiza regla (`CSRF`) |
 | Recurrentes | `DELETE /recurring-expenses/{recurring_id}` | Soft-delete (`CSRF`) |

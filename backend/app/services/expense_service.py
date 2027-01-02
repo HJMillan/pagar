@@ -36,6 +36,7 @@ from app.schemas.expense import (
     ExpensePreviewRequest,
     ExpensePreviewResponse,
     ExpenseResponse,
+    ExpenseSuggestionResponse,
     ExpenseTagSummary,
     ExpenseUpdateRequest,
     PaginatedExpensesResponse,
@@ -259,6 +260,25 @@ class ExpenseService:
             require_mutable=True,
         )
         return card.id, statement.id
+
+    async def suggest_from_concept(
+        self, user_id: UUID, concept: str
+    ) -> ExpenseSuggestionResponse | None:
+        """Propose what the last expense with the same concept had, if it still exists."""
+        latest = await self._expenses.get_latest_with_concept(concept.strip(), user_id)
+        if latest is None:
+            return None
+        category = latest.category
+        card = (
+            await self._cards.get_by_id_for_user(latest.card_id, user_id)
+            if latest.card_id is not None
+            else None
+        )
+        return ExpenseSuggestionResponse(
+            category_id=category.id if category and category.deleted_at is None else None,
+            payment_method=latest.payment_method,  # type: ignore[arg-type]
+            card_id=card.id if card is not None else None,
+        )
 
     async def _validate_category_and_tags(
         self,

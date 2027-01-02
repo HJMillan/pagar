@@ -109,7 +109,7 @@ E2E_BASE_URL=http://localhost:8088 npm --prefix e2e exec playwright -- test --co
    DATABASE_URL="<neon-direct-url>" uv run alembic upgrade head
    ```
 3. Configurar en **GitHub Actions** (Settings → Secrets and variables):
-   * Variable `APP_DOMAIN` (habilita `.github/workflows/sync-rates.yml` y `.github/workflows/backup-db.yml`).
+   * Variable `APP_DOMAIN` (habilita `.github/workflows/sync-rates.yml` y `.github/workflows/process-recurring.yml`). El backup semanal (`backup-db.yml`) se habilita con la variable `BACKUP_S3_BUCKET`.
    * Secrets `CRON_SECRET`, `DATABASE_URL` y `BACKUP_ENCRYPTION_KEY` (32 caracteres o más).
 
 ### 4. Migración a producción VPS (Docker, cero vendor lock-in)

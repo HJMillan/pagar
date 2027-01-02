@@ -16,12 +16,12 @@ from app.schemas.analytics import (
 )
 from app.schemas.budget import BudgetStatusResponse
 from app.schemas.income import IncomeResponse
+from app.services.csv_format import sanitize_csv_cell
 from app.services.report_builders import (
     MonthlyReportData,
     build_expenses_csv,
     build_monthly_excel,
     build_monthly_pdf,
-    sanitize_csv_cell,
 )
 from app.services.statistics_calculator import (
     CategoryCurrentMetric,
@@ -238,15 +238,21 @@ def test_build_expenses_csv_has_bom_and_separates_usd_taxes() -> None:
     assert raw.startswith(b"\xef\xbb\xbf")
 
     decoded = raw.decode("utf-8-sig")
-    rows = list(csv.DictReader(io.StringIO(decoded)))
+    rows = list(csv.DictReader(io.StringIO(decoded), delimiter=";"))
     assert len(rows) == 1
     row = rows[0]
+    assert row["fecha_gasto"] == "10/12/2026"
+    assert row["tipo"] == "Gasto"
+    assert row["medio_pago"] == "Tarjeta de crédito"
+    assert row["origen_usd"] == "Servicio digital exterior"
+    assert row["liquidacion_usd"] == "Dólar tarjeta"
+    assert row["cotizacion_base"] == "1000,0000"
     assert row["tarjeta"] == "Visa Galicia"
     assert row["moneda"] == "USD"
-    assert row["monto_original"] == "100.00"
-    assert row["base_ars"] == "100000.00"
-    assert row["impuestos_ars"] == "53000.00"
-    assert row["total_ars"] == "153000.00"
+    assert row["monto_original"] == "100,00"
+    assert row["base_ars"] == "100000,00"
+    assert row["impuestos_ars"] == "53000,00"
+    assert row["total_ars"] == "153000,00"
     assert row["notas"] == "'=SUM(1,2)"
 
     raw_formula = build_expenses_csv(
@@ -254,7 +260,9 @@ def test_build_expenses_csv_has_bom_and_separates_usd_taxes() -> None:
         view_mode="accrual",
         card_names={card_id: "=BAD"},
     )
-    rows_formula = list(csv.DictReader(io.StringIO(raw_formula.decode("utf-8-sig"))))
+    rows_formula = list(
+        csv.DictReader(io.StringIO(raw_formula.decode("utf-8-sig")), delimiter=";")
+    )
     assert rows_formula[0]["tarjeta"] == "'=BAD"
 
 

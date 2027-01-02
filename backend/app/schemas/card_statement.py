@@ -11,6 +11,16 @@ from app.schemas.expense import MAX_EXCHANGE_RATE, MIN_EXCHANGE_RATE, ExpenseRes
 StatementStatus = Literal["open", "closed", "paid"]
 
 
+class CardStatementForDateResponse(BaseModel):
+    """The statement that a purchase made on a date belongs to."""
+
+    statement_year: int
+    statement_month: int
+    closing_date: date
+    due_date: date
+    status: StatementStatus
+
+
 class StatementExpenseRateOverride(BaseModel):
     expense_id: UUID
     official_exchange_rate: Decimal = Field(

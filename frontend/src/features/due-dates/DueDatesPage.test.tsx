@@ -96,6 +96,13 @@ describe("DueDatesPage", () => {
             recurring: {
               id: "rec-1",
               concept: "Luz Edesur",
+              currency: "ARS",
+              price_change: {
+                previous_amount: "25000.00",
+                current_amount: "29000.00",
+                change_percentage: "16.00",
+                due_date: "2026-12-28",
+              },
             },
           },
           { status: 201 },
@@ -134,7 +141,9 @@ describe("DueDatesPage", () => {
     expect(generatePayload?.["amount"]).toBe("29000");
 
     // A late second click, while the panel folds away, must not register the next cycle
-    expect(await screen.findByText(/Gasto "Luz Edesur" registrado/)).toBeInTheDocument();
+    expect(await screen.findByText(/Gasto "Luz Edesur" registrado/)).toHaveTextContent(
+      "Aumentó 16,00%: antes $ 25.000,00, ahora $ 29.000,00.",
+    );
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(confirmButton).toBeDisabled();
     confirmButton.click();
@@ -145,6 +154,47 @@ describe("DueDatesPage", () => {
     await waitFor(() => {
       expect(reminderCompleted).toBe(true);
     });
+  });
+
+  it("lists which recurring expenses changed price", async () => {
+    const rule = {
+      kind: "subscription",
+      frequency: "monthly",
+      payment_method: "debit",
+      currency: "USD",
+      amount: "8.00",
+      next_due_date: "2027-02-10",
+      due_status: "upcoming",
+      active: true,
+      category: null,
+      price_change: null,
+    };
+    const change = { previous_amount: "10.00", current_amount: "8.00", due_date: "2027-01-10" };
+    server.use(
+      http.get("*/api/v1/due-dates", () => HttpResponse.json({ items: [] })),
+      http.get("*/api/v1/categories", () => HttpResponse.json([])),
+      http.get("*/api/v1/cards", () => HttpResponse.json([])),
+      http.get("*/api/v1/reminders", () => HttpResponse.json([])),
+      http.get("*/api/v1/recurring-expenses", () =>
+        HttpResponse.json([
+          { ...rule, id: "a", concept: "Netflix" },
+          {
+            ...rule,
+            id: "b",
+            concept: "Spotify",
+            price_change: { ...change, change_percentage: "-20.00" },
+          },
+        ]),
+      ),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("tab", { name: /recurrentes/i }));
+    expect(await screen.findByText("Netflix")).toBeInTheDocument();
+    // It fails if the other one has a notice too
+    expect(screen.getByText(/^(Aumentó|Bajó)/)).toHaveTextContent(
+      "Bajó 20,00%: antes USD 10,00, ahora USD 8,00",
+    );
   });
 
   it("creates a recurring subscription from the recurring tab", async () => {

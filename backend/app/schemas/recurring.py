@@ -72,6 +72,15 @@ class RecurringExpenseUpdateRequest(BaseModel):
     notes: str | None = Field(default=None, max_length=1000)
 
 
+class RecurringPriceChange(BaseModel):
+    """The last registered cycle costs something else than the one before, in the same currency."""
+
+    previous_amount: str
+    current_amount: str
+    change_percentage: str
+    due_date: date
+
+
 class RecurringExpenseResponse(BaseModel):
     id: UUID
     concept: str
@@ -96,6 +105,7 @@ class RecurringExpenseResponse(BaseModel):
     last_generated_date: date | None
     due_status: DueStatus
     days_until_due: int
+    price_change: RecurringPriceChange | None
     notes: str | None
     created_at: datetime
     updated_at: datetime

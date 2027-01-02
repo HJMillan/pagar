@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import UUID
 
 from fastapi import status
@@ -8,7 +9,14 @@ from app.core.errors import AppError, ErrorCode
 from app.core.money import ALLOWED_COLOR_TOKENS
 from app.models.card import Card
 from app.repositories.card_repository import CardRepository
+from app.repositories.card_statement_repository import CardStatementRepository, StatementPeriod
 from app.schemas.card import CardCreateRequest, CardResponse, CardUpdateRequest
+from app.schemas.card_statement import CardStatementForDateResponse
+from app.services.card_calculator import (
+    compute_closing_date,
+    compute_due_date,
+    resolve_statement_period,
+)
 
 
 def _validate_color_token(color_token: str) -> None:
@@ -37,6 +45,7 @@ class CardService:
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
         self._repo = CardRepository(db)
+        self._statements = CardStatementRepository(db)
 
     async def list_cards(self, user_id: UUID) -> list[CardResponse]:
         cards = await self._repo.list_by_user(user_id)
@@ -51,6 +60,27 @@ class CardService:
                 status_code=status.HTTP_404_NOT_FOUND,
             )
         return card
+
+    async def get_statement_for_date(
+        self, card_id: UUID, user_id: UUID, expense_date: date
+    ) -> CardStatementForDateResponse:
+        """Tell where a purchase would go without creating the statement."""
+        card = await self._get_owned_card(card_id, user_id)
+        year, month = resolve_statement_period(expense_date, card.closing_day)
+        period = StatementPeriod(card.id, year, month)
+        statement = (await self._statements.get_by_periods(user_id, [period])).get(period)
+        if statement is not None:
+            closing_date, due_date = statement.closing_date, statement.due_date
+        else:
+            closing_date = compute_closing_date(year, month, card.closing_day)
+            due_date = compute_due_date(year, month, card.closing_day, card.due_day)
+        return CardStatementForDateResponse(
+            statement_year=year,
+            statement_month=month,
+            closing_date=closing_date,
+            due_date=due_date,
+            status=statement.status if statement is not None else "open",  # type: ignore[arg-type]
+        )
 
     async def create_card(self, user_id: UUID, payload: CardCreateRequest) -> CardResponse:
         _validate_color_token(payload.color_token)

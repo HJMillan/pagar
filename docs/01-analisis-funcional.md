@@ -112,9 +112,10 @@
 
 ### RF-08 — Importación CSV (Etapa 6)
 
-* **RF-08.1 Plantilla propia descargable:** El usuario descarga desde la app una plantilla CSV con los encabezados exactos esperados por **pag.ar**.
+* **RF-08.1 Plantilla propia descargable:** El usuario descarga desde la app una plantilla CSV en español y con formato argentino (`;`, `DD/MM/AAAA` y coma decimal).
 * **RF-08.2 Alcance acotado:** Permite importar **gastos simples** en `ARS` y `USD` (no planes de cuotas ni resúmenes históricos complejos).
 * **RF-08.3 Validación todo-o-nada:** El backend valida estructura, tipos, referencias (categorías, etiquetas, tarjetas) y reglas de negocio en **todo el archivo** antes de escribir en base de datos. Si existe al menos un error, no se importa ninguna fila y se devuelve el detalle exacto por número de fila y columna.
+* **RF-08.4 Ida y vuelta:** lo que exporta «Exportar CSV» (RF-16) se puede volver a importar sin modificarlo.
 
 ### RF-09 — Home público (`/`)
 

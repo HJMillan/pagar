@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, ChevronDown, Save, X } from "lucide-react";
 import { flushSync } from "react-dom";
@@ -27,7 +27,11 @@ import {
   USD_SETTLEMENT_LABELS,
 } from "@/config/tokens";
 import { useUserSettings } from "@/features/auth/useAuth";
-import { useCards } from "@/features/cards/useCards";
+import {
+  type CardStatementForDate,
+  useCards,
+  useStatementForDate,
+} from "@/features/cards/useCards";
 import { ExpensePreview } from "@/features/expenses/ExpensePreview";
 import { ParentExpenseField } from "@/features/expenses/ParentExpenseField";
 import {
@@ -37,18 +41,21 @@ import {
   type ExpenseTemplate,
   type Tag,
   useCreateExpenseMutation,
+  useExpenseSuggestion,
   useUpdateExpenseMutation,
 } from "@/features/expenses/useExpenses";
 import { cn } from "@/lib/utils";
 import {
   formatMonthAr,
   getCurrentMonthAr,
+  formatDateAr,
   getTodayArIso,
   isValidPositiveDecimal,
   MAX_EXCHANGE_RATE,
   normalizeDecimalInput,
   toDecimalInput,
 } from "@/utils/format";
+import { useDebouncedValue } from "@/utils/useDebouncedValue";
 
 const expenseFormSchema = z
   .object({
@@ -195,6 +202,15 @@ function getFormDescription(
     : "La conversión y los impuestos se calculan solos. Los ves abajo mientras completás los datos.";
 }
 
+function describeStatement(statement: CardStatementForDate): string {
+  const month = formatMonthAr(
+    `${statement.statement_year}-${String(statement.statement_month).padStart(2, "0")}`,
+  );
+  return statement.status === "paid"
+    ? `El resumen de ${month} ya está pagado. Reabrilo para cargar esta compra.`
+    : `Entra en el resumen de ${month}: cierra el ${formatDateAr(statement.closing_date)} y vence el ${formatDateAr(statement.due_date)}.`;
+}
+
 interface ExpenseFormPanelProps {
   categories: Category[];
   tags: Tag[];
@@ -220,6 +236,8 @@ export function ExpenseFormPanel({
   const defaultCurrency = settingsQuery.data?.default_currency ?? "ARS";
   const [enabledRuleIds, setEnabledRuleIds] = useState<string[] | null>(null);
   const [showMore, setShowMore] = useState(false);
+  /** Fields that the person filled in, so a suggestion does not replace them. */
+  const chosenFields = useRef(new Set<"category" | "payment">());
 
   const {
     register,
@@ -239,6 +257,7 @@ export function ExpenseFormPanel({
       reset(values);
       setEnabledRuleIds(ruleIds);
       setShowMore(hasMoreOptions(values));
+      chosenFields.current.clear();
     };
     if (editingExpense) {
       fill(
@@ -280,6 +299,36 @@ export function ExpenseFormPanel({
     entry_type: currentEntryType,
     payment_method: currentPaymentMethod,
   } = values;
+
+  const isBlankForm = !editingExpense && !repeatedExpense && !selectedTemplate;
+  const concept = useDebouncedValue(values.concept.trim(), 300);
+  const { data: suggestion } = useExpenseSuggestion(isBlankForm ? concept : "");
+  useEffect(() => {
+    if (!isBlankForm || suggestion === undefined) return;
+    // Without a match, the values of a previous one go away too
+    if (!chosenFields.current.has("category")) {
+      setValue("category_id", suggestion?.category_id ?? "");
+    }
+    if (!chosenFields.current.has("payment")) {
+      setValue("payment_method", suggestion?.payment_method ?? "debit");
+      setValue("card_id", suggestion?.card_id ?? "");
+    }
+  }, [isBlankForm, suggestion, setValue]);
+  const suggestedCategory = categories.find(
+    (category) => category.id === suggestion?.category_id && category.id === values.category_id,
+  );
+  const suggestedValues = [
+    suggestedCategory?.name,
+    suggestion && suggestion.payment_method === currentPaymentMethod
+      ? PAYMENT_METHOD_LABELS[currentPaymentMethod]
+      : undefined,
+  ].filter(Boolean);
+
+  const activeCard = cardsQuery.data?.find((card) => card.id === values.card_id);
+  const { data: statement } = useStatementForDate(
+    currentPaymentMethod === "credit_card" && activeCard ? activeCard.id : "",
+    values.expense_date,
+  );
 
   const toggleTag = (tagId: string) => {
     const next = selectedTagIds.includes(tagId)
@@ -407,7 +456,9 @@ export function ExpenseFormPanel({
               <Label htmlFor="expense-category">Categoría</Label>
               <Select
                 id="expense-category"
-                {...register("category_id")}
+                {...register("category_id", {
+                  onChange: () => chosenFields.current.add("category"),
+                })}
               >
                 <option value="">Sin categoría</option>
                 {categories.map((cat) => (
@@ -430,7 +481,9 @@ export function ExpenseFormPanel({
                       type="radio"
                       value={method}
                       className="absolute inset-0 size-full cursor-pointer opacity-0"
-                      {...register("payment_method")}
+                      {...register("payment_method", {
+                        onChange: () => chosenFields.current.add("payment"),
+                      })}
                     />
                     {PAYMENT_METHOD_LABELS[method]}
                   </label>
@@ -444,7 +497,9 @@ export function ExpenseFormPanel({
                 <Select
                   id="expense-card"
                   {...fieldErrorProps("expense-card", errors.card_id)}
-                  {...register("card_id")}
+                  {...register("card_id", {
+                    onChange: () => chosenFields.current.add("payment"),
+                  })}
                 >
                   <option value="">Seleccioná una tarjeta</option>
                   {(cardsQuery.data ?? []).map((card) => (
@@ -454,7 +509,18 @@ export function ExpenseFormPanel({
                   ))}
                 </Select>
                 <FieldError fieldId="expense-card" message={errors.card_id?.message} />
+                {statement ? (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {describeStatement(statement)}
+                  </p>
+                ) : null}
               </div>
+            ) : null}
+
+            {suggestedValues.length > 0 ? (
+              <p role="status" className="text-sm text-muted-foreground sm:col-span-2">
+                Como en tu último «{concept}»: {suggestedValues.join(" y ")}. Podés cambiarlo.
+              </p>
             ) : null}
           </div>
 

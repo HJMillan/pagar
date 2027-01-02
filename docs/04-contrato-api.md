@@ -129,8 +129,9 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | `DELETE` | `/expenses/{id}` | `user` | Soft-delete (`deleted_at`). Bloqueado si su resumen está `paid` o si es la cuota de un plan. |
 | `POST` | `/expenses/{id}/restore` | `user` | Recupera un gasto eliminado, sin recalcularlo (`RN-08`). Si no está eliminado, lo devuelve como está. |
 | `POST` | `/expenses/{id}/repeat` | `user` | Clona un gasto o reintegro con fecha de hoy (`America/Argentina/Buenos_Aires`), cotización BNA vigente y los mismos cargos (`RN-10`). |
-| `GET` | `/expenses/import/template` | `user` | Descarga la plantilla CSV oficial de **pag.ar**. |
-| `POST` | `/expenses/import/csv` | `user` | Importa gastos simples desde CSV (`multipart/form-data`) con validación **todo-o-nada**. |
+| `GET` | `/expenses/suggestion` | `user` | Param `concept`. Categoría, medio de pago y tarjeta del último gasto con ese concepto, o `null` (`RN-10`). |
+| `GET` | `/expenses/import/template` | `user` | Descarga la plantilla CSV oficial de **pag.ar**, en formato argentino (`RN-10`). |
+| `POST` | `/expenses/import/csv` | `user` | Importa gastos simples desde la plantilla o desde un CSV exportado (`multipart/form-data`) con validación **todo-o-nada**. |
 
 #### Ejemplo: `POST /api/v1/expenses/preview` (Servicio digital exterior con USD propios)
 
@@ -204,14 +205,16 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
     "details": {
       "total_rows": 15,
       "errors": [
-        { "row": 4, "column": "amount", "reason": "Debe ser un decimal positivo." },
-        { "row": 11, "column": "category_name", "reason": "La categoría 'Viajes' no existe." }
+        { "row": 4, "column": "monto_original", "reason": "Debe ser un decimal positivo." },
+        { "row": 11, "column": "categoria", "reason": "La categoría 'Viajes' no existe." }
       ]
     },
     "request_id": "req_01J..."
   }
 }
 ```
+
+*(`column` es el encabezado tal como está escrito en el archivo.)*
 
 ### 3.5 Plantillas de carga rápida (`Expense Templates`)
 
@@ -237,6 +240,7 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 | --- | --- | --- | --- |
 | `GET` / `POST` | `/cards` | `user` | Lista o crea tarjeta de crédito. |
 | `PUT` / `DELETE` | `/cards/{id}` | `user` | Edita o realiza soft-delete. |
+| `GET` | `/cards/{id}/statement-for-date` | `user` | Param `expense_date`. Resumen en el que entra una compra de esa fecha: período, cierre, vencimiento y estado. No lo crea. |
 | `GET` | `/card-statements` | `user` | Lista resúmenes filtrables por `card_id`, `year`, `month`, `status`. Primero los que faltan pagar, por vencimiento más cercano; después los pagados, del más reciente al más antiguo. |
 | `GET` | `/card-statements/{id}` | `user` | Detalle del resumen y sus gastos incluidos. |
 | `POST` | `/card-statements/{id}/confirm` | `user` | Confirma `official_exchange_rate` del resumen y recalcula gastos USD `pending_confirmation` → `confirmed`. |
@@ -292,7 +296,7 @@ Todas las respuestas de error (`4xx` y `5xx`) comparten exactamente la misma est
 
 | Método | Ruta | Auth | Descripción |
 | --- | --- | --- | --- |
-| `GET` | `/dashboard/summary` | `user` | KPIs, comparación mes anterior, desglose por categoría, evolución diaria, evolución mensual y últimos gastos. Params: `year`, `month`, `view_mode` (`accrual` \| `cash`). |
+| `GET` | `/dashboard/summary` | `user` | KPIs, comparación mes anterior, desglose por categoría, evolución diaria, evolución mensual, últimos gastos y, en el mes en curso, `month_remaining` (`RN-19`; `null` en los demás). Params: `year`, `month`, `view_mode` (`accrual` \| `cash`). |
 | `GET` | `/statistics` | `user` | Agregados históricos filtrables por `date_from`, `date_to`, `category_id`, `currency`, `payment_method`, `expense_origin`, `card_id`, `search`, `view_mode`. |
 
 #### Ejemplo: `GET /api/v1/dashboard/summary?year=2026&month=12&view_mode=accrual`

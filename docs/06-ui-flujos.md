@@ -37,6 +37,7 @@
 ### 2.1 Dashboard (`/dashboard`)
 * **Controles globales en cabecera:** selector de mes/año y toggle **Devengado / Caja**. Arranca en la vista elegida en Ajustes y pide los datos una sola vez, cuando ya la conoce (igual en Estadísticas, Presupuestos e Ingresos).
 * **Vista activa explicada:** bajo el título se dice en una frase qué muestra la vista elegida (igual en Estadísticas, Presupuestos e Ingresos).
+* **«Te queda este mes»:** primera tarjeta, solo en el mes en curso. Muestra el resultado y las cuatro líneas que lo forman (`RN-19`). Sin ingresos cargados, en lugar del resultado invita a cargarlos; en una cuenta sin datos no aparece.
 * **Tarjetas KPI:**
   * «Total del mes»: total equivalente en ARS + variación vs. mes anterior. En el mes en curso compara los mismos días y los indica: «(del 1 al 15)».
   * «Gastos en pesos»: los hechos directamente en ARS.
@@ -47,7 +48,7 @@
 * **Estados:** skeleton de carga, estado vacío con CTA «Registrar mi primer gasto» y manejo de error con reintento.
 
 ### 2.2 Gastos (`/expenses`)
-* **Barra de acciones:** «Nuevo gasto», «Desde plantilla», «Importar CSV» y buscador por concepto.
+* **Barra de acciones:** «Nuevo gasto» y el menú «Más acciones» (Plantillas, Importar CSV y Exportar CSV), que se maneja también con el teclado. El buscador por concepto está en el listado.
 * **Panel de filtros:** rango de fechas o mes/año, categoría, etiqueta, moneda, medio de pago, origen USD, liquidación USD, tarjeta, estado y modo Devengado/Caja. Etiqueta, tarjeta, estado, tipo, moneda, origen y liquidación USD se abren con el botón «Filtros», que indica cuántos hay activos.
 * **Período inicial:** abre en el mes actual y en Devengado, para que las cuotas futuras no aparezcan primero. Si no hay resultados, ofrece «Buscar en todas las fechas».
 * **Filtros recordados:** se conservan al ir a otra pantalla y volver; se olvidan al recargar o cerrar sesión. «Exportar CSV» usa los mismos.
@@ -58,9 +59,11 @@
   * A la vista quedan **monto, concepto, categoría y medio de pago** (más la tarjeta, si se paga con una). Moneda, fecha, datos de USD, tipo de movimiento, etiquetas y notas están en **«Más opciones»**, que se abre sola cuando alguno de esos datos ya tiene valor o tiene un error.
   * Si se selecciona **`USD`**, despliega: `expense_origin`, `usd_settlement`, cotización BNA sugerida (con fecha y aviso si es de día hábil anterior), opción de sobrescribir cotización manualmente y **lista de impuestos sugeridos activables/desactivables**.
   * Muestra en vivo la **vista previa calculada por el backend** (`POST /api/v1/expenses/preview`), desglosando capital USD, cada impuesto en ARS y total equivalente en ARS. No hay que pulsar nada: se pide medio segundo después de dejar de escribir, para no pasar el límite de pedidos.
+  * Al escribir un concepto ya usado, completa **categoría, medio de pago y tarjeta** con los del último gasto igual y lo avisa. No toca lo que la persona ya eligió, ni se aplica al editar, repetir o usar una plantilla.
+  * Al elegir una tarjeta, dice **en qué resumen entra** la compra, cuándo cierra y cuándo vence. Si ese resumen ya está pagado, avisa que hay que reabrirlo.
   * En un reintegro, el **gasto original** se elige con un buscador por concepto (desde 2 letras, 5 resultados con fecha y monto). Si ese gasto se eliminó, se avisa y se puede quitar el vínculo.
 * **Gestión de plantillas:** drawer o modal para elegir, crear, editar o borrar plantillas de carga rápida.
-* **Modal de importación CSV:** enlace para descargar la plantilla oficial, selector de archivo y tabla de errores detallados por fila/columna si falla la validación todo-o-nada.
+* **Modal de importación CSV:** formato esperado, aviso de que importar suma gastos nuevos, enlace para descargar la plantilla oficial, selector de archivo y tabla de errores detallados por fila/columna si falla la validación todo-o-nada.
 
 ### 2.3 Tarjetas, resúmenes y cuotas (`/cards`)
 Organizada en tres pestañas claras:
@@ -129,7 +132,7 @@ flowchart TD
 
 ### 3.3 Carga rápida (Plantillas) y Repetir gasto
 
-* **Plantilla:** Usuario pulsa «Desde plantilla» → selecciona una de `expense_templates` → el formulario se precarga → si es USD dispara `POST /expenses/preview` con la cotización vigente → usuario revisa y guarda.
+* **Plantilla:** Usuario pulsa «Más acciones» → «Plantillas» → selecciona una de `expense_templates` → el formulario se precarga → si es USD dispara `POST /expenses/preview` con la cotización vigente → usuario revisa y guarda.
 * **Repetir:** Usuario pulsa «Repetir» en un gasto existente → el formulario se precarga con sus datos y fecha de hoy (`America/Argentina/Buenos_Aires`) → ajusta lo que necesite y guarda (`POST /expenses`, cotización BNA actual). Si la tarjeta fue eliminada, la pantalla pide elegir otra. `POST /expenses/{id}/repeat` aplica las mismas reglas sin pasar por el formulario.
 
 ### 3.4 Importación CSV (todo-o-nada)

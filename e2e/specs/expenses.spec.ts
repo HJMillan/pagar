@@ -41,7 +41,8 @@ test("expenses flow: create with preview, edit, repeat, template, delete, reload
   await expect(page.getByText("2 gastos encontrados")).toBeVisible();
 
   // Create template and use it to prefill a new expense
-  await page.getByRole("button", { name: /plantillas/i }).click();
+  await page.getByRole("button", { name: "Más acciones" }).click();
+  await page.getByRole("menuitem", { name: "Plantillas" }).click();
   await page.getByLabel("Nombre", { exact: true }).fill("Café oficina");
   await page.getByLabel("Concepto", { exact: true }).fill("Café espresso");
   await page.getByLabel("Monto sugerido").fill("3500.00");

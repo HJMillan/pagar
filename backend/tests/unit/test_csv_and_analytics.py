@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -5,6 +6,7 @@ import pytest
 from app.core.errors import AppError, ErrorCode
 from app.schemas.csv_import import CsvRowError
 from app.services.analytics_service import compute_comparison
+from app.services.csv_format import restore_csv_cell, sanitize_csv_cell
 from app.services.csv_import_service import (
     ParsedCsvRow,
     build_template_csv,
@@ -14,7 +16,7 @@ from app.services.csv_import_service import (
 
 def test_template_csv_parses_cleanly() -> None:
     content = build_template_csv().encode("utf-8")
-    rows, errors = parse_and_validate_csv_rows(content, max_file_bytes=1024 * 1024, max_rows=100)
+    rows, errors, _ = parse_and_validate_csv_rows(content, max_file_bytes=1024 * 1024, max_rows=100)
     assert errors == []
     assert len(rows) == 2
     assert rows[0].currency == "ARS"
@@ -38,7 +40,7 @@ def test_csv_collects_multiple_row_errors() -> None:
         "bad-date,Cafe,-10,ARS,debit,,,,,,,\n"
         "2026-12-10,Steam,50,USD,credit_card,,,,,,,\n"
     )
-    rows, errors = parse_and_validate_csv_rows(
+    rows, errors, _ = parse_and_validate_csv_rows(
         csv_text.encode("utf-8"), max_file_bytes=1024 * 1024, max_rows=100
     )
     assert rows == []
@@ -94,7 +96,7 @@ def test_csv_rejects_non_finite_out_of_range_and_long_notes() -> None:
         "2026-12-02,NaN,NaN,ARS,cash,,,,,,,\n"
         "2026-12-03,Huge,99999999999999.00,ARS,cash,,,,,,,\n"
     )
-    rows, errors = parse_and_validate_csv_rows(
+    rows, errors, _ = parse_and_validate_csv_rows(
         csv_text.encode("utf-8"), max_file_bytes=1024 * 1024, max_rows=100
     )
     assert rows == []
@@ -121,10 +123,13 @@ CSV_HEADER = (
 )
 
 
-def _parse(rows: str) -> tuple[list[ParsedCsvRow], list[CsvRowError]]:
-    return parse_and_validate_csv_rows(
-        (CSV_HEADER + rows).encode("utf-8"), max_file_bytes=1024 * 1024, max_rows=100
+def _parse(
+    rows: str, *, header: str = CSV_HEADER
+) -> tuple[list[ParsedCsvRow], list[CsvRowError]]:
+    parsed = parse_and_validate_csv_rows(
+        (header + rows).encode("utf-8"), max_file_bytes=1024 * 1024, max_rows=100
     )
+    return parsed.rows, parsed.errors
 
 
 @pytest.mark.parametrize(
@@ -182,3 +187,52 @@ def test_csv_unreadable_file_is_a_format_error(notes: str) -> None:
     with pytest.raises(AppError) as exc_info:
         _parse(f"2026-12-10,Cafe,10,ARS,debit,,,,,,,{notes}\n")
     assert exc_info.value.code == ErrorCode.CSV_INVALID_FORMAT
+
+
+AR_HEADER = (
+    "Fecha gasto;Concepto;Monto original;Moneda;Medio pago;Categoría;Etiquetas;Tarjeta;"
+    "Origen USD;Liquidación USD;Cotización base;Notas;tipo;estado;impuestos_ars\n"
+)
+
+
+@pytest.mark.parametrize("raw", ["05/01/2027", "5/1/2027", "2027-01-05"])
+def test_csv_reads_the_argentine_format(raw: str) -> None:
+    rows, errors = _parse(
+        f"{raw};Steam;12,50;usd;debito;;Mensual | Viajes;;Servicio digital exterior;"
+        "dólares propios;1.000,5000;;Reintegro;Confirmado;0,00\n",
+        header=AR_HEADER,
+    )
+    assert errors == []
+    row = rows[0]
+    assert (row.expense_date, row.amount) == (date(2027, 1, 5), Decimal("12.50"))
+    assert (row.currency, row.payment_method, row.entry_type) == ("USD", "debit", "refund")
+    assert (row.expense_origin, row.usd_settlement) == ("foreign_digital_service", "own_usd")
+    assert row.manual_exchange_rate == Decimal("1000.5")
+    assert (row.charges_ars, row.tag_names) == (Decimal("0.00"), ["Mensual", "Viajes"])
+
+
+def test_csv_errors_name_the_columns_as_the_file_does() -> None:
+    rows, errors = _parse(
+        "31/02/2027;Café;10;ARS;cheque;;;;;;;;Préstamo;;\n"
+        "05/01/2027;Notebook (2/12);10;ARS;Tarjeta de crédito;;;;;;;;Gasto;Anulado;-1\n"
+        "05/01/2027;Café;10;ARS;Efectivo;;;;;;;con leche;;;;grande\n",
+        header=AR_HEADER,
+    )
+    assert rows == []
+    assert [(err.row, err.column) for err in errors] == [
+        (2, "Fecha gasto"),
+        (2, "Medio pago"),
+        (2, "tipo"),
+        (3, "Tarjeta"),
+        (3, "estado"),
+        (3, "impuestos_ars"),
+        (4, "impuestos_ars"),
+    ]
+    assert "DD/MM/AAAA" in errors[0].reason
+    assert "Débito" in errors[1].reason
+    assert "punto y coma" in errors[-1].reason
+
+
+@pytest.mark.parametrize("text", ["=SUM(1,2)", "-100", "@casa", "'comillas'", "Café", ""])
+def test_csv_import_undoes_the_formula_protection(text: str) -> None:
+    assert restore_csv_cell(sanitize_csv_cell(text)) == text

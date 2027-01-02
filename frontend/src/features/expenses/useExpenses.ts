@@ -37,6 +37,7 @@ export const EXPENSE_QUERY_KEYS = {
   expensesList: (filters: ExpenseFilters) => ["expenses", filters] as const,
   expenseDetail: (id: string) => ["expenses", "detail", id] as const,
   expenseSearch: (search: string) => ["expenses", "search", search] as const,
+  suggestion: (concept: string) => ["expenses", "suggestion", concept] as const,
   preview: (payload: ExpensePreviewPayload | null) => ["expense-preview", payload] as const,
   categories: ["categories"] as const,
   tags: ["tags"] as const,
@@ -122,6 +123,23 @@ export function useExpenses(filters: ExpenseFilters) {
         throw new Error(extractApiErrorMessage(error, "No se pudieron cargar los gastos."));
       }
       return data;
+    },
+  });
+}
+
+/** What the last expense with this concept had. Without a concept it does not ask. */
+export function useExpenseSuggestion(concept: string) {
+  return useQuery({
+    queryKey: EXPENSE_QUERY_KEYS.suggestion(concept),
+    enabled: concept !== "",
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/expenses/suggestion", {
+        params: { query: { concept } },
+      });
+      if (error) {
+        throw new Error(extractApiErrorMessage(error, "No se pudo buscar un gasto parecido."));
+      }
+      return data ?? null;
     },
   });
 }

@@ -77,7 +77,10 @@ for (const { name, viewport } of SCREENS) {
       await page.getByRole("button", { name: /más opciones/i }).click();
       problems.push(...(await findProblems(page, "expense form")));
       await openPage(page, "/expenses");
-      await page.getByRole("button", { name: /plantillas/i }).click();
+      await page.getByRole("button", { name: "Más acciones" }).click();
+      await expect(page.getByRole("menuitem", { name: "Importar CSV" })).toBeVisible();
+      problems.push(...(await findProblems(page, "actions menu")));
+      await page.getByRole("menuitem", { name: "Plantillas" }).click();
       await expect(page.getByLabel("Monto sugerido")).toBeVisible();
       problems.push(...(await findProblems(page, "templates")));
 

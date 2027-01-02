@@ -70,6 +70,19 @@ class MonthlyBalanceSummary(BaseModel):
     income_count: int
 
 
+class MonthRemainingSummary(BaseModel):
+    """What is left of this month's income. It does not depend on the view mode."""
+
+    income_ars: str
+    paid_without_card_ars: str
+    card_statements_ars: str
+    pending_recurring_ars: str
+    remaining_ars: str
+    recurring_without_rate_count: int = Field(
+        description="Pending recurring expenses in USD left out because there is no stored rate."
+    )
+
+
 class DashboardSummaryResponse(BaseModel):
     period: DashboardPeriod
     totals: DashboardTotals
@@ -79,6 +92,9 @@ class DashboardSummaryResponse(BaseModel):
     monthly_evolution: list[MonthlyEvolutionPoint]
     recent_expenses: list[ExpenseResponse]
     balance: MonthlyBalanceSummary | None = None
+    month_remaining: MonthRemainingSummary | None = Field(
+        default=None, description="Only for the current month."
+    )
     budget_alerts: list[BudgetStatusResponse] = Field(default_factory=list)
     upcoming_due_dates: list[DueCalendarItem] = Field(default_factory=list)
     due_alerts_count: int = 0

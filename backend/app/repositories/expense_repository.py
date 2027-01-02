@@ -38,6 +38,12 @@ class StatementTotals(NamedTuple):
     active_count: int
 
 
+class RecurringCycle(NamedTuple):
+    due_date: date
+    amount: Decimal
+    currency: str
+
+
 class ExpenseGroup(NamedTuple):
     """Expenses added up by month, category, currency and origin. Refunds subtract."""
 
@@ -335,6 +341,69 @@ class ExpenseRepository:
             .order_by(last_date.desc(), func.max(Expense.created_at).desc())
         )
         return [ExpenseGroup(*row) for row in (await self._db.execute(stmt)).all()]
+
+    async def sum_without_card(self, user_id: UUID, date_from: date, date_to: date) -> Decimal:
+        """Net total of the expenses dated in the range that no card statement includes."""
+        stmt = select(func.coalesce(func.sum(_signed(Expense.total_ars)), Decimal("0.00"))).where(
+            Expense.user_id == user_id,
+            Expense.deleted_at.is_(None),
+            Expense.status != "cancelled",
+            Expense.payment_method != "credit_card",
+            Expense.expense_date.between(date_from, date_to),
+        )
+        return (await self._db.execute(stmt)).scalar_one()
+
+    async def get_latest_with_concept(self, concept: str, user_id: UUID) -> Expense | None:
+        """Return the most recent expense with that concept, whatever its capital letters."""
+        stmt = (
+            select(Expense)
+            .where(
+                Expense.user_id == user_id,
+                Expense.deleted_at.is_(None),
+                Expense.status != "cancelled",
+                Expense.entry_type == "expense",
+                func.lower(Expense.concept) == func.lower(concept),
+            )
+            .order_by(Expense.expense_date.desc(), Expense.created_at.desc())
+            .limit(1)
+        )
+        return (await self._db.execute(stmt)).scalar_one_or_none()
+
+    async def list_last_two_cycles(
+        self, recurring_ids: Collection[UUID], user_id: UUID
+    ) -> dict[UUID, list[RecurringCycle]]:
+        """Return the last two registered cycles of each recurring expense, latest first."""
+        ranked = (
+            select(
+                Expense.recurring_expense_id.label("recurring_id"),
+                Expense.recurring_due_date.label("due_date"),
+                Expense.amount,
+                Expense.currency,
+                func.row_number()
+                .over(
+                    partition_by=Expense.recurring_expense_id,
+                    order_by=Expense.recurring_due_date.desc(),
+                )
+                .label("position"),
+            )
+            .where(
+                Expense.user_id == user_id,
+                Expense.recurring_expense_id.in_(recurring_ids),
+                Expense.recurring_due_date.is_not(None),
+                Expense.deleted_at.is_(None),
+                Expense.status != "cancelled",
+            )
+            .subquery()
+        )
+        stmt = (
+            select(ranked.c.recurring_id, ranked.c.due_date, ranked.c.amount, ranked.c.currency)
+            .where(ranked.c.position <= 2)
+            .order_by(ranked.c.recurring_id, ranked.c.position)
+        )
+        cycles: dict[UUID, list[RecurringCycle]] = {}
+        for recurring_id, *cycle in (await self._db.execute(stmt)).all():
+            cycles.setdefault(recurring_id, []).append(RecurringCycle(*cycle))
+        return cycles
 
     async def replace_tags(self, expense_id: UUID, tag_ids: list[UUID]) -> None:
         await self._db.execute(delete(ExpenseTag).where(ExpenseTag.expense_id == expense_id))

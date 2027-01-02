@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
+from typing import NamedTuple
 from uuid import UUID, uuid4
 
 from fastapi import status
@@ -21,6 +22,7 @@ from app.core.money import (
     format_decimal_str,
     round_money,
     round_rate,
+    signed_expense_value,
 )
 from app.models.expense import Expense, ExpenseCharge, ExpenseTag
 from app.repositories.card_repository import CardRepository
@@ -35,30 +37,26 @@ from app.schemas.csv_import import CsvImportResponse, CsvRowError
 from app.schemas.expense import MAX_NOTES_LENGTH
 from app.services.card_calculator import compute_due_date, resolve_statement_period
 from app.services.card_statement_service import CardStatementService
+from app.services.csv_format import (
+    CSV_DELIMITER,
+    CSV_HEADERS,
+    ENTRY_TYPE_LABELS,
+    NO_CATEGORY,
+    ORIGIN_LABELS,
+    PAYMENT_LABELS,
+    SETTLEMENT_LABELS,
+    STATUS_LABELS,
+    TAG_SEPARATOR,
+    find_code,
+    find_header,
+    format_csv_decimal,
+    normalize_text,
+    restore_csv_cell,
+)
 from app.services.expense_service import build_expense_details
 from app.services.tax_calculator import calculate_expense_taxes
 
-CSV_COLUMNS: tuple[str, ...] = (
-    "expense_date",
-    "concept",
-    "amount",
-    "currency",
-    "payment_method",
-    "category_name",
-    "tag_names",
-    "card_name",
-    "expense_origin",
-    "usd_settlement",
-    "manual_exchange_rate",
-    "notes",
-)
-
 VALID_CURRENCIES = frozenset({"ARS", "USD"})
-VALID_PAYMENT_METHODS = frozenset({"cash", "debit", "transfer_wallet", "credit_card"})
-VALID_ORIGINS = frozenset(
-    {"local_usd", "foreign_goods_travel", "foreign_digital_service", "exempt"}
-)
-VALID_SETTLEMENTS = frozenset({"own_usd", "ars_card"})
 
 
 @dataclass(frozen=True)
@@ -76,45 +74,66 @@ class ParsedCsvRow:
     usd_settlement: str | None
     manual_exchange_rate: Decimal | None
     notes: str | None
+    entry_type: str = "expense"
+    charges_ars: Decimal | None = None
+
+
+class ParsedCsv(NamedTuple):
+    rows: list[ParsedCsvRow]
+    errors: list[CsvRowError]
+    headers: dict[str, str]
+    """The name that the file gives to each column."""
 
 
 def build_template_csv() -> str:
     buffer = io.StringIO()
-    writer = csv.writer(buffer)
-    writer.writerow(CSV_COLUMNS)
+    writer = csv.writer(buffer, delimiter=CSV_DELIMITER)
+    writer.writerow(CSV_HEADERS.values())
     writer.writerow(
         [
-            "2026-12-15",
+            "15/12/2026",
             "Supermercado Día",
-            "12500.50",
+            "12500,50",
             "ARS",
-            "debit",
+            PAYMENT_LABELS["debit"],
             "Alimentación",
             "Mensual",
             "",
             "",
             "",
             "",
-            "Ejemplo en ARS",
+            "Ejemplo en pesos",
         ]
     )
     writer.writerow(
         [
-            "2026-12-16",
+            "16/12/2026",
             "Steam",
-            "100.00",
+            "100,00",
             "USD",
-            "debit",
+            PAYMENT_LABELS["debit"],
             "Entretenimiento",
             "",
             "",
-            "foreign_digital_service",
-            "own_usd",
-            "1000.0000",
-            "Ejemplo en USD con cotización manual",
+            ORIGIN_LABELS["foreign_digital_service"],
+            SETTLEMENT_LABELS["own_usd"],
+            "1000,0000",
+            "Ejemplo en dólares con cotización manual",
         ]
     )
     return buffer.getvalue()
+
+
+_DATE_AR_RE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})", re.ASCII)
+
+
+def _parse_date(raw: str) -> date:
+    """Read DD/MM/YYYY, or YYYY-MM-DD. Raise ValueError otherwise."""
+    match = _DATE_AR_RE.fullmatch(raw)
+    if match:
+        day, month, year = map(int, match.groups())
+        return date(year, month, day)
+    return date.fromisoformat(raw)
 
 
 # "1234", "1234,56", "1.234.567" and "1.234,56", or "1234.56" with a decimal point.
@@ -123,10 +142,18 @@ _NUMBER_RE = re.compile(r"(?:\d+|[1-9]\d{0,2}(?:\.\d{3})+)(?:,\d+)?|\d+\.\d+", r
 _AMBIGUOUS_NUMBER_RE = re.compile(r"([1-9]\d{0,2})[.,](\d{3})", re.ASCII)
 
 
-def _parse_positive_decimal(
-    raw: str, *, max_value: Decimal, quant: Decimal, invalid_reason: str
+def _parse_decimal(
+    raw: str,
+    *,
+    max_value: Decimal,
+    quant: Decimal,
+    invalid_reason: str,
+    min_value: Decimal | None = None,
 ) -> Decimal:
-    """Return the rounded number, or raise ValueError with the reason to show in that row."""
+    """Return the rounded number, or raise ValueError with the reason to show in that row.
+
+    It must be positive unless `min_value` says otherwise.
+    """
     ambiguous = _AMBIGUOUS_NUMBER_RE.fullmatch(raw)
     if ambiguous:
         whole, rest = ambiguous.groups()
@@ -139,7 +166,7 @@ def _parse_positive_decimal(
     if "," in raw or raw.count(".") > 1:
         raw = raw.replace(".", "").replace(",", ".")
     value = Decimal(raw)
-    if value < quant or value > max_value:
+    if value < (quant if min_value is None else min_value) or value > max_value:
         raise ValueError(invalid_reason)
     return value.quantize(quant, rounding=ROUND_HALF_UP)
 
@@ -182,15 +209,60 @@ def _decode_csv(raw_bytes: bytes, *, max_file_bytes: int) -> str:
     return text_content
 
 
+def _read_export_columns(
+    row: dict[str, str], row_number: int, headers: dict[str, str]
+) -> tuple[str | None, Decimal | None, list[CsvRowError]]:
+    """Return the type and the taxes, which only come in a file that the app exported."""
+    errors: list[CsvRowError] = []
+    entry_type = find_code(row.get("entry_type", "") or "expense", ENTRY_TYPE_LABELS)
+    if entry_type is None:
+        errors.append(
+            CsvRowError(
+                row=row_number,
+                column=headers["entry_type"],
+                reason=f"Debe ser {' o '.join(ENTRY_TYPE_LABELS.values())}.",
+            )
+        )
+
+    if find_code(row.get("status", ""), STATUS_LABELS) == "cancelled":
+        errors.append(
+            CsvRowError(
+                row=row_number,
+                column=headers["status"],
+                reason="Es una cuota anulada y volvería a sumar. Quitá la fila del archivo.",
+            )
+        )
+
+    raw_charges = row.get("charges_ars", "")
+    charges_ars: Decimal | None = None
+    if raw_charges:
+        try:
+            charges_ars = _parse_decimal(
+                raw_charges,
+                min_value=Decimal("0"),
+                max_value=MAX_MONEY_AMOUNT,
+                quant=MONEY_QUANT,
+                invalid_reason="Si se indica, debe ser un decimal desde 0.",
+            )
+        except ValueError as exc:
+            errors.append(
+                CsvRowError(row=row_number, column=headers["charges_ars"], reason=str(exc))
+            )
+
+    return entry_type, charges_ars, errors
+
+
 @_unreadable_csv_as_app_error()
 def parse_and_validate_csv_rows(
     raw_bytes: bytes,
     *,
     max_file_bytes: int,
     max_rows: int,
-) -> tuple[list[ParsedCsvRow], list[CsvRowError]]:
+) -> ParsedCsv:
     text_content = _decode_csv(raw_bytes, max_file_bytes=max_file_bytes)
-    reader = csv.DictReader(io.StringIO(text_content))
+    header_line = text_content.partition("\n")[0]
+    delimiter = ";" if header_line.count(";") > header_line.count(",") else ","
+    reader = csv.DictReader(io.StringIO(text_content), delimiter=delimiter)
     if not reader.fieldnames:
         raise AppError(
             code=ErrorCode.CSV_INVALID_FORMAT,
@@ -198,8 +270,9 @@ def parse_and_validate_csv_rows(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         )
 
-    cleaned_headers = tuple(h.strip() for h in reader.fieldnames if h is not None)
-    missing = [col for col in CSV_COLUMNS if col not in cleaned_headers]
+    columns = {name: find_header(name) for name in reader.fieldnames}
+    headers = {column: name.strip() for name, column in columns.items() if column is not None}
+    missing = [header for column, header in CSV_HEADERS.items() if column not in headers]
     if missing:
         raise AppError(
             code=ErrorCode.CSV_INVALID_FORMAT,
@@ -220,7 +293,11 @@ def parse_and_validate_csv_rows(
                 message=f"El archivo supera el máximo permitido de {max_rows} filas.",
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             )
-        row = {k.strip(): (v.strip() if isinstance(v, str) else "") for k, v in raw.items() if k}
+        row = {
+            column: restore_csv_cell(cell.strip()) if isinstance(cell, str) else ""
+            for name, cell in raw.items()
+            if (column := columns.get(name)) is not None
+        }
         row_errors_before = len(errors)
 
         # DictReader keeps the cells beyond the last header under None.
@@ -228,10 +305,10 @@ def parse_and_validate_csv_rows(
             errors.append(
                 CsvRowError(
                     row=idx,
-                    column=cleaned_headers[-1],
+                    column=reader.fieldnames[-1].strip(),
                     reason=(
-                        "La fila tiene más celdas que columnas. Si un texto o un número "
-                        "lleva coma, ponelo entre comillas."
+                        "La fila tiene más celdas que columnas. Si un texto o un número lleva "
+                        f"{'punto y coma' if delimiter == ';' else 'coma'}, ponelo entre comillas."
                     ),
                 )
             )
@@ -239,13 +316,13 @@ def parse_and_validate_csv_rows(
         raw_date = row.get("expense_date", "")
         parsed_date: date | None = None
         try:
-            parsed_date = date.fromisoformat(raw_date)
+            parsed_date = _parse_date(raw_date)
         except ValueError:
             errors.append(
                 CsvRowError(
                     row=idx,
-                    column="expense_date",
-                    reason="Formato inválido. Usá YYYY-MM-DD.",
+                    column=headers["expense_date"],
+                    reason="Fecha inválida. Usá DD/MM/AAAA.",
                 )
             )
 
@@ -254,39 +331,39 @@ def parse_and_validate_csv_rows(
             errors.append(
                 CsvRowError(
                     row=idx,
-                    column="concept",
+                    column=headers["concept"],
                     reason="Es obligatorio y debe tener hasta 160 caracteres.",
                 )
             )
 
         parsed_amount: Decimal | None = None
         try:
-            parsed_amount = _parse_positive_decimal(
+            parsed_amount = _parse_decimal(
                 row.get("amount", ""),
                 max_value=MAX_MONEY_AMOUNT,
                 quant=MONEY_QUANT,
                 invalid_reason="Debe ser un decimal positivo.",
             )
         except ValueError as exc:
-            errors.append(CsvRowError(row=idx, column="amount", reason=str(exc)))
+            errors.append(CsvRowError(row=idx, column=headers["amount"], reason=str(exc)))
 
         currency = row.get("currency", "").upper()
         if currency not in VALID_CURRENCIES:
             errors.append(
                 CsvRowError(
                     row=idx,
-                    column="currency",
+                    column=headers["currency"],
                     reason="Debe ser ARS o USD.",
                 )
             )
 
-        payment_method = row.get("payment_method", "")
-        if payment_method not in VALID_PAYMENT_METHODS:
+        payment_method = find_code(row.get("payment_method", ""), PAYMENT_LABELS)
+        if payment_method is None:
             errors.append(
                 CsvRowError(
                     row=idx,
-                    column="payment_method",
-                    reason="Valores válidos: cash, debit, transfer_wallet, credit_card.",
+                    column=headers["payment_method"],
+                    reason=f"Valores válidos: {', '.join(PAYMENT_LABELS.values())}.",
                 )
             )
 
@@ -295,38 +372,37 @@ def parse_and_validate_csv_rows(
             errors.append(
                 CsvRowError(
                     row=idx,
-                    column="card_name",
-                    reason="Es obligatorio cuando payment_method es credit_card.",
+                    column=headers["card_name"],
+                    reason="Es obligatoria cuando el medio de pago es tarjeta de crédito.",
                 )
             )
 
-        expense_origin = row.get("expense_origin", "") or None
-        usd_settlement = row.get("usd_settlement", "") or None
+        raw_origin = row.get("expense_origin", "")
+        raw_settlement = row.get("usd_settlement", "")
+        expense_origin = find_code(raw_origin, ORIGIN_LABELS)
+        usd_settlement = find_code(raw_settlement, SETTLEMENT_LABELS)
         if currency == "USD":
-            if expense_origin not in VALID_ORIGINS:
+            if expense_origin is None:
                 errors.append(
                     CsvRowError(
                         row=idx,
-                        column="expense_origin",
-                        reason=(
-                            "Para USD debe ser local_usd, foreign_goods_travel, "
-                            "foreign_digital_service o exempt."
-                        ),
+                        column=headers["expense_origin"],
+                        reason=f"Para USD debe ser: {', '.join(ORIGIN_LABELS.values())}.",
                     )
                 )
-            if usd_settlement not in VALID_SETTLEMENTS:
+            if usd_settlement is None:
                 errors.append(
                     CsvRowError(
                         row=idx,
-                        column="usd_settlement",
-                        reason="Para USD debe ser own_usd o ars_card.",
+                        column=headers["usd_settlement"],
+                        reason=f"Para USD debe ser: {', '.join(SETTLEMENT_LABELS.values())}.",
                     )
                 )
-        elif currency == "ARS" and (expense_origin or usd_settlement):
+        elif currency == "ARS" and (raw_origin or raw_settlement):
             errors.append(
                 CsvRowError(
                     row=idx,
-                    column="expense_origin",
+                    column=headers["expense_origin"],
                     reason="Los gastos en ARS no deben incluir origen ni liquidación USD.",
                 )
             )
@@ -335,7 +411,7 @@ def parse_and_validate_csv_rows(
         parsed_manual_rate: Decimal | None = None
         if raw_manual_rate:
             try:
-                parsed_manual_rate = _parse_positive_decimal(
+                parsed_manual_rate = _parse_decimal(
                     raw_manual_rate,
                     max_value=MAX_EXCHANGE_RATE,
                     quant=RATE_QUANT,
@@ -343,23 +419,32 @@ def parse_and_validate_csv_rows(
                 )
             except ValueError as exc:
                 errors.append(
-                    CsvRowError(row=idx, column="manual_exchange_rate", reason=str(exc))
+                    CsvRowError(row=idx, column=headers["manual_exchange_rate"], reason=str(exc))
                 )
+
+        entry_type, charges_ars, export_errors = _read_export_columns(row, idx, headers)
+        errors += export_errors
 
         notes = row.get("notes", "") or None
         if notes is not None and len(notes) > MAX_NOTES_LENGTH:
             errors.append(
                 CsvRowError(
                     row=idx,
-                    column="notes",
+                    column=headers["notes"],
                     reason=f"Las notas no pueden superar {MAX_NOTES_LENGTH} caracteres.",
                 )
             )
 
         raw_tags = row.get("tag_names", "")
-        tag_names = [t.strip() for t in raw_tags.split("|") if t.strip()] if raw_tags else []
+        tag_names = [t.strip() for t in raw_tags.split(TAG_SEPARATOR) if t.strip()]
 
-        if len(errors) == row_errors_before and parsed_date is not None and parsed_amount:
+        if (
+            len(errors) == row_errors_before
+            and parsed_date is not None
+            and parsed_amount is not None
+            and payment_method is not None
+            and entry_type is not None
+        ):
             parsed_rows.append(
                 ParsedCsvRow(
                     row_number=idx,
@@ -371,10 +456,12 @@ def parse_and_validate_csv_rows(
                     category_name=row.get("category_name", "") or None,
                     tag_names=tag_names,
                     card_name=card_name,
-                    expense_origin=expense_origin if currency == "USD" else None,
-                    usd_settlement=usd_settlement if currency == "USD" else None,
+                    expense_origin=expense_origin,
+                    usd_settlement=usd_settlement,
                     manual_exchange_rate=parsed_manual_rate,
                     notes=notes,
+                    entry_type=entry_type,
+                    charges_ars=charges_ars,
                 )
             )
 
@@ -385,7 +472,7 @@ def parse_and_validate_csv_rows(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         )
 
-    return parsed_rows, errors
+    return ParsedCsv(parsed_rows, errors, headers)
 
 
 class CsvImportService:
@@ -402,7 +489,7 @@ class CsvImportService:
         self._statements = CardStatementService(db)
 
     async def import_csv(self, user_id: UUID, raw_bytes: bytes) -> CsvImportResponse:
-        parsed_rows, errors = parse_and_validate_csv_rows(
+        parsed_rows, errors, headers = parse_and_validate_csv_rows(
             raw_bytes,
             max_file_bytes=self._settings.csv_max_file_bytes,
             max_rows=self._settings.csv_max_rows,
@@ -435,17 +522,17 @@ class CsvImportService:
             category_id: UUID | None = None
             if item.category_name:
                 cat = categories_by_name.get(item.category_name.lower())
-                if cat is None:
+                if cat is not None:
+                    category_id = cat.id
+                elif normalize_text(item.category_name) != normalize_text(NO_CATEGORY):
                     errors.append(
                         CsvRowError(
                             row=item.row_number,
-                            column="category_name",
+                            column=headers["category_name"],
                             reason=f"La categoría '{item.category_name}' no existe.",
                         )
                     )
                     row_has_error = True
-                else:
-                    category_id = cat.id
 
             tag_ids: list[UUID] = []
             for t_name in item.tag_names:
@@ -454,7 +541,7 @@ class CsvImportService:
                     errors.append(
                         CsvRowError(
                             row=item.row_number,
-                            column="tag_names",
+                            column=headers["tag_names"],
                             reason=f"La etiqueta '{t_name}' no existe.",
                         )
                     )
@@ -469,7 +556,7 @@ class CsvImportService:
                     errors.append(
                         CsvRowError(
                             row=item.row_number,
-                            column="card_name",
+                            column=headers["card_name"],
                             reason=f"La tarjeta '{item.card_name}' no existe.",
                         )
                     )
@@ -494,10 +581,10 @@ class CsvImportService:
                         errors.append(
                             CsvRowError(
                                 row=item.row_number,
-                                column="manual_exchange_rate",
+                                column=headers["manual_exchange_rate"],
                                 reason=(
                                     "No hay cotización BNA disponible para esa fecha; "
-                                    "indicá manual_exchange_rate."
+                                    f"indicá {headers['manual_exchange_rate']}."
                                 ),
                             )
                         )
@@ -520,7 +607,7 @@ class CsvImportService:
                 except AppError as exc:
                     errors.append(
                         CsvRowError(
-                            row=item.row_number, column="expense_date", reason=exc.message
+                            row=item.row_number, column=headers["expense_date"], reason=exc.message
                         )
                     )
                     row_has_error = True
@@ -535,11 +622,26 @@ class CsvImportService:
                         exchange_rate=exchange_rate,
                         expense_origin=item.expense_origin,
                         usd_settlement=item.usd_settlement,
-                        enabled_rule_ids=None,
+                        enabled_rule_ids=set() if item.charges_ars == 0 else None,
                     )
                 except AppError as exc:
                     errors.append(
-                        CsvRowError(row=item.row_number, column="amount", reason=exc.message)
+                        CsvRowError(
+                            row=item.row_number, column=headers["amount"], reason=exc.message
+                        )
+                    )
+                    continue
+                if item.charges_ars is not None and item.charges_ars != calc.charges_ars:
+                    errors.append(
+                        CsvRowError(
+                            row=item.row_number,
+                            column=headers["charges_ars"],
+                            reason=(
+                                f"Con tus reglas de hoy los impuestos son "
+                                f"{format_csv_decimal(calc.charges_ars)}. "
+                                "Dejá la celda vacía para usar ese valor."
+                            ),
+                        )
                     )
                     continue
                 resolved_plans.append(
@@ -621,6 +723,7 @@ class CsvImportService:
                     charges_ars=calc.charges_ars,
                     total_ars=calc.total_ars,
                     status=initial_status,
+                    entry_type=item.entry_type,  # type: ignore[attr-defined]
                     notes=item.notes,  # type: ignore[attr-defined]
                 )
                 expenses.append(expense)
@@ -631,7 +734,10 @@ class CsvImportService:
                 )
                 tags += new_tags
                 charges += new_charges
-                total_imported_ars += calc.total_ars
+                total_imported_ars += signed_expense_value(
+                    calc.total_ars,
+                    item.entry_type,  # type: ignore[attr-defined]
+                )
 
             await self._expenses.create_many(expenses, tags=tags, charges=charges)
             await self._db.commit()

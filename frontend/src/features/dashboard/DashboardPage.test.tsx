@@ -111,6 +111,69 @@ describe("DashboardPage", () => {
     expect(region).not.toHaveAttribute("inert");
   });
 
+  describe("what is left this month", () => {
+    const REMAINING = {
+      income_ars: "1000000.00",
+      paid_without_card_ars: "90000.00",
+      card_statements_ars: "50000.00",
+      pending_recurring_ars: "208000.00",
+      remaining_ars: "652000.00",
+      recurring_without_rate_count: 0,
+    };
+
+    function answerWith(monthRemaining: typeof REMAINING | null) {
+      server.use(
+        http.get("*/api/v1/dashboard/summary", () =>
+          HttpResponse.json({
+            period: { year: 2027, month: 1, view_mode: "accrual" },
+            totals: {
+              total_equivalent_ars: "90000.00",
+              ars_only_expenses_ars: "90000.00",
+              usd_capital_usd: "0.00",
+              usd_taxes_ars: "0.00",
+              usd_equivalent_ars: "0.00",
+              expense_count: 1,
+            },
+            previous_period_comparison: {
+              previous_total_equivalent_ars: "0.00",
+              delta_ars: "0.00",
+              delta_percentage: null,
+              until_day: null,
+            },
+            by_category: [],
+            daily_evolution: [],
+            monthly_evolution: [],
+            recent_expenses: [],
+            month_remaining: monthRemaining,
+          }),
+        ),
+      );
+      renderDashboard();
+      return screen.findByText("Movimientos del período");
+    }
+
+    it("shows the result and what it is made of", async () => {
+      await answerWith({ ...REMAINING, recurring_without_rate_count: 2 });
+      expect(screen.getByText("Te queda este mes")).toBeInTheDocument();
+      expect(screen.getByText("$ 652.000,00")).toBeInTheDocument();
+      expect(screen.getByText("Resúmenes que vencen").nextSibling).toHaveTextContent(
+        "$ 50.000,00",
+      );
+      expect(screen.getByText(/No incluye 2 recurrentes en dólares/)).toBeInTheDocument();
+    });
+
+    it("asks for the income before showing a result", async () => {
+      await answerWith({ ...REMAINING, income_ars: "0.00", remaining_ars: "-348000.00" });
+      expect(screen.getByRole("link", { name: "Cargar ingresos" })).toBeInTheDocument();
+      expect(screen.queryByText(/348\.000/)).not.toBeInTheDocument();
+    });
+
+    it("is not shown for other months", async () => {
+      await answerWith(null);
+      expect(screen.queryByText("Te queda este mes")).not.toBeInTheDocument();
+    });
+  });
+
   it("renders empty state CTA when no expenses exist", async () => {
     server.use(
       http.get("*/api/v1/dashboard/summary", () =>
